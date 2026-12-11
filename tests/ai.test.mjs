@@ -22,7 +22,7 @@ function soloGame(ais, seed) {
   assert.equal(g.stage, 'maps');
   for (const p of g.players.filter((x) => x.ai)) {
     assert.equal(p.domains.length, 2);
-    assert.ok(p.godName && p.followers && p.strong && p.traits.length === 2 && p.artifactEffect);
+    assert.ok(p.godName && p.followers && p.traits.length === 2 && p.artifactEffect);
   }
   G.chooseMap(g, g.mapSeeds[0]);
   AI.afterPhase(g);

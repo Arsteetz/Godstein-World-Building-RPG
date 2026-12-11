@@ -2,7 +2,7 @@
 // target order (goal, favored terrain, nearest), diplomacy stances, honesty rolls and the anti-runaway rule. No DOM here.
 import { makeRng } from './rng.js';
 import * as G from './game.js';
-import { AI_STRATEGY, FRIENDLY_PAIRS, RIVAL_PAIRS, PACT_KEEPERS, PACT_BREAKERS, AI_GOD_NAMES, AI_EPITHETS, ALIGNMENTS, GOD_TERRAINS, BIOMES, ACTIONS,
+import { AI_STRATEGY, FRIENDLY_PAIRS, RIVAL_PAIRS, PACT_KEEPERS, PACT_BREAKERS, AI_GOD_NAMES, AI_EPITHETS, ALIGNMENTS, BIOMES, ACTIONS,
   DOMAIN_POWERS, RACES, PEOPLE_TRAITS, ARTIFACT_EFFECTS, PEOPLE_TRAIT_COUNT, MAX_DOMAINS, choicesFor } from './data.js';
 import { neighbors, distance, isLand } from './world.js';
 
@@ -44,8 +44,7 @@ function aiDraftStep(g, p, rng) {
     const effect = rng.pick(effects);
     Object.assign(p, {
       followers: a.people, people: { name: a.people, race: a.people }, traits: [pick1, rng.pick(traits.filter((t) => t !== pick1))].slice(0, PEOPLE_TRAIT_COUNT),
-      artifact: `${ARTIFACT_EFFECTS[effect].name} of ${p.godName.split(' ')[0]}`, artifactEffect: effect, strong: a.terrain,
-      weak: rng.pick(GOD_TERRAINS.filter((t) => t !== a.terrain && t !== b.terrain)), lore: `${a.archetype} and ${b.archetype}.`,
+      artifact: `${ARTIFACT_EFFECTS[effect].name} of ${p.godName.split(' ')[0]}`, artifactEffect: effect, lore: `${a.archetype} and ${b.archetype}.`,
     });
   }
 }
@@ -128,7 +127,9 @@ function startDiplomacy(g) {
 
 // ---------- Planning ----------
 
-const favored = (p, c) => BIOMES[c.biome].terrain === p.strong || (p.strong === 'mountain' && c.relief !== 'lowland') || (p.strong === 'island' && !!c.coastal);
+// An AI god favors the terrain its primary domain's archetype calls home (AI_STRATEGY in data.js).
+const home = (p) => AI_STRATEGY[p.domains[0]].terrain;
+const favored = (p, c) => BIOMES[c.biome].terrain === home(p) || (home(p) === 'mountain' && c.relief !== 'lowland') || (home(p) === 'island' && !!c.coastal);
 
 export function leader(g) {
   const s = G.scores(g).sort((a, b) => b.power - a.power);
@@ -197,7 +198,7 @@ const INTENTS = {
   landmark: (x) => ({ type: 'landmark', cands: x.own.flatMap((c) => [c, ...neighbors(x.w, c.i).map((n) => x.w.cells[n])]).filter((c) => !c.landmark && isLand(c)),
     goal: (c) => (c.settlement ? 1 : 0), detail: () => `Temple of ${x.p.godName.split(' ')[0]}` }),
   shape: (x) => {
-    const to = x.p.domains.includes('Chaos') ? x.rng.pick(['hills', 'swamp', 'desert', 'forest']) : TERRAIN_BIOME[x.p.strong];
+    const to = x.p.domains.includes('Chaos') ? x.rng.pick(['hills', 'swamp', 'desert', 'forest']) : TERRAIN_BIOME[home(x.p)];
     return { type: 'shape', cands: x.own.flatMap((c) => [c, ...neighbors(x.w, c.i).map((n) => x.w.cells[n])]).filter((c) => isLand(c) && c.biome !== to && (to !== 'hills' || c.relief === 'lowland')),
       goal: () => 0, detail: () => to };
   },

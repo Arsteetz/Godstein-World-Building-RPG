@@ -30,7 +30,7 @@ export function newGame({ names, ais = 0, rounds = 8, diplomacyMin = 5, planning
     rounds, diplomacyMin, planningMin, skipTimers, solo: ais > 0, pacts: [], grudges: [], round: 0, phase: null, event: null, omen: null,
     players: names.map((name, id) => ({ id, name, color: GOD_COLORS[id], letter: (name.trim()[0] || String(id + 1)).toUpperCase(),
       hand: [], domains: [], godName: '', alignment: '', followers: '', people: { name: '', race: '' }, traits: [], artifact: '', artifactEffect: '',
-      strong: '', weak: '', lore: '', chosen: null, secrets: [], known: [], favor: 0, tally: {}, ambitions: {}, banked: 0, swap: null, ai: id >= names.length - ais })),
+      lore: '', chosen: null, secrets: [], known: [], favor: 0, tally: {}, ambitions: {}, banked: 0, swap: null, ai: id >= names.length - ais })),
     pool: [], lost: [], unclaimed: [], world: null, mapSeeds: [], orders: {}, planIndex: 0, clashes: [], log: [], artifacts: [], states: [], legends: [], evilsDefeated: [],
   };
   const rng = rngOf(g);

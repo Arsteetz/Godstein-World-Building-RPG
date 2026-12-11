@@ -231,7 +231,6 @@ const ALIGNMENTS = ['Lawful Good', 'Neutral Good', 'Chaotic Good', 'Lawful Neutr
   'Lawful Evil', 'Neutral Evil', 'Chaotic Evil'];
 
 // Magic: The Gathering land types, as on the god sheet.
-const GOD_TERRAINS = ['plains', 'island', 'swamp', 'mountain', 'forest'];
 
 // Okabe-Ito palette: stays distinct for colour-blind players. Each god also gets a letter on the map.
 const GOD_COLORS = ['#E69F00', '#56B4E9', '#CC79A7', '#F0E442', '#D55E00', '#FFFFFF', '#009E73', '#BBCC33', '#B79FDD', '#A6761D'];
@@ -435,7 +434,7 @@ const PACT_BREAKERS = { Trickery: 5, Infernal: 5, Chaos: 4, Blood: 5 };
 const AI_GOD_NAMES = ['Vaelith', 'Orsk', 'Mirrade', 'Tolvan', 'Seshet', 'Kauros', 'Ilmara', 'Brann', 'Zephine', 'Hadrel', 'Nyxa', 'Corvane'];
 const AI_EPITHETS = ['the Unseen', 'the Old', 'of the Long Road', 'the Bright-Eyed', 'Who Waits', 'the Many-Handed', 'of Salt and Ash', 'the Quiet', 'the Deep', 'of the First Fire', 'the Patient', 'the Hungry'];
 
-return { DOMAINS, DOMAIN_INFO, NATURAL_DOMAINS, UNCLAIMED_EFFECTS, DOMAIN_POWERS, PEOPLE_TRAITS, PEOPLE_TRAIT_COUNT, RACES, ARTIFACT_EFFECTS, choicesFor, ALIGNMENTS, GOD_TERRAINS, GOD_COLORS, BIOMES, RELIEF, WONDERS, AMBITION_POWER, AMBITIONS, WONDER_TEXT, ANCIENT_ARTIFACTS, ANCIENT_EVILS, ACTIONS, MAX_DOMAINS, LEGEND_ROUNDS, LEGEND_KINDS, EVENTS, EVENT_DECKS, AI_STRATEGY, FRIENDLY_PAIRS, RIVAL_PAIRS, PACT_KEEPERS, PACT_BREAKERS, AI_GOD_NAMES, AI_EPITHETS };
+return { DOMAINS, DOMAIN_INFO, NATURAL_DOMAINS, UNCLAIMED_EFFECTS, DOMAIN_POWERS, PEOPLE_TRAITS, PEOPLE_TRAIT_COUNT, RACES, ARTIFACT_EFFECTS, choicesFor, ALIGNMENTS, GOD_COLORS, BIOMES, RELIEF, WONDERS, AMBITION_POWER, AMBITIONS, WONDER_TEXT, ANCIENT_ARTIFACTS, ANCIENT_EVILS, ACTIONS, MAX_DOMAINS, LEGEND_ROUNDS, LEGEND_KINDS, EVENTS, EVENT_DECKS, AI_STRATEGY, FRIENDLY_PAIRS, RIVAL_PAIRS, PACT_KEEPERS, PACT_BREAKERS, AI_GOD_NAMES, AI_EPITHETS };
 })();
 M.world = (() => {
 // Seeded hex world generation. Pointy-top hexes in "odd-r" offset layout: odd rows shift right half a hex.
@@ -664,7 +663,7 @@ function newGame({ names, ais = 0, rounds = 8, diplomacyMin = 5, planningMin = 3
     rounds, diplomacyMin, planningMin, skipTimers, solo: ais > 0, pacts: [], grudges: [], round: 0, phase: null, event: null, omen: null,
     players: names.map((name, id) => ({ id, name, color: GOD_COLORS[id], letter: (name.trim()[0] || String(id + 1)).toUpperCase(),
       hand: [], domains: [], godName: '', alignment: '', followers: '', people: { name: '', race: '' }, traits: [], artifact: '', artifactEffect: '',
-      strong: '', weak: '', lore: '', chosen: null, secrets: [], known: [], favor: 0, tally: {}, ambitions: {}, banked: 0, swap: null, ai: id >= names.length - ais })),
+      lore: '', chosen: null, secrets: [], known: [], favor: 0, tally: {}, ambitions: {}, banked: 0, swap: null, ai: id >= names.length - ais })),
     pool: [], lost: [], unclaimed: [], world: null, mapSeeds: [], orders: {}, planIndex: 0, clashes: [], log: [], artifacts: [], states: [], legends: [], evilsDefeated: [],
   };
   const rng = rngOf(g);
@@ -2294,7 +2293,7 @@ M.ai = (() => {
 // target order (goal, favored terrain, nearest), diplomacy stances, honesty rolls and the anti-runaway rule. No DOM here.
 const { makeRng } = M.rng;
 const G = M.game;
-const { AI_STRATEGY, FRIENDLY_PAIRS, RIVAL_PAIRS, PACT_KEEPERS, PACT_BREAKERS, AI_GOD_NAMES, AI_EPITHETS, ALIGNMENTS, GOD_TERRAINS, BIOMES, ACTIONS,
+const { AI_STRATEGY, FRIENDLY_PAIRS, RIVAL_PAIRS, PACT_KEEPERS, PACT_BREAKERS, AI_GOD_NAMES, AI_EPITHETS, ALIGNMENTS, BIOMES, ACTIONS,
   DOMAIN_POWERS, RACES, PEOPLE_TRAITS, ARTIFACT_EFFECTS, PEOPLE_TRAIT_COUNT, MAX_DOMAINS, choicesFor } = M.data;
 const { neighbors, distance, isLand } = M.world;
 
@@ -2336,8 +2335,7 @@ function aiDraftStep(g, p, rng) {
     const effect = rng.pick(effects);
     Object.assign(p, {
       followers: a.people, people: { name: a.people, race: a.people }, traits: [pick1, rng.pick(traits.filter((t) => t !== pick1))].slice(0, PEOPLE_TRAIT_COUNT),
-      artifact: `${ARTIFACT_EFFECTS[effect].name} of ${p.godName.split(' ')[0]}`, artifactEffect: effect, strong: a.terrain,
-      weak: rng.pick(GOD_TERRAINS.filter((t) => t !== a.terrain && t !== b.terrain)), lore: `${a.archetype} and ${b.archetype}.`,
+      artifact: `${ARTIFACT_EFFECTS[effect].name} of ${p.godName.split(' ')[0]}`, artifactEffect: effect, lore: `${a.archetype} and ${b.archetype}.`,
     });
   }
 }
@@ -2420,7 +2418,9 @@ function startDiplomacy(g) {
 
 // ---------- Planning ----------
 
-const favored = (p, c) => BIOMES[c.biome].terrain === p.strong || (p.strong === 'mountain' && c.relief !== 'lowland') || (p.strong === 'island' && !!c.coastal);
+// An AI god favors the terrain its primary domain's archetype calls home (AI_STRATEGY in data.js).
+const home = (p) => AI_STRATEGY[p.domains[0]].terrain;
+const favored = (p, c) => BIOMES[c.biome].terrain === home(p) || (home(p) === 'mountain' && c.relief !== 'lowland') || (home(p) === 'island' && !!c.coastal);
 
 function leader(g) {
   const s = G.scores(g).sort((a, b) => b.power - a.power);
@@ -2489,7 +2489,7 @@ const INTENTS = {
   landmark: (x) => ({ type: 'landmark', cands: x.own.flatMap((c) => [c, ...neighbors(x.w, c.i).map((n) => x.w.cells[n])]).filter((c) => !c.landmark && isLand(c)),
     goal: (c) => (c.settlement ? 1 : 0), detail: () => `Temple of ${x.p.godName.split(' ')[0]}` }),
   shape: (x) => {
-    const to = x.p.domains.includes('Chaos') ? x.rng.pick(['hills', 'swamp', 'desert', 'forest']) : TERRAIN_BIOME[x.p.strong];
+    const to = x.p.domains.includes('Chaos') ? x.rng.pick(['hills', 'swamp', 'desert', 'forest']) : TERRAIN_BIOME[home(x.p)];
     return { type: 'shape', cands: x.own.flatMap((c) => [c, ...neighbors(x.w, c.i).map((n) => x.w.cells[n])]).filter((c) => isLand(c) && c.biome !== to && (to !== 'hills' || c.relief === 'lowland')),
       goal: () => 0, detail: () => to };
   },
@@ -3069,7 +3069,6 @@ function toMarkdown(g) {
       `- **Domain powers:** ${p.domains.map((d) => `${d}: ${DOMAIN_POWERS[d].passive}`).join(' ')}`,
       `- **Chosen people:** ${p.people?.name || p.followers || 'unknown'}${p.people?.race ? ` (${p.people.race})` : ''}${p.traits?.length ? `. Traits: ${p.traits.map((t) => `${PEOPLE_TRAITS[t].name} (${PEOPLE_TRAITS[t].text})`).join('; ')}` : ''}`,
       `- **Signature artifact:** ${p.artifact || 'none'}${ARTIFACT_EFFECTS[p.artifactEffect] ? ` (${ARTIFACT_EFFECTS[p.artifactEffect].name}: ${ARTIFACT_EFFECTS[p.artifactEffect].text})` : ''}`,
-      `- **Strongest terrain:** ${p.strong || '?'} · **Weakest:** ${p.weak || '?'}`,
       `- **Ambitions:** ${ambitions(g, p.id).map((a) => `${a.domain}, ${a.name} (${a.text.toLowerCase()}: ${a.steps.join(', ')}): ${a.reached} of 3 steps`).join('; ')}`,
       `- **Divine Power:** ${s.power} (${s.settlements} settlements, ${s.states} states, ${s.artifacts} artifacts, ${s.wonders} wonders, ${s.legends} legends, ${s.evils} evils fought down, ${s.thrones} thrones claimed, ${s.ambition} from Ambitions, ${s.trade + s.domain + s.faith + s.favor} from trade, domains, faith and favor)`);
     if (p.lore) L.push('', p.lore);
@@ -3139,7 +3138,7 @@ M.main = (() => {
 // The web player UI: lobby, domain draft, map vote, round loop and export. Hot-seat: one device is passed around.
 const G = M.game;
 const AI = M.ai;
-const { AMBITIONS, AMBITION_POWER, ALIGNMENTS, GOD_TERRAINS, ACTIONS, BIOMES, RELIEF, UNCLAIMED_EFFECTS, LEGEND_KINDS, DOMAIN_INFO, DOMAIN_POWERS, PEOPLE_TRAITS, PEOPLE_TRAIT_COUNT,
+const { AMBITIONS, AMBITION_POWER, ALIGNMENTS, ACTIONS, BIOMES, RELIEF, UNCLAIMED_EFFECTS, LEGEND_KINDS, DOMAIN_INFO, DOMAIN_POWERS, PEOPLE_TRAITS, PEOPLE_TRAIT_COUNT,
   ARTIFACT_EFFECTS, RACES, choicesFor } = M.data;
 const { renderMap, describeHex, hexFacts, MAP_KEY } = M.map;
 const { hexLabel } = M.world;
@@ -3413,10 +3412,6 @@ function renderSheet() {
         <p class="hint">Pick its one effect. It is enshrined in your first settlement; whoever holds it gets the effect.</p>
         <div class="picks">${effects.map((k, n) => `<label class="pick"><input type="radio" name="effect" value="${k}" ${(p.artifactEffect || (n === 0 ? k : '')) === k ? 'checked' : ''}><span><strong>${esc(ARTIFACT_EFFECTS[k].name)}</strong>${tag(ARTIFACT_EFFECTS[k])}<br><span class="hint">${esc(ARTIFACT_EFFECTS[k].text)}</span></span></label>`).join('')}</div>
       </fieldset>
-      <div class="row">
-        <label>Strongest terrain <select name="strong">${opt(GOD_TERRAINS, p.strong)}</select></label>
-        <label>Weakest terrain <select name="weak">${opt(GOD_TERRAINS, p.weak || 'island')}</select></label>
-      </div>
       <label>Lore (optional, any length) <textarea name="lore" rows="3">${esc(p.lore)}</textarea></label>
       <p class="error" id="err" role="alert"></p>
       <button class="primary">Done: hide my sheet</button>
@@ -3426,7 +3421,7 @@ function renderSheet() {
     const f = new FormData(e.target);
     const picked = f.getAll('trait');
     if (picked.length !== PEOPLE_TRAIT_COUNT) { document.getElementById('err').textContent = `Pick exactly ${PEOPLE_TRAIT_COUNT} traits for your people.`; return; }
-    for (const k of ['godName', 'alignment', 'artifact', 'strong', 'weak', 'lore']) p[k] = String(f.get(k)).trim();
+    for (const k of ['godName', 'alignment', 'artifact', 'lore']) p[k] = String(f.get(k)).trim();
     p.people = { name: String(f.get('pname')).trim(), race: f.get('race') };
     p.followers = p.people.name;
     p.traits = picked;
@@ -3619,7 +3614,7 @@ function planningPanel() {
   const rites = G.riteDomains(g).map((d) => `<option>${esc(d)}</option>`).join('');
   const traits = p.traits.map((t) => PEOPLE_TRAITS[t]?.name).filter(Boolean);
   return `<h2>${chip(p)} ${esc(p.godName)}: plan in secret</h2>
-    <p class="hint">${esc(p.name)} · Domains: <strong>${p.domains.map(esc).join(' & ')}</strong> · Strongest ${esc(p.strong)}, weakest ${esc(p.weak)}${p.chosen ? ` · Chosen people: ${esc(g.world.peoples.find((x) => x.id === p.chosen)?.name)}` : ''}${traits.length ? ` (${traits.map(esc).join(', ')})` : ''}</p>
+    <p class="hint">${esc(p.name)} · Domains: <strong>${p.domains.map(esc).join(' & ')}</strong>${p.chosen ? ` · Chosen people: ${esc(g.world.peoples.find((x) => x.id === p.chosen)?.name)}` : ''}${traits.length ? ` (${traits.map(esc).join(', ')})` : ''}</p>
     <section class="ambitions" aria-label="Your Ambitions"><h3>Your Ambitions</h3><ul>${G.ambitions(g, pid).map((a) => `<li><strong>${esc(a.domain)}: ${esc(a.name)}.</strong> ${esc(a.text)}: <strong>${a.now}</strong>${a.next !== null ? ` of ${a.next} for the next step` : ', every step reached'}. <span class="hint">Steps ${a.steps.join(' / ')}, reached ${a.reached} of 3, +${AMBITION_POWER} Divine Power each.</span></li>`).join('')}</ul></section>
     <details><summary>Your powers</summary><ul class="powers">${p.domains.map((d) => `<li><strong>${esc(d)}.</strong> ${esc(DOMAIN_POWERS[d].passive)} <em>${esc(ACTIONS[DOMAIN_POWERS[d].action].name)}:</em> ${esc(ACTIONS[DOMAIN_POWERS[d].action].help)}</li>`).join('')}
       ${p.traits.map((t) => `<li><strong>${esc(PEOPLE_TRAITS[t].name)}.</strong> ${esc(PEOPLE_TRAITS[t].text)}</li>`).join('')}</ul></details>
