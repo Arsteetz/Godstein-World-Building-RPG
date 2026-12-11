@@ -1,7 +1,7 @@
 // AI Player Mode: runs whole games with only AI gods and sums up what happened, to spot rules to tune. No DOM here.
 import * as G from './game.js';
 import * as AI from './ai.js';
-import { ACTIONS } from './data.js';
+import { ACTIONS, RACE_TRAITS, raceTrait } from './data.js';
 
 const ENDLESS_CAP = 60; // an endless test game that nobody wins is stopped here
 
@@ -19,6 +19,7 @@ export function setupGame({ gods, rounds, seed }) {
 
 // Plays one game to the end. Returns the finished game and the orders the gods gave, by action.
 export function runGame(opts) {
+  const t0 = performance.now();
   const g = setupGame(opts);
   const orders = {};
   while (g.stage === 'play') {
@@ -26,7 +27,7 @@ export function runGame(opts) {
     if (!g.rounds && g.round >= ENDLESS_CAP && g.phase === 'results') { G.endAge(g); break; }
     AI.advance(g);
   }
-  return { g, orders, seed: opts.seed };
+  return { g, orders, seed: opts.seed, ms: performance.now() - t0 };
 }
 
 // Log lines where an order or event did nothing, grouped so the same kind of dud is counted together.
@@ -63,11 +64,21 @@ const sorted = (obj) => Object.entries(obj).sort((a, b) => b[1] - a[1]);
 
 // Totals across games: who wins, what gets used, and what fizzles.
 export function summarize(runs) {
-  const s = { games: runs.length, rounds: 0, paths: {}, domains: {}, actions: {}, events: {}, legends: {}, legendDeeds: {}, artifacts: {}, mortal: {},
+  const s = { games: runs.length, rounds: 0, paths: {}, domains: {}, actions: {}, events: {}, legends: {}, legendDeeds: {}, artifacts: {}, mortal: {}, races: {}, ms: 0,
     wonders: 0, evilsWoken: 0, evilsSealed: 0, thrones: {}, pretenders: { rose: 0, slain: 0, ascended: 0 }, duds: {}, games_: [] };
-  for (const { g, orders, seed } of runs) {
+  for (const { g, orders, seed, ms = 0 } of runs) {
     const sc = G.scores(g);
     s.rounds += g.round;
+    s.ms += ms;
+    const seen = new Set();
+    for (const p of g.players) {
+      const race = p.people?.race || 'unknown', t = raceTrait(race);
+      const r = (s.races[race] ||= { trait: t ? RACE_TRAITS[t].name : '', played: 0, won: 0, power: 0, fired: 0, firedGames: 0 });
+      r.played++;
+      r.power += sc[p.id].power;
+      if (g.winner?.id === p.id) r.won++;
+      if (t && !seen.has(race)) { seen.add(race); r.fired += g.fired?.[t] || 0; if (g.fired?.[t]) r.firedGames++; }
+    }
     count(s.paths, g.winner?.path || 'none');
     for (const p of g.players) for (const d of p.domains) {
       s.domains[d] ||= { played: 0, won: 0, power: 0 };
@@ -95,18 +106,27 @@ export function summarize(runs) {
       for (const [label, re] of DUDS) if (re.test(t)) count(s.duds, label);
     }
     const w = g.winner && g.players[g.winner.id];
-    s.games_.push({ seed, rounds: g.round, winner: w ? w.godName : 'nobody', domains: w ? w.domains : [], power: w ? sc[w.id].power : 0, path: g.winner?.path || '' });
+    s.games_.push({ seed, rounds: g.round, ms, winner: w ? w.godName : 'nobody', domains: w ? w.domains : [], power: w ? sc[w.id].power : 0, path: g.winner?.path || '' });
   }
   return s;
 }
+
+// Run time as people read it: 0.42 s, 12.3 s, 2 min 5 s.
+export const secs = (ms) => (ms < 60000 ? `${(ms / 1000).toFixed(ms < 10000 ? 2 : 1)} s` : `${Math.floor(ms / 60000)} min ${Math.round((ms % 60000) / 1000)} s`);
+export const raceRows = (s) => Object.entries(s.races).sort((a, b) => b[1].won / b[1].played - a[1].won / a[1].played);
+// Bound by belief only adds to the score, so it is never counted as firing.
+export const firedText = (x) => (x.trait === RACE_TRAITS.devoted.name ? 'score bonus' : x.trait ? String(x.fired) : '–');
 
 // The summary as Markdown, for the download button.
 export function summaryMarkdown(s, opts) {
   const pct = (a, b) => (b ? `${Math.round((100 * a) / b)}%` : '–');
   const L = [`# Godstein AI test run`, '', `${s.games} games · ${opts.gods} AI gods · ${opts.rounds || 'endless'} rounds · seed ${opts.seed}`, '',
-    `Average length: ${(s.rounds / s.games).toFixed(1)} rounds. Win paths: ${sorted(s.paths).map(([k, n]) => `${k} ${n}`).join(', ')}.`, '',
+    `Average length: ${(s.rounds / s.games).toFixed(1)} rounds. Run time: ${secs(s.ms)} in all, ${secs(s.ms / s.games)} a game. Win paths: ${sorted(s.paths).map(([k, n]) => `${k} ${n}`).join(', ')}.`, '',
     '## Domains', '', '| Domain | Games held | Wins | Win rate | Avg power |', '| --- | --- | --- | --- | --- |',
     ...Object.entries(s.domains).sort((a, b) => b[1].won / b[1].played - a[1].won / a[1].played).map(([d, x]) => `| ${d} | ${x.played} | ${x.won} | ${pct(x.won, x.played)} | ${(x.power / x.played).toFixed(1)} |`), '',
+    '## Races', '', 'Fired: how many times the race trait changed an outcome, and in how many games.', '',
+    '| Race | Trait | Gods | Wins | Win rate | Avg power | Fired | Games it fired |', '| --- | --- | --- | --- | --- | --- | --- | --- |',
+    ...raceRows(s).map(([r, x]) => `| ${r} | ${x.trait || '–'} | ${x.played} | ${x.won} | ${pct(x.won, x.played)} | ${(x.power / x.played).toFixed(1)} | ${firedText(x)} | ${x.firedGames} |`), '',
     '## Orders given', '', ...sorted(s.actions).map(([k, n]) => `- ${ACTIONS[k]?.name || k}: ${n}`), '',
     '## Events', '', ...sorted(s.events).map(([k, n]) => `- ${k}: ${n}`), '',
     '## Legends, artifacts, wonders, evils and thrones', '',
@@ -116,7 +136,7 @@ export function summaryMarkdown(s, opts) {
     `- Peoples on their own: ${MORTAL.map(([k]) => `${k.toLowerCase()} ${s.mortal[k] || 0}`).join(', ')}.`,
     `- Thrones claimed: ${sorted(s.thrones).map(([k, n]) => `${k} ${n}`).join(', ') || 'none'}. Would-be gods: ${s.pretenders.rose} rose, ${s.pretenders.slain} slain, ${s.pretenders.ascended} ascended.`, '',
     '## Orders and events that did nothing', '', ...sorted(s.duds).map(([k, n]) => `- ${k}: ${n}`), '',
-    '## Games', '', '| Seed | Rounds | Winner | Domains | Power | Path |', '| --- | --- | --- | --- | --- | --- |',
-    ...s.games_.map((x) => `| ${x.seed} | ${x.rounds} | ${x.winner} | ${x.domains.join(', ')} | ${x.power} | ${x.path} |`), ''];
+    '## Games', '', '| Seed | Rounds | Run time | Winner | Domains | Power | Path |', '| --- | --- | --- | --- | --- | --- | --- |',
+    ...s.games_.map((x) => `| ${x.seed} | ${x.rounds} | ${secs(x.ms)} | ${x.winner} | ${x.domains.join(', ')} | ${x.power} | ${x.path} |`), ''];
   return L.join('\n');
 }
