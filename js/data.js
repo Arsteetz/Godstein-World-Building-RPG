@@ -131,6 +131,38 @@ export const PEOPLE_TRAITS = {
   wayfarers: { name: 'Wayfarers', domain: 'Travel', text: 'Founding a settlement 3 or more hexes from your others gives 1 Divine Power.' },
 };
 export const PEOPLE_TRAIT_COUNT = 2;
+
+// Every race brings one trait of its own, on top of the 2 picked ones. They share PEOPLE_TRAITS' keys so trait() and the texts find them.
+export const RACE_TRAITS = {
+  founders: { name: 'Founders', race: 'Humans', text: 'A state needs only 2 of your settlements, not 3.' },
+  elvish: { name: 'Long memory', race: 'Elves', text: 'Your legends live 1 round longer.' },
+  stonecunning: { name: 'Stonecunning', race: 'Dwarves', text: 'Fortifying on hills or mountains adds 1 more wall.' },
+  lucky: { name: 'Lucky', race: 'Halflings', text: 'Your attack rolls of 1 are rolled again.' },
+  tinkerers: { name: 'Tinkerers', race: 'Gnomes', text: 'Your artifacts never fall dormant to wild magic.' },
+  relentless: { name: 'Relentless', race: 'Orcs', text: 'When your attack is repelled, it still knocks down 2 walls, not 1.' },
+  raiders: { name: 'Raiders', race: 'Goblins', text: '+1 to attacks on independent settlements.' },
+  hellish: { name: 'Hellish resistance', race: 'Tieflings', text: 'Eruptions and wildfires don\'t harm your settlements.' },
+  celestial: { name: 'Celestial', race: 'Aasimar', text: '+1 to attacks on evils, monsters, rifts and would-be gods.' },
+  breath: { name: 'Breath weapon', race: 'Dragonborn', text: '+1 to attacks on settlements with no walls.' },
+  leafspeech: { name: 'Speech of beast and leaf', race: 'Firbolgs', text: 'Beast lairs never batter your settlements.' },
+  mimics: { name: 'Mimicry', race: 'Kenku', text: '+1 on clash roll-offs.' },
+  seaborn: { name: 'Sea guardians', race: 'Tritons', text: 'Storms never harm your settlements.' },
+  feycharm: { name: 'Fey charm', race: 'Satyrs', text: 'Each round, an independent settlement next to one of yours may join you (6).' },
+  swampborn: { name: 'Swamp-born', race: 'Lizardfolk', text: '+1 defense in swamp and jungle.' },
+  powerful: { name: 'Powerful build', race: 'Goliaths', text: 'Your settlements with 2 or more walls get +1 defense.' },
+  underdark: { name: 'Underdark', race: 'Drow', text: 'Your settlements on or next to a chasm get +2 defense.' },
+  raven: { name: 'The Raven\'s due', race: 'Shadar-kai', text: '+1 Divine Power each time one of your settlements is razed.' },
+  titans: { name: 'Giant strength', race: 'Giants', text: '+1 to attacks of strength 2 or more (stacked attacks or a warhost).' },
+  tideriders: { name: 'Tide-riders', race: 'Merfolk', text: 'Your peoples spread every round from coastal settlements.' },
+  devoted: { name: 'Bound by belief', race: 'A group (not a race)', text: 'Faith gives 1 Divine Power for every 4 hexes your people live in, not 5.' },
+};
+export const ALL_TRAITS = { ...PEOPLE_TRAITS, ...RACE_TRAITS };
+// The race trait for a race as typed, e.g. 'Wood elves' finds the Elves trait. null if none fits.
+export const raceTrait = (race) => {
+  const r = String(race || '').toLowerCase();
+  return Object.keys(RACE_TRAITS).find((k) => RACE_TRAITS[k].race.toLowerCase() === r)
+    || Object.keys(RACE_TRAITS).find((k) => RACE_TRAITS[k].race !== 'A group (not a race)' && r.includes(RACE_TRAITS[k].race.toLowerCase())) || null;
+};
 export const RACES = ['Humans', 'Elves', 'Dwarves', 'Halflings', 'Gnomes', 'Orcs', 'Goblins', 'Tieflings', 'Aasimar', 'Dragonborn', 'Firbolgs',
   'Kenku', 'Tritons', 'Satyrs', 'Lizardfolk', 'Goliaths', 'Drow', 'Shadar-kai', 'Giants', 'Merfolk', 'A group (not a race)'];
 
@@ -382,7 +414,7 @@ export const AI_STRATEGY = {
   Frost: { archetype: 'Endurer', terrain: 'mountain', people: 'Goliaths', legend: 'hero', plan: ['settleCold', 'power', 'fortify', 'settle'] },
   Grave: { archetype: 'Mourner', terrain: 'swamp', people: 'Humans', legend: 'hero', plan: ['power', 'legend', 'settleRuins', 'fortify'] },
   Moon: { archetype: 'Huntress', terrain: 'forest', people: 'Moon elves', legend: 'hero', plan: ['power', 'attackWeakest', 'settleCoast', 'fortify'] },
-  Psychic: { archetype: 'Dreamer', terrain: 'island', people: 'Githzerai', legend: 'prophet', plan: ['power', 'settle', 'fortify', 'landmark'] },
+  Psychic: { archetype: 'Dreamer', terrain: 'island', people: 'Kenku', legend: 'prophet', plan: ['power', 'settle', 'fortify', 'landmark'] },
   Travel: { archetype: 'Wanderer', terrain: 'plains', people: 'Halflings', legend: 'builder', plan: ['power', 'settleFar', 'landmark', 'fortify'] },
 };
 

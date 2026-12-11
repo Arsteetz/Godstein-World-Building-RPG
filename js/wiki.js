@@ -1,7 +1,7 @@
 // The in-game wiki: every rule a player can look up, built from the rules tables so it changes when they do.
 import { DOMAINS, DOMAIN_INFO, DOMAIN_POWERS, UNCLAIMED_EFFECTS, NATURAL_DOMAINS, PEOPLE_TRAITS, PEOPLE_TRAIT_COUNT, RACES, ARTIFACT_EFFECTS, ANCIENT_ARTIFACTS,
   ANCIENT_EVILS, AMBITIONS, AMBITION_POWER, ACTIONS, MAX_DOMAINS, LEGEND_KINDS, LEGEND_ROUNDS, EVENTS, EVENT_DECKS, WONDERS, WONDER_TEXT, BIOMES, RELIEF,
-  BUILDINGS, MAX_BUILDINGS, CULT_ROUNDS } from './data.js';
+  BUILDINGS, MAX_BUILDINGS, CULT_ROUNDS, RACE_TRAITS } from './data.js';
 import { MAX_ACTIONS, MAX_HEXES, YEARS_PER_ROUND, ENDLESS_TARGET, LEGEND_TEXT, POWER, ART_FULL, DOMINANCE } from './game.js';
 import { swatch, FEATURE, FEATURE_NOTE } from './map.js';
 
@@ -66,7 +66,8 @@ export function wikiSections() {
       ])}`, { sigil: DOMAIN_INFO[d][0] });
     }) },
     { id: 'peoples', title: 'Races and traits', entries: [
-      entry('Races', p(`A chosen people is one of: ${list(RACES)}. It takes ${PEOPLE_TRAIT_COUNT} traits: shared ones, or ones from your domains.`)),
+      entry('Races', p(`A chosen people is one of: ${list(RACES)}. Its race brings one trait of its own, and it takes ${PEOPLE_TRAIT_COUNT} more: shared ones, or ones from your domains.`)),
+      ...Object.values(RACE_TRAITS).map((t) => entry(t.name, p(t.text), { tag: t.race })),
       ...Object.values(PEOPLE_TRAITS).map((t) => entry(t.name, p(t.text), { tag: t.domain })),
     ] },
     { id: 'artifacts', title: 'Artifacts', entries: [
