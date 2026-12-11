@@ -9,6 +9,16 @@
 </head>
 <body>
   <main id="app"><p class="card narrow">Loading Godstein… (this needs JavaScript turned on)</p></main>
+  <button id="wikiopen" class="wikiopen" type="button" aria-haspopup="dialog">Wiki</button>
+  <dialog id="wiki" class="wiki" aria-labelledby="wikititle">
+    <header class="wikihead">
+      <h1 id="wikititle" class="screen">Wiki and guide</h1>
+      <label class="wikisearch">Search the wiki <input id="wikiq" type="search" autocomplete="off" placeholder="A domain, action, trait, event…"></label>
+      <button id="wikiclose" type="button">Close</button>
+    </header>
+    <p id="wikicount" class="hint" role="status"></p>
+    <div id="wikicontent" class="wikicontent"></div>
+  </dialog>
   <div id="live" class="sr-only" aria-live="polite"></div>
   <script src="js/godstein.js"></script>
 </body>
