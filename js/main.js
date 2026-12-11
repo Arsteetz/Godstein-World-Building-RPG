@@ -1,6 +1,6 @@
 // The web player UI: lobby, domain draft, map vote, round loop and export. Hot-seat: one device is passed around.
 import * as G from './game.js';
-import { ALIGNMENTS, GOD_TERRAINS, ACTIONS, BIOMES, RELIEF, UNCLAIMED_EFFECTS, LEGEND_KINDS } from './data.js';
+import { ALIGNMENTS, GOD_TERRAINS, ACTIONS, BIOMES, RELIEF, UNCLAIMED_EFFECTS, LEGEND_KINDS, DOMAIN_INFO } from './data.js';
 import { renderMap, describeHex } from './map.js';
 import { hexLabel } from './world.js';
 import { toMarkdown, download } from './export.js';
@@ -45,7 +45,7 @@ function renderLobby() {
     <form id="lobby">
       <h2>New game</h2>
       <label>Players <select id="count">${[3, 4, 5, 6].map((k) => `<option ${k === n ? 'selected' : ''}>${k}</option>`).join('')}</select></label>
-      <fieldset><legend>Player names</legend>
+      <fieldset class="names"><legend>Player names</legend>
         ${[...Array(n)].map((_, k) => `<label>Player ${k + 1} <input name="p${k}" required maxlength="24" value="${esc(app.dataset[`p${k}`] || '')}" autocomplete="off"></label>`).join('')}
       </fieldset>
       <div class="row">
@@ -56,7 +56,7 @@ function renderLobby() {
       <p class="hint">This first version is hot-seat: pass one device around the table. Each player's cards and orders stay hidden behind a "pass the device" screen.</p>
       <button class="primary">Start the domain draft</button>
     </form>
-    <p class="hint"><label>Load a saved game file <input type="file" id="loadfile" accept=".json,application/json"></label></p>
+    <p class="loadrow"><label class="filebtn">Load a saved game file <input type="file" id="loadfile" class="sr-only" accept=".json,application/json"></label></p>
     ${ui.msg ? `<p class="error" role="alert">${esc(ui.msg)}</p>` : ''}
   </section>`;
   document.getElementById('count').onchange = (e) => {
@@ -101,7 +101,7 @@ function renderDraft() {
     <h2>${esc(p.name)}: your god</h2>
     <form id="sheet">
       <fieldset><legend>Your cards: keep 2, discard 1</legend>
-        <div class="cards">${p.hand.map((d) => `<label class="domain"><input type="checkbox" name="d" value="${esc(d)}" ${p.domains.includes(d) ? 'checked' : ''}><span>${esc(d)}</span></label>`).join('')}</div>
+        <div class="cards">${p.hand.map((d) => `<label class="domain"><input type="checkbox" name="d" value="${esc(d)}" ${p.domains.includes(d) ? 'checked' : ''}><span class="sigil" aria-hidden="true">${DOMAIN_INFO[d]?.[0] || '✦'}</span><span class="dname">${esc(d)}</span><span class="dline">${esc(DOMAIN_INFO[d]?.[1] || '')}</span></label>`).join('')}</div>
         <p class="hint">You may tell others your domains, but never show your cards. You may lie.</p>
       </fieldset>
       <label>God's name <input name="godName" required maxlength="40" value="${esc(p.godName)}"></label>
@@ -161,7 +161,7 @@ function mapPanel(opts = {}) {
   return `<div class="mapwrap" tabindex="0" id="map" role="application" aria-label="World map. Arrow keys move, Enter selects a hex." aria-describedby="hexinfo">
     <div style="width:${ui.zoom}%">${renderMap(g.world, { players: g.players, states: g.states, selected: ui.selected, cursor: ui.cursor, event: g.phase === 'event' ? g.event?.hex : null, ...opts })}</div></div>
     <div class="maptools"><label>Zoom <input type="range" id="zoom" min="100" max="300" step="25" value="${ui.zoom}"></label>
-    <span class="legend">● settlement · ■ capital · ▲ mountains · ∩ hills · ★ wonder · Ω ruins · ☠ evil · ⚔ monsters · ♜ landmark · outline = state border</span></div>`;
+    <details class="legend"><summary>Map key</summary>● settlement · ■ capital · ▲ mountains · ∩ hills · ★ wonder · Ω ruins · ☠ evil · ⚔ monsters · ♜ landmark · ◎ rift · ❋ reef · purple dot = ley line · outline = state border</details></div>`;
 }
 
 function bindMap(onSelect) {
@@ -193,15 +193,14 @@ function renderPlay() {
   const marked = planning ? new Set(G.ordersFor(g, pid).map((o) => o.hex)) : new Set();
   const era = G.era(g);
   app.innerHTML = `<div class="game">
-    <main class="mapcol">${mapPanel({ marked })}</main>
+    <main class="mapcol">${mapPanel({ marked })}
+      ${planning ? '' : `<div class="below">${scoreboard()}${chronicle()}</div>`}</main>
     <aside class="side">
-      <header class="card tight"><strong>Round ${g.round} of ${g.rounds}</strong> · Years ${G.years(g.round)} · ${era[0].toUpperCase() + era.slice(1)} era
-        <span id="timer" class="timer" aria-live="off"></span></header>
-      <section class="card" id="phase">${phasePanel()}</section>
+      <header class="card tight roundbar"><div><strong>Round ${g.round} of ${g.rounds}</strong> · Years ${G.years(g.round)} · ${era[0].toUpperCase() + era.slice(1)} era
+        <span id="timer" class="timer" aria-live="off"></span></div>${phaseTracker()}</header>
+      <section class="card phase" id="phase">${phasePanel()}</section>
       <section class="card tight" id="hexinfo" aria-live="polite">${ui.selected === null ? '<p class="hint">Select a hex to see what is there.</p>' : `<p>${esc(describeHex(g.world, ui.selected, { players: g.players, states: g.states }))}</p>`}</section>
-      ${planning ? '' : scoreboard()}
-      ${planning ? '' : chronicle()}
-      <section class="card tight row">${exportButtons()}<button id="newgame" class="ghost">${ui.confirmNew ? 'Really abandon this game?' : 'New game'}</button></section>
+      ${menu(`<button id="newgame" class="ghost">${ui.confirmNew ? 'Really abandon this game?' : 'New game'}</button>`)}
     </aside></div>`;
   bindMap((cursorOnly) => {
     if (cursorOnly) { document.getElementById('map').firstElementChild.innerHTML = renderMap(g.world, { players: g.players, states: g.states, selected: ui.selected, cursor: ui.cursor, marked, event: g.phase === 'event' ? g.event?.hex : null }); return; }
@@ -214,6 +213,12 @@ function renderPlay() {
     if (!ui.confirmNew) { ui.confirmNew = true; return render(); }
     localStorage.removeItem(KEY); g = null; ui.confirmNew = false; stopTimer(); render();
   };
+}
+
+const PHASES = ['event', 'diplomacy', 'planning', 'execution', 'results'];
+function phaseTracker() {
+  const at = PHASES.indexOf(g.phase);
+  return `<ol class="tracker" aria-label="Round phases">${PHASES.map((ph, k) => `<li class="${k < at ? 'done' : k === at ? 'now' : ''}"${k === at ? ' aria-current="step"' : ''}>${ph[0].toUpperCase() + ph.slice(1)}</li>`).join('')}</ol>`;
 }
 
 function phasePanel() {
@@ -311,8 +316,9 @@ function bindPhase() {
 
 function scoreboard() {
   const s = G.scores(g);
+  const top = Math.max(1, ...g.players.map((p) => s[p.id].power));
   return `<section class="card tight"><h3>Divine Power</h3><table class="scores"><thead><tr><th scope="col">God</th><th scope="col">Power</th><th scope="col">Settl.</th><th scope="col">States</th><th scope="col">Land</th></tr></thead><tbody>
-    ${g.players.map((p) => `<tr><th scope="row">${chip(p)} ${esc(p.godName)}</th><td>${s[p.id].power}</td><td>${s[p.id].settlements}</td><td>${s[p.id].states}</td><td>${Math.round(s[p.id].share * 100)}%</td></tr>`).join('')}
+    ${g.players.map((p) => `<tr><th scope="row">${chip(p)} ${esc(p.godName)}</th><td><span class="bar" style="--c:${p.color};--w:${(s[p.id].power / top) * 100}%">${s[p.id].power}</span></td><td>${s[p.id].settlements}</td><td>${s[p.id].states}</td><td>${Math.round(s[p.id].share * 100)}%</td></tr>`).join('')}
     </tbody></table><p class="hint">A god whose states hold 25% of the land wins by dominance.</p></section>`;
 }
 
@@ -320,6 +326,9 @@ function chronicle() {
   const items = g.log.slice(-40).reverse();
   return `<details class="card tight"><summary>Chronicle (${g.log.length} entries)</summary><ul class="log">${items.map((e) => `<li class="k-${esc(e.kind)}"><span class="hint">R${e.round}</span> ${esc(e.text)}</li>`).join('')}</ul></details>`;
 }
+
+// Save and export actions, folded away so the phase panel leads the sidebar.
+const menu = (extra) => `<details class="card tight menu" ${ui.confirmNew || g.stage === 'end' ? 'open' : ''}><summary>Save, export &amp; new game</summary><div class="row">${exportButtons()}${extra}</div></details>`;
 
 function exportButtons() {
   return `<button data-exp="md">Download setting (Markdown)</button><button data-exp="json">Save game file (JSON)</button><button data-exp="svg">Download map (SVG)</button>`;
@@ -347,7 +356,7 @@ function renderEnd() {
       ${s.map((x) => { const p = g.players[x.id]; return `<tr><th scope="row">${chip(p)} ${esc(p.godName)}<br><span class="hint">${esc(p.name)}</span></th><td>${x.power}</td><td>${x.followers}</td><td>${x.artifacts + x.wonders + x.legends}</td><td>${p.domains.map(esc).join(' & ')}</td></tr>`; }).join('')}
       </tbody></table>
       <p class="hint">Hidden wonders and sealed evils are now shown on the map. The setting export has the whole history.</p></section>
-      <section class="card tight row">${exportButtons()}<button id="newgame" class="ghost">New game</button></section>
+      ${menu('<button id="newgame" class="ghost">New game</button>')}
       ${chronicle()}
     </aside></div>`;
   bindMap(() => render());

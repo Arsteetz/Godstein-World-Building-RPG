@@ -54,6 +54,17 @@ M.data = (() => {
 const DOMAINS = ['Arcana', 'Chaos', 'Commerce', 'Darkness', 'Death', 'Forge', 'Infernal', 'Knowledge', 'Life', 'Light',
   'Nature', 'Order', 'Peace', 'Prophecy', 'Spirit', 'Tempest', 'Time', 'Trickery', 'Twilight', 'War'];
 
+// Symbol and one-line portfolio for each domain card in the draft.
+const DOMAIN_INFO = {
+  Arcana: ['✦', 'Magic, ley lines and spellcraft'], Chaos: ['✺', 'Change, upheaval and wild luck'], Commerce: ['⚖', 'Trade, coin and roads'],
+  Darkness: ['☾', 'Night, shadow and hidden things'], Death: ['☠', 'The dead and what lies beyond'], Forge: ['⚒', 'Craft, metal and artifacts'],
+  Infernal: ['♆', 'Fire below, pacts and demons'], Knowledge: ['❦', 'Lore, secrets and discovery'], Life: ['❀', 'Birth, growth and healing'],
+  Light: ['☀', 'Sun, truth and revelation'], Nature: ['❧', 'Wild lands, beasts and the shape of the world'], Order: ['⚜', 'Law, oaths and pacts'],
+  Peace: ['☮', 'Harmony, treaties and rest'], Prophecy: ['◉', 'Omens, fate and foresight'], Spirit: ['❖', 'Souls, ancestors and dreams'],
+  Tempest: ['☈', 'Storms, seas and sky'], Time: ['⧗', 'Ages, mountains and memory'], Trickery: ['♠', 'Lies, luck and disguise'],
+  Twilight: ['◐', 'Dusk, thresholds and balance'], War: ['⚔', 'Conquest, armies and glory'],
+};
+
 const NATURAL_DOMAINS = ['Light', 'Darkness', 'Time', 'Tempest', 'Nature', 'Twilight'];
 
 const UNCLAIMED_EFFECTS = {
@@ -83,18 +94,18 @@ const GOD_TERRAINS = ['plains', 'island', 'swamp', 'mountain', 'forest'];
 const GOD_COLORS = ['#E69F00', '#56B4E9', '#CC79A7', '#F0E442', '#D55E00', '#FFFFFF'];
 
 const BIOMES = {
-  deep: { name: 'Deep ocean', color: '#1d3557', terrain: 'island', defense: 0, water: true },
-  coast: { name: 'Coastal sea', color: '#386a96', terrain: 'island', defense: 0, water: true },
-  lake: { name: 'Lake', color: '#5b93c4', terrain: 'island', defense: 0, water: true },
-  tundra: { name: 'Tundra', color: '#d6dbdf', terrain: 'mountain', defense: 1, note: 'Slow growth; +1 defense' },
-  taiga: { name: 'Taiga', color: '#56786a', terrain: 'forest', defense: 1, note: '+1 defense; Nature bonus' },
-  forest: { name: 'Temperate forest', color: '#3d7a3a', terrain: 'forest', defense: 1, note: '+1 defense; Nature bonus' },
-  grassland: { name: 'Grassland', color: '#a3c46b', terrain: 'plains', defense: 0, note: 'Peoples grow faster; easy to settle' },
-  savanna: { name: 'Savanna', color: '#cdb85c', terrain: 'plains', defense: 0, note: 'Peoples grow faster; easy to settle' },
-  desert: { name: 'Desert', color: '#ead6a0', terrain: 'plains', defense: 0, note: 'Settling costs 1 extra action unless on a river' },
-  jungle: { name: 'Jungle', color: '#1f5e2a', terrain: 'forest', defense: 1, note: '+1 defense; settling costs 1 extra action' },
-  swamp: { name: 'Swamp', color: '#6c7a4c', terrain: 'swamp', defense: 1, note: 'Hard to attack; slow growth' },
-  volcanic: { name: 'Volcanic land', color: '#6a3a32', terrain: 'mountain', defense: 2, note: 'Infernal and Forge bonus; eruptions' },
+  deep: { name: 'Deep ocean', color: '#5f8aa6', terrain: 'island', defense: 0, water: true },
+  coast: { name: 'Coastal sea', color: '#8fb3c8', terrain: 'island', defense: 0, water: true },
+  lake: { name: 'Lake', color: '#9fc2d2', terrain: 'island', defense: 0, water: true },
+  tundra: { name: 'Tundra', color: '#ece6d4', terrain: 'mountain', defense: 1, note: 'Slow growth; +1 defense' },
+  taiga: { name: 'Taiga', color: '#7f9a6e', terrain: 'forest', defense: 1, note: '+1 defense; Nature bonus' },
+  forest: { name: 'Temperate forest', color: '#6b9150', terrain: 'forest', defense: 1, note: '+1 defense; Nature bonus' },
+  grassland: { name: 'Grassland', color: '#cdca86', terrain: 'plains', defense: 0, note: 'Peoples grow faster; easy to settle' },
+  savanna: { name: 'Savanna', color: '#ddc67c', terrain: 'plains', defense: 0, note: 'Peoples grow faster; easy to settle' },
+  desert: { name: 'Desert', color: '#ebdaac', terrain: 'plains', defense: 0, note: 'Settling costs 1 extra action unless on a river' },
+  jungle: { name: 'Jungle', color: '#4f7a42', terrain: 'forest', defense: 1, note: '+1 defense; settling costs 1 extra action' },
+  swamp: { name: 'Swamp', color: '#919072', terrain: 'swamp', defense: 1, note: 'Hard to attack; slow growth' },
+  volcanic: { name: 'Volcanic land', color: '#8c5c4b', terrain: 'mountain', defense: 2, note: 'Infernal and Forge bonus; eruptions' },
 };
 
 const RELIEF = {
@@ -149,7 +160,7 @@ const EVENT_DECKS = {
   late: ['cataclysm', 'evil', 'godlike', 'civilwar', 'eruption', 'plague', 'monsters'],
 };
 
-return { DOMAINS, NATURAL_DOMAINS, UNCLAIMED_EFFECTS, ALIGNMENTS, GOD_TERRAINS, GOD_COLORS, BIOMES, RELIEF, WONDERS, ANCIENT_ARTIFACTS, ANCIENT_EVILS, ACTIONS, LEGEND_KINDS, EVENTS, EVENT_DECKS };
+return { DOMAINS, DOMAIN_INFO, NATURAL_DOMAINS, UNCLAIMED_EFFECTS, ALIGNMENTS, GOD_TERRAINS, GOD_COLORS, BIOMES, RELIEF, WONDERS, ANCIENT_ARTIFACTS, ANCIENT_EVILS, ACTIONS, LEGEND_KINDS, EVENTS, EVENT_DECKS };
 })();
 M.world = (() => {
 // Seeded hex world generation. Pointy-top hexes in "odd-r" offset layout: odd rows shift right half a hex.
@@ -911,8 +922,8 @@ const center = (c) => [HW * (c.c + 0.5 * (c.r & 1)) + HW / 2, S + 1.5 * S * c.r]
 const CORNERS = [...Array(6)].map((_, k) => { const a = (Math.PI / 180) * (60 * k - 30); return [S * Math.cos(a), S * Math.sin(a)]; });
 const poly = ([x, y], k = 1) => CORNERS.map(([dx, dy]) => `${(x + dx * k).toFixed(1)},${(y + dy * k).toFixed(1)}`).join(' ');
 
-const GLYPH = { volcano: ['▲', '#c0392b'], chasm: ['✕', '#222'], reef: ['❋', '#f4a6c0'], ruins: ['Ω', '#3b2f2f'], wonder: ['★', '#fff6a0'],
-  evil: ['☠', '#ff3b3b'], monster: ['⚔', '#ff3b3b'], rift: ['◎', '#c77dff'], pretender: ['♛', '#ff9f1c'] };
+const GLYPH = { volcano: ['▲', '#c0392b'], chasm: ['✕', '#2b1d0e'], reef: ['❋', '#b0537a'], ruins: ['Ω', '#3b2f2f'], wonder: ['★', '#b07d12'],
+  evil: ['☠', '#a3261b'], monster: ['⚔', '#a3261b'], rift: ['◎', '#7d4ab0'], pretender: ['♛', '#b35c00'] };
 
 const visibleFeature = (f, reveal) => f && !(f.hidden && !reveal) ? f : null;
 
@@ -928,11 +939,11 @@ function renderMap(world, opts = {}) {
     base.push(`<polygon data-i="${c.i}" points="${poly(p)}" fill="${BIOMES[c.biome].color}" />`);
     if (owner !== undefined) marks.push(`<polygon points="${poly(p, 0.86)}" fill="none" stroke="${godColor(owner)}" stroke-width="1.6" opacity="0.9" />`);
     if (c.relief !== 'lowland') tops.push(`<text x="${p[0]}" y="${p[1] + 3.5}" class="g relief">${c.relief === 'mountains' ? '▲' : '∩'}</text>`);
-    if (c.ley) tops.push(`<circle cx="${p[0] - 5}" cy="${p[1] - 4}" r="1.4" fill="#c77dff" />`);
+    if (c.ley) tops.push(`<circle cx="${p[0] - 5}" cy="${p[1] - 4}" r="1.4" fill="#7d4ab0" />`);
     if (c.river && c.down !== null) { const q = center(world.cells[c.down]); rivers.push(`<line x1="${p[0]}" y1="${p[1]}" x2="${q[0]}" y2="${q[1]}" />`); }
     const f = visibleFeature(c.feature, reveal);
     if (f && GLYPH[f.type] && !(f.type === 'volcano' && c.settlement)) tops.push(`<text x="${p[0] + (c.settlement ? 5 : 0)}" y="${p[1] + (c.settlement ? -3 : 3.5)}" class="g" fill="${GLYPH[f.type][1]}">${GLYPH[f.type][0]}</text>`);
-    if (c.landmark) tops.push(`<text x="${p[0] - 5}" y="${p[1] + 7}" class="g small" fill="#fff">♜</text>`);
+    if (c.landmark) tops.push(`<text x="${p[0] - 5}" y="${p[1] + 7}" class="g small" fill="#2b1d0e">♜</text>`);
     if (c.settlement) {
       const s = c.settlement;
       const col = godColor(s.god);
@@ -944,13 +955,13 @@ function renderMap(world, opts = {}) {
       const god = world.peoples.find((x) => x.id === c.people)?.god;
       tops.push(`<circle cx="${p[0]}" cy="${p[1] + 4}" r="1.8" fill="${godColor(god)}" stroke="#111" stroke-width="0.4" />`);
     }
-    if (marked.has(c.i)) marks.push(`<polygon points="${poly(p, 0.92)}" fill="none" stroke="#ffd166" stroke-width="1.4" stroke-dasharray="2 1.5" />`);
+    if (marked.has(c.i)) marks.push(`<polygon points="${poly(p, 0.92)}" fill="none" stroke="#8b2e1f" stroke-width="1.5" stroke-dasharray="2 1.5" />`);
   }
   const ring = (i, cls) => (i === null || i === undefined ? '' : `<polygon class="${cls}" points="${poly(center(world.cells[i]), 1)}" />`);
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${vw.toFixed(1)} ${vh.toFixed(1)}" class="map" aria-hidden="true">
-<style>.map polygon[data-i]{stroke:rgba(0,0,0,.18);stroke-width:.5}.map .g{font:7px sans-serif;text-anchor:middle}.map .relief{fill:rgba(40,25,10,.5)}.map .small{font-size:5px}
-.map .letter{font:bold 6.5px sans-serif;text-anchor:middle;fill:#111;pointer-events:none}.map .riv line{stroke:#5b93c4;stroke-width:1.8;stroke-linecap:round}
-.map .sel{fill:none;stroke:#fff;stroke-width:2}.map .cur{fill:none;stroke:#fff;stroke-width:1.2;stroke-dasharray:2 2}.map .evt{fill:none;stroke:#ff3b3b;stroke-width:1.6}
+<style>.map polygon[data-i]{stroke:rgba(60,40,20,.22);stroke-width:.5}.map .g{font:7px serif;text-anchor:middle}.map .relief{fill:rgba(60,35,15,.6)}.map .small{font-size:5px}
+.map .letter{font:bold 6.5px serif;text-anchor:middle;fill:#111;pointer-events:none}.map .riv line{stroke:#4d7590;stroke-width:1.8;stroke-linecap:round}
+.map .sel{fill:none;stroke:#2b1d0e;stroke-width:2.2}.map .cur{fill:none;stroke:#2b1d0e;stroke-width:1.2;stroke-dasharray:2 2}.map .evt{fill:none;stroke:#a3261b;stroke-width:1.6}
 .map text,.map circle,.map rect,.map line{pointer-events:none}</style>
 <g>${base.join('')}</g><g class="riv">${rivers.join('')}</g><g>${marks.join('')}</g><g>${tops.join('')}</g>
 ${ring(event, 'evt')}${ring(cursor, 'cur')}${ring(selected, 'sel')}
@@ -1074,7 +1085,7 @@ return { toMarkdown, download };
 M.main = (() => {
 // The web player UI: lobby, domain draft, map vote, round loop and export. Hot-seat: one device is passed around.
 const G = M.game;
-const { ALIGNMENTS, GOD_TERRAINS, ACTIONS, BIOMES, RELIEF, UNCLAIMED_EFFECTS, LEGEND_KINDS } = M.data;
+const { ALIGNMENTS, GOD_TERRAINS, ACTIONS, BIOMES, RELIEF, UNCLAIMED_EFFECTS, LEGEND_KINDS, DOMAIN_INFO } = M.data;
 const { renderMap, describeHex } = M.map;
 const { hexLabel } = M.world;
 const { toMarkdown, download } = M.export;
@@ -1119,7 +1130,7 @@ function renderLobby() {
     <form id="lobby">
       <h2>New game</h2>
       <label>Players <select id="count">${[3, 4, 5, 6].map((k) => `<option ${k === n ? 'selected' : ''}>${k}</option>`).join('')}</select></label>
-      <fieldset><legend>Player names</legend>
+      <fieldset class="names"><legend>Player names</legend>
         ${[...Array(n)].map((_, k) => `<label>Player ${k + 1} <input name="p${k}" required maxlength="24" value="${esc(app.dataset[`p${k}`] || '')}" autocomplete="off"></label>`).join('')}
       </fieldset>
       <div class="row">
@@ -1130,7 +1141,7 @@ function renderLobby() {
       <p class="hint">This first version is hot-seat: pass one device around the table. Each player's cards and orders stay hidden behind a "pass the device" screen.</p>
       <button class="primary">Start the domain draft</button>
     </form>
-    <p class="hint"><label>Load a saved game file <input type="file" id="loadfile" accept=".json,application/json"></label></p>
+    <p class="loadrow"><label class="filebtn">Load a saved game file <input type="file" id="loadfile" class="sr-only" accept=".json,application/json"></label></p>
     ${ui.msg ? `<p class="error" role="alert">${esc(ui.msg)}</p>` : ''}
   </section>`;
   document.getElementById('count').onchange = (e) => {
@@ -1175,7 +1186,7 @@ function renderDraft() {
     <h2>${esc(p.name)}: your god</h2>
     <form id="sheet">
       <fieldset><legend>Your cards: keep 2, discard 1</legend>
-        <div class="cards">${p.hand.map((d) => `<label class="domain"><input type="checkbox" name="d" value="${esc(d)}" ${p.domains.includes(d) ? 'checked' : ''}><span>${esc(d)}</span></label>`).join('')}</div>
+        <div class="cards">${p.hand.map((d) => `<label class="domain"><input type="checkbox" name="d" value="${esc(d)}" ${p.domains.includes(d) ? 'checked' : ''}><span class="sigil" aria-hidden="true">${DOMAIN_INFO[d]?.[0] || '✦'}</span><span class="dname">${esc(d)}</span><span class="dline">${esc(DOMAIN_INFO[d]?.[1] || '')}</span></label>`).join('')}</div>
         <p class="hint">You may tell others your domains, but never show your cards. You may lie.</p>
       </fieldset>
       <label>God's name <input name="godName" required maxlength="40" value="${esc(p.godName)}"></label>
@@ -1235,7 +1246,7 @@ function mapPanel(opts = {}) {
   return `<div class="mapwrap" tabindex="0" id="map" role="application" aria-label="World map. Arrow keys move, Enter selects a hex." aria-describedby="hexinfo">
     <div style="width:${ui.zoom}%">${renderMap(g.world, { players: g.players, states: g.states, selected: ui.selected, cursor: ui.cursor, event: g.phase === 'event' ? g.event?.hex : null, ...opts })}</div></div>
     <div class="maptools"><label>Zoom <input type="range" id="zoom" min="100" max="300" step="25" value="${ui.zoom}"></label>
-    <span class="legend">● settlement · ■ capital · ▲ mountains · ∩ hills · ★ wonder · Ω ruins · ☠ evil · ⚔ monsters · ♜ landmark · outline = state border</span></div>`;
+    <details class="legend"><summary>Map key</summary>● settlement · ■ capital · ▲ mountains · ∩ hills · ★ wonder · Ω ruins · ☠ evil · ⚔ monsters · ♜ landmark · ◎ rift · ❋ reef · purple dot = ley line · outline = state border</details></div>`;
 }
 
 function bindMap(onSelect) {
@@ -1267,15 +1278,14 @@ function renderPlay() {
   const marked = planning ? new Set(G.ordersFor(g, pid).map((o) => o.hex)) : new Set();
   const era = G.era(g);
   app.innerHTML = `<div class="game">
-    <main class="mapcol">${mapPanel({ marked })}</main>
+    <main class="mapcol">${mapPanel({ marked })}
+      ${planning ? '' : `<div class="below">${scoreboard()}${chronicle()}</div>`}</main>
     <aside class="side">
-      <header class="card tight"><strong>Round ${g.round} of ${g.rounds}</strong> · Years ${G.years(g.round)} · ${era[0].toUpperCase() + era.slice(1)} era
-        <span id="timer" class="timer" aria-live="off"></span></header>
-      <section class="card" id="phase">${phasePanel()}</section>
+      <header class="card tight roundbar"><div><strong>Round ${g.round} of ${g.rounds}</strong> · Years ${G.years(g.round)} · ${era[0].toUpperCase() + era.slice(1)} era
+        <span id="timer" class="timer" aria-live="off"></span></div>${phaseTracker()}</header>
+      <section class="card phase" id="phase">${phasePanel()}</section>
       <section class="card tight" id="hexinfo" aria-live="polite">${ui.selected === null ? '<p class="hint">Select a hex to see what is there.</p>' : `<p>${esc(describeHex(g.world, ui.selected, { players: g.players, states: g.states }))}</p>`}</section>
-      ${planning ? '' : scoreboard()}
-      ${planning ? '' : chronicle()}
-      <section class="card tight row">${exportButtons()}<button id="newgame" class="ghost">${ui.confirmNew ? 'Really abandon this game?' : 'New game'}</button></section>
+      ${menu(`<button id="newgame" class="ghost">${ui.confirmNew ? 'Really abandon this game?' : 'New game'}</button>`)}
     </aside></div>`;
   bindMap((cursorOnly) => {
     if (cursorOnly) { document.getElementById('map').firstElementChild.innerHTML = renderMap(g.world, { players: g.players, states: g.states, selected: ui.selected, cursor: ui.cursor, marked, event: g.phase === 'event' ? g.event?.hex : null }); return; }
@@ -1288,6 +1298,12 @@ function renderPlay() {
     if (!ui.confirmNew) { ui.confirmNew = true; return render(); }
     localStorage.removeItem(KEY); g = null; ui.confirmNew = false; stopTimer(); render();
   };
+}
+
+const PHASES = ['event', 'diplomacy', 'planning', 'execution', 'results'];
+function phaseTracker() {
+  const at = PHASES.indexOf(g.phase);
+  return `<ol class="tracker" aria-label="Round phases">${PHASES.map((ph, k) => `<li class="${k < at ? 'done' : k === at ? 'now' : ''}"${k === at ? ' aria-current="step"' : ''}>${ph[0].toUpperCase() + ph.slice(1)}</li>`).join('')}</ol>`;
 }
 
 function phasePanel() {
@@ -1385,8 +1401,9 @@ function bindPhase() {
 
 function scoreboard() {
   const s = G.scores(g);
+  const top = Math.max(1, ...g.players.map((p) => s[p.id].power));
   return `<section class="card tight"><h3>Divine Power</h3><table class="scores"><thead><tr><th scope="col">God</th><th scope="col">Power</th><th scope="col">Settl.</th><th scope="col">States</th><th scope="col">Land</th></tr></thead><tbody>
-    ${g.players.map((p) => `<tr><th scope="row">${chip(p)} ${esc(p.godName)}</th><td>${s[p.id].power}</td><td>${s[p.id].settlements}</td><td>${s[p.id].states}</td><td>${Math.round(s[p.id].share * 100)}%</td></tr>`).join('')}
+    ${g.players.map((p) => `<tr><th scope="row">${chip(p)} ${esc(p.godName)}</th><td><span class="bar" style="--c:${p.color};--w:${(s[p.id].power / top) * 100}%">${s[p.id].power}</span></td><td>${s[p.id].settlements}</td><td>${s[p.id].states}</td><td>${Math.round(s[p.id].share * 100)}%</td></tr>`).join('')}
     </tbody></table><p class="hint">A god whose states hold 25% of the land wins by dominance.</p></section>`;
 }
 
@@ -1394,6 +1411,9 @@ function chronicle() {
   const items = g.log.slice(-40).reverse();
   return `<details class="card tight"><summary>Chronicle (${g.log.length} entries)</summary><ul class="log">${items.map((e) => `<li class="k-${esc(e.kind)}"><span class="hint">R${e.round}</span> ${esc(e.text)}</li>`).join('')}</ul></details>`;
 }
+
+// Save and export actions, folded away so the phase panel leads the sidebar.
+const menu = (extra) => `<details class="card tight menu" ${ui.confirmNew || g.stage === 'end' ? 'open' : ''}><summary>Save, export &amp; new game</summary><div class="row">${exportButtons()}${extra}</div></details>`;
 
 function exportButtons() {
   return `<button data-exp="md">Download setting (Markdown)</button><button data-exp="json">Save game file (JSON)</button><button data-exp="svg">Download map (SVG)</button>`;
@@ -1421,7 +1441,7 @@ function renderEnd() {
       ${s.map((x) => { const p = g.players[x.id]; return `<tr><th scope="row">${chip(p)} ${esc(p.godName)}<br><span class="hint">${esc(p.name)}</span></th><td>${x.power}</td><td>${x.followers}</td><td>${x.artifacts + x.wonders + x.legends}</td><td>${p.domains.map(esc).join(' & ')}</td></tr>`; }).join('')}
       </tbody></table>
       <p class="hint">Hidden wonders and sealed evils are now shown on the map. The setting export has the whole history.</p></section>
-      <section class="card tight row">${exportButtons()}<button id="newgame" class="ghost">New game</button></section>
+      ${menu('<button id="newgame" class="ghost">New game</button>')}
       ${chronicle()}
     </aside></div>`;
   bindMap(() => render());

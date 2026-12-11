@@ -7,8 +7,8 @@ const center = (c) => [HW * (c.c + 0.5 * (c.r & 1)) + HW / 2, S + 1.5 * S * c.r]
 const CORNERS = [...Array(6)].map((_, k) => { const a = (Math.PI / 180) * (60 * k - 30); return [S * Math.cos(a), S * Math.sin(a)]; });
 const poly = ([x, y], k = 1) => CORNERS.map(([dx, dy]) => `${(x + dx * k).toFixed(1)},${(y + dy * k).toFixed(1)}`).join(' ');
 
-const GLYPH = { volcano: ['▲', '#c0392b'], chasm: ['✕', '#222'], reef: ['❋', '#f4a6c0'], ruins: ['Ω', '#3b2f2f'], wonder: ['★', '#fff6a0'],
-  evil: ['☠', '#ff3b3b'], monster: ['⚔', '#ff3b3b'], rift: ['◎', '#c77dff'], pretender: ['♛', '#ff9f1c'] };
+const GLYPH = { volcano: ['▲', '#c0392b'], chasm: ['✕', '#2b1d0e'], reef: ['❋', '#b0537a'], ruins: ['Ω', '#3b2f2f'], wonder: ['★', '#b07d12'],
+  evil: ['☠', '#a3261b'], monster: ['⚔', '#a3261b'], rift: ['◎', '#7d4ab0'], pretender: ['♛', '#b35c00'] };
 
 export const visibleFeature = (f, reveal) => f && !(f.hidden && !reveal) ? f : null;
 
@@ -24,11 +24,11 @@ export function renderMap(world, opts = {}) {
     base.push(`<polygon data-i="${c.i}" points="${poly(p)}" fill="${BIOMES[c.biome].color}" />`);
     if (owner !== undefined) marks.push(`<polygon points="${poly(p, 0.86)}" fill="none" stroke="${godColor(owner)}" stroke-width="1.6" opacity="0.9" />`);
     if (c.relief !== 'lowland') tops.push(`<text x="${p[0]}" y="${p[1] + 3.5}" class="g relief">${c.relief === 'mountains' ? '▲' : '∩'}</text>`);
-    if (c.ley) tops.push(`<circle cx="${p[0] - 5}" cy="${p[1] - 4}" r="1.4" fill="#c77dff" />`);
+    if (c.ley) tops.push(`<circle cx="${p[0] - 5}" cy="${p[1] - 4}" r="1.4" fill="#7d4ab0" />`);
     if (c.river && c.down !== null) { const q = center(world.cells[c.down]); rivers.push(`<line x1="${p[0]}" y1="${p[1]}" x2="${q[0]}" y2="${q[1]}" />`); }
     const f = visibleFeature(c.feature, reveal);
     if (f && GLYPH[f.type] && !(f.type === 'volcano' && c.settlement)) tops.push(`<text x="${p[0] + (c.settlement ? 5 : 0)}" y="${p[1] + (c.settlement ? -3 : 3.5)}" class="g" fill="${GLYPH[f.type][1]}">${GLYPH[f.type][0]}</text>`);
-    if (c.landmark) tops.push(`<text x="${p[0] - 5}" y="${p[1] + 7}" class="g small" fill="#fff">♜</text>`);
+    if (c.landmark) tops.push(`<text x="${p[0] - 5}" y="${p[1] + 7}" class="g small" fill="#2b1d0e">♜</text>`);
     if (c.settlement) {
       const s = c.settlement;
       const col = godColor(s.god);
@@ -40,13 +40,13 @@ export function renderMap(world, opts = {}) {
       const god = world.peoples.find((x) => x.id === c.people)?.god;
       tops.push(`<circle cx="${p[0]}" cy="${p[1] + 4}" r="1.8" fill="${godColor(god)}" stroke="#111" stroke-width="0.4" />`);
     }
-    if (marked.has(c.i)) marks.push(`<polygon points="${poly(p, 0.92)}" fill="none" stroke="#ffd166" stroke-width="1.4" stroke-dasharray="2 1.5" />`);
+    if (marked.has(c.i)) marks.push(`<polygon points="${poly(p, 0.92)}" fill="none" stroke="#8b2e1f" stroke-width="1.5" stroke-dasharray="2 1.5" />`);
   }
   const ring = (i, cls) => (i === null || i === undefined ? '' : `<polygon class="${cls}" points="${poly(center(world.cells[i]), 1)}" />`);
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${vw.toFixed(1)} ${vh.toFixed(1)}" class="map" aria-hidden="true">
-<style>.map polygon[data-i]{stroke:rgba(0,0,0,.18);stroke-width:.5}.map .g{font:7px sans-serif;text-anchor:middle}.map .relief{fill:rgba(40,25,10,.5)}.map .small{font-size:5px}
-.map .letter{font:bold 6.5px sans-serif;text-anchor:middle;fill:#111;pointer-events:none}.map .riv line{stroke:#5b93c4;stroke-width:1.8;stroke-linecap:round}
-.map .sel{fill:none;stroke:#fff;stroke-width:2}.map .cur{fill:none;stroke:#fff;stroke-width:1.2;stroke-dasharray:2 2}.map .evt{fill:none;stroke:#ff3b3b;stroke-width:1.6}
+<style>.map polygon[data-i]{stroke:rgba(60,40,20,.22);stroke-width:.5}.map .g{font:7px serif;text-anchor:middle}.map .relief{fill:rgba(60,35,15,.6)}.map .small{font-size:5px}
+.map .letter{font:bold 6.5px serif;text-anchor:middle;fill:#111;pointer-events:none}.map .riv line{stroke:#4d7590;stroke-width:1.8;stroke-linecap:round}
+.map .sel{fill:none;stroke:#2b1d0e;stroke-width:2.2}.map .cur{fill:none;stroke:#2b1d0e;stroke-width:1.2;stroke-dasharray:2 2}.map .evt{fill:none;stroke:#a3261b;stroke-width:1.6}
 .map text,.map circle,.map rect,.map line{pointer-events:none}</style>
 <g>${base.join('')}</g><g class="riv">${rivers.join('')}</g><g>${marks.join('')}</g><g>${tops.join('')}</g>
 ${ring(event, 'evt')}${ring(cursor, 'cur')}${ring(selected, 'sel')}
