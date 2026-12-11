@@ -161,3 +161,7 @@ span.sw { display: inline-block; width: 20px; flex: none; }
 .tag { font: 600 .7rem var(--serif); font-variant: small-caps; letter-spacing: .05em; color: var(--rubric); border: 1px solid var(--rubric); border-radius: 3px; padding: 0 .25rem; }
 .powers { padding-left: 1.1rem; font-size: .9rem; }
 .powers li { margin: .25rem 0; }
+.simrep { max-width: 72rem; margin: 1rem auto; }
+.simgrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(18rem, 1fr)); gap: .6rem 1.2rem; }
+.simrep table { width: 100%; }
+progress { width: 100%; }

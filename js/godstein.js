@@ -2126,6 +2126,122 @@ function planTurn(g, pid) {
 
 return { setupAis, skipAiDraft, pickMap, advance, afterPhase, stance, proposePact, leader, planTurn };
 })();
+M.sim = (() => {
+// AI Player Mode: runs whole games with only AI gods and sums up what happened, to spot rules to tune. No DOM here.
+const G = M.game;
+const AI = M.ai;
+const { ACTIONS } = M.data;
+
+const ENDLESS_CAP = 60; // an endless test game that nobody wins is stopped here
+
+// Sets up an all-AI game up to round 1. The same seed always gives the same game, so a batch game can be replayed to watch it.
+function setupGame({ gods, rounds, seed }) {
+  const g = G.newGame({ names: [], ais: gods, rounds, skipTimers: true, seed });
+  g.watch = true;
+  AI.setupAis(g);
+  AI.skipAiDraft(g);
+  const nature = G.mapPicker(g);
+  G.chooseMap(g, nature ? AI.pickMap(g, nature) : g.mapSeeds[0]);
+  AI.afterPhase(g);
+  return g;
+}
+
+// Plays one game to the end. Returns the finished game and the orders the gods gave, by action.
+function runGame(opts) {
+  const g = setupGame(opts);
+  const orders = {};
+  while (g.stage === 'play') {
+    if (g.phase === 'execution') for (const o of Object.values(g.orders).flat()) orders[o.type] = (orders[o.type] || 0) + 1;
+    if (!g.rounds && g.round >= ENDLESS_CAP && g.phase === 'results') { G.endAge(g); break; }
+    AI.advance(g);
+  }
+  return { g, orders, seed: opts.seed };
+}
+
+// Log lines where an order or event did nothing, grouped so the same kind of dud is counted together.
+const DUDS = [
+  ['An order found nothing to act on', /has nothing to act on|finds nothing to act on|finds nothing to fight|finds no one to win over|beasts find no lair/],
+  ['An order lost a clash', /fails: lost the clash/],
+  ['Settling failed: the hex was taken', /fails: the hex is taken/],
+  ['An attack was repelled', /is repelled|thrown back/],
+  ['Proclaim the law claimed no land', /claims 0 more hex/],
+  ['Seek lore or Dawn found nothing', /nothing hidden remains|Nothing hidden lies there/],
+  ['Bloom found no free land', /fill 0 hexes/],
+  ['Corrupt failed', /tries to corrupt/],
+  ['A theft was caught', /thieves are caught/],
+  ['A bargain was refused', /refuses .*bargain/],
+  ['An ascension rite found no throne', /finds no throne to climb/],
+  ['A throne went to a god who already had 3 domains', /already holds \d+ domains/],
+  ['A prophet\'s words were lost', /prophet's words are lost/],
+  ['A civil war fizzled', /no state is large enough/],
+  ['A godlike being found no place or throne', /finds no place to stand|every throne is taken/],
+  ['A border clash ended in a draw', /neither side gives way/],
+  ['Ruins held only dust', /hold only dust/],
+];
+
+const count = (obj, k, n = 1) => { obj[k] = (obj[k] || 0) + n; };
+const sorted = (obj) => Object.entries(obj).sort((a, b) => b[1] - a[1]);
+
+// Totals across games: who wins, what gets used, and what fizzles.
+function summarize(runs) {
+  const s = { games: runs.length, rounds: 0, paths: {}, domains: {}, actions: {}, events: {}, legends: {}, legendDeeds: {}, artifacts: {},
+    wonders: 0, evilsWoken: 0, evilsSealed: 0, thrones: {}, pretenders: { rose: 0, slain: 0, ascended: 0 }, duds: {}, games_: [] };
+  for (const { g, orders, seed } of runs) {
+    const sc = G.scores(g);
+    s.rounds += g.round;
+    count(s.paths, g.winner?.path || 'none');
+    for (const p of g.players) for (const d of p.domains) {
+      s.domains[d] ||= { played: 0, won: 0, power: 0 };
+      s.domains[d].played++;
+      s.domains[d].power += sc[p.id].power;
+      if (g.winner?.id === p.id) s.domains[d].won++;
+    }
+    for (const [k, n] of Object.entries(orders)) count(s.actions, k, n);
+    for (const l of g.legends) count(s.legends, l.kind);
+    for (const a of g.artifacts) count(s.artifacts, a.effect || 'none');
+    s.wonders += g.world.cells.filter((c) => c.feature?.foundBy !== undefined).length;
+    s.evilsSealed += new Set(g.evilsDefeated.map((e) => `${e.name}:${e.round}`)).size;
+    for (const e of g.log) {
+      const t = e.text;
+      if (t.startsWith('Event: ')) count(s.events, t.slice(7).replace(/ at \(.*$/, ''));
+      if (/ WAKES at /.test(t)) s.evilsWoken++;
+      if (/^The (hero|builder|prophet|tyrant) /.test(t) && !/dies|is lost/.test(t)) count(s.legendDeeds, t.match(/^The (\w+)/)[1]);
+      if (/^Hubris!/.test(t)) count(s.legendDeeds, 'tyrant rebelled');
+      const th = t.match(/claims the empty throne of (\w+) (at|through|by)/);
+      if (th) count(s.thrones, { at: 'found on the map', through: 'ascension rite', by: 'slaying a would-be god' }[th[2]]);
+      if (/reaches for the empty throne/.test(t)) s.pretenders.rose++;
+      if (/the would-be god!/.test(t)) s.pretenders.slain++;
+      if (/ascends and seizes the throne/.test(t)) s.pretenders.ascended++;
+      for (const [label, re] of DUDS) if (re.test(t)) count(s.duds, label);
+    }
+    const w = g.winner && g.players[g.winner.id];
+    s.games_.push({ seed, rounds: g.round, winner: w ? w.godName : 'nobody', domains: w ? w.domains : [], power: w ? sc[w.id].power : 0, path: g.winner?.path || '' });
+  }
+  return s;
+}
+
+// The summary as Markdown, for the download button.
+function summaryMarkdown(s, opts) {
+  const pct = (a, b) => (b ? `${Math.round((100 * a) / b)}%` : '–');
+  const L = [`# Godstein AI test run`, '', `${s.games} games · ${opts.gods} AI gods · ${opts.rounds || 'endless'} rounds · seed ${opts.seed}`, '',
+    `Average length: ${(s.rounds / s.games).toFixed(1)} rounds. Win paths: ${sorted(s.paths).map(([k, n]) => `${k} ${n}`).join(', ')}.`, '',
+    '## Domains', '', '| Domain | Games held | Wins | Win rate | Avg power |', '| --- | --- | --- | --- | --- |',
+    ...Object.entries(s.domains).sort((a, b) => b[1].won / b[1].played - a[1].won / a[1].played).map(([d, x]) => `| ${d} | ${x.played} | ${x.won} | ${pct(x.won, x.played)} | ${(x.power / x.played).toFixed(1)} |`), '',
+    '## Orders given', '', ...sorted(s.actions).map(([k, n]) => `- ${ACTIONS[k]?.name || k}: ${n}`), '',
+    '## Events', '', ...sorted(s.events).map(([k, n]) => `- ${k}: ${n}`), '',
+    '## Legends, artifacts, wonders, evils and thrones', '',
+    `- Legends raised: ${sorted(s.legends).map(([k, n]) => `${k} ${n}`).join(', ') || 'none'}. Legend deeds: ${sorted(s.legendDeeds).map(([k, n]) => `${k} ${n}`).join(', ') || 'none'}.`,
+    `- Artifact effects: ${sorted(s.artifacts).map(([k, n]) => `${k} ${n}`).join(', ') || 'none'}.`,
+    `- Wonders found: ${s.wonders}. Evils woken: ${s.evilsWoken}, sealed again: ${s.evilsSealed}.`,
+    `- Thrones claimed: ${sorted(s.thrones).map(([k, n]) => `${k} ${n}`).join(', ') || 'none'}. Would-be gods: ${s.pretenders.rose} rose, ${s.pretenders.slain} slain, ${s.pretenders.ascended} ascended.`, '',
+    '## Orders and events that did nothing', '', ...sorted(s.duds).map(([k, n]) => `- ${k}: ${n}`), '',
+    '## Games', '', '| Seed | Rounds | Winner | Domains | Power | Path |', '| --- | --- | --- | --- | --- | --- |',
+    ...s.games_.map((x) => `| ${x.seed} | ${x.rounds} | ${x.winner} | ${x.domains.join(', ')} | ${x.power} | ${x.path} |`), ''];
+  return L.join('\n');
+}
+
+return { setupGame, runGame, DUDS, summarize, summaryMarkdown };
+})();
 M.map = (() => {
 // Renders a world as an SVG string. Pointy-top hexes, odd rows shifted right.
 // Visual layers, bottom to top: biome fill → state territory wash → rivers and ley lines → state borders → relief texture → markers.
@@ -2401,6 +2517,7 @@ const { renderMap, describeHex, hexFacts, MAP_KEY } = M.map;
 const { hexLabel } = M.world;
 const { toMarkdown, download } = M.export;
 const { randomSeed } = M.rng;
+const SIM = M.sim;
 
 const KEY = 'godstein-save-v1';
 const app = document.getElementById('app');
@@ -2413,7 +2530,7 @@ const god = (id) => esc(G.godName(g, id));
 const chip = (p) => `<span class="chip" style="--c:${p.color}">${esc(p.letter)}</span>`;
 
 function save() {
-  try { if (g) localStorage.setItem(KEY, JSON.stringify(g)); } catch (e) { ui.msg = 'Could not autosave (browser storage full or blocked). Use "Save game file" to keep your game.'; }
+  try { if (g && !g.watch) localStorage.setItem(KEY, JSON.stringify(g)); } catch (e) { ui.msg = 'Could not autosave (browser storage full or blocked). Use "Save game file" to keep your game.'; }
 }
 
 function loadSaved() {
@@ -2427,7 +2544,7 @@ const TITLES = { draft: 'Domain draft', swap: 'Swap a domain', sheet: 'God sheet
 
 function render() {
   const was = document.activeElement?.id;
-  if (!g) renderLobby();
+  if (!g) (ui.sim ? renderSim : renderLobby)();
   else ({ draft: renderDraft, swap: renderSwap, sheet: renderSheet, maps: renderMaps, play: renderPlay, end: renderEnd })[g.stage]();
   document.title = g ? `${TITLES[g.stage]}${g.round && g.stage === 'play' ? `, round ${g.round}` : ''} · Godstein` : 'Godstein';
   // innerHTML drops focus to <body>: put it back on the same control, or on the new screen's heading so it is announced.
@@ -2443,7 +2560,9 @@ function render() {
 function renderLobby() {
   const saved = loadSaved();
   const n = +(app.dataset.players || 4);
-  const solo = (app.dataset.mode || 'solo') === 'solo';
+  const mode = app.dataset.mode || 'solo';
+  const solo = mode === 'solo';
+  const aiOnly = mode === 'ai';
   const ais = +(app.dataset.ais || 3);
   app.innerHTML = `
   <section class="card narrow">
@@ -2452,22 +2571,28 @@ function renderLobby() {
     ${validSave(saved) ? `<p><button id="resume" class="primary">Resume saved game${saved.round ? ` (round ${saved.round})` : ''}</button></p>` : ''}
     <form id="lobby">
       <h2>New game</h2>
-      <label>Mode <select id="mode"><option value="solo" ${solo ? 'selected' : ''}>Solo: you against AI gods</option><option value="group" ${solo ? '' : 'selected'}>Group: pass one device around</option></select></label>
-      ${solo ? `<div class="row"><label>Your name <input name="p0" required maxlength="24" value="${esc(app.dataset.p0 || '')}" autocomplete="off"></label>
+      <label>Mode <select id="mode"><option value="solo" ${solo ? 'selected' : ''}>Solo: you against AI gods</option><option value="group" ${mode === 'group' ? 'selected' : ''}>Group: pass one device around</option><option value="ai" ${aiOnly ? 'selected' : ''}>AI Player Mode: run test games</option></select></label>
+      ${aiOnly ? `<p class="hint">Only AI gods play. Run many games at once, then see who wins, what gets used and what does nothing, so you can spot rules to change.</p>
+        <div class="row"><label>AI gods <select name="gods">${[3, 4, 5, 6].map((k) => `<option ${k === 4 ? 'selected' : ''}>${k}</option>`).join('')}</select></label>
+        <label>Games <select name="games">${[1, 5, 10, 20, 50, 100].map((k) => `<option ${k === 20 ? 'selected' : ''}>${k}</option>`).join('')}</select></label>
+        <label>Rounds <select name="rounds">${[8, 9, 10].map((k) => `<option>${k}</option>`).join('')}<option value="0">No limit (endless)</option></select></label></div>
+        <label>Seed (optional: the same seed replays the same games) <input name="seed" maxlength="40" autocomplete="off"></label>
+        <button class="primary">Run the games</button>`
+      : solo ? `<div class="row"><label>Your name <input name="p0" required maxlength="24" value="${esc(app.dataset.p0 || '')}" autocomplete="off"></label>
         <label>AI gods <select id="ais">${[2, 3, 4, 5].map((k) => `<option ${k === ais ? 'selected' : ''}>${k}</option>`).join('')}</select></label></div>
         <p class="hint">Each AI god draws its domains in secret and plays a strategy set by them. The game settles every roll and clash for you.</p>`
       : `<label>Players <select id="count">${[3, 4, 5, 6].map((k) => `<option ${k === n ? 'selected' : ''}>${k}</option>`).join('')}</select></label>
       <fieldset class="names"><legend>Player names</legend>
         ${[...Array(n)].map((_, k) => `<label>Player ${k + 1} <input name="p${k}" required maxlength="24" value="${esc(app.dataset[`p${k}`] || '')}" autocomplete="off"></label>`).join('')}
       </fieldset>`}
-      <div class="row">
+      ${aiOnly ? '' : `<div class="row">
         <label>Rounds <select name="rounds">${[8, 9, 10].map((k) => `<option>${k}</option>`).join('')}<option value="0">No limit (endless)</option></select></label>
         ${solo ? '' : `<label>Diplomacy (min) <input name="dip" type="number" min="1" max="30" value="5"></label>
         <label>Planning (min) <input name="plan" type="number" min="1" max="30" value="3"></label>`}
       </div>
       ${solo ? '' : '<label class="check"><input type="checkbox" name="skip"> Skip timers (for quick testing)</label>'}
       ${solo ? '' : '<p class="hint">Hot-seat: pass one device around the table. Each player\'s cards and orders stay hidden behind a "pass the device" screen.</p>'}
-      <button class="primary">Start the domain draft</button>
+      <button class="primary">Start the domain draft</button>`}
     </form>
     <p class="loadrow"><label class="filebtn">Load a saved game file <input type="file" id="loadfile" class="sr-only" accept=".json,application/json"></label></p>
     ${ui.msg ? `<p class="error" role="alert">${esc(ui.msg)}</p>` : ''}
@@ -2490,6 +2615,7 @@ function renderLobby() {
   document.getElementById('lobby').onsubmit = (e) => {
     e.preventDefault();
     const f = new FormData(e.target);
+    if (aiOnly) return runSims({ gods: +f.get('gods'), games: +f.get('games'), rounds: +f.get('rounds'), seed: f.get('seed').trim() || randomSeed() });
     const names = [...Array(solo ? 1 : n)].map((_, k) => f.get(`p${k}`).trim());
     g = G.newGame({ names, ais: solo ? ais : 0, rounds: +f.get('rounds'), diplomacyMin: +f.get('dip') || 5, planningMin: +f.get('plan') || 3, skipTimers: solo || !!f.get('skip'), seed: randomSeed() });
     if (solo) AI.setupAis(g);
@@ -2497,6 +2623,70 @@ function renderLobby() {
     render();
   };
 }
+
+// ---------- AI Player Mode ----------
+
+// Runs the batch a few games at a time so the page can show progress.
+function runSims(opts) {
+  ui.sim = { opts, runs: [], summary: null };
+  const step = () => {
+    const sim = ui.sim;
+    if (!sim || sim.opts !== opts) return;
+    for (let k = 0; k < 2 && sim.runs.length < opts.games; k++) sim.runs.push(SIM.runGame({ ...opts, seed: `${opts.seed}-${sim.runs.length + 1}` }));
+    if (sim.runs.length < opts.games) { renderSim(); setTimeout(step, 0); return; }
+    sim.summary = SIM.summarize(sim.runs);
+    render();
+    say(`Finished ${opts.games} games.`);
+  };
+  render();
+  setTimeout(step, 0);
+}
+
+function renderSim() {
+  const { opts, runs, summary: s } = ui.sim;
+  if (!s) {
+    app.innerHTML = `<section class="card narrow"><h1 class="screen">Running AI games</h1>
+      <p role="status">Game ${runs.length} of ${opts.games}…</p><progress max="${opts.games}" value="${runs.length}"></progress></section>`;
+    return;
+  }
+  const pct = (a, b) => (b ? `${Math.round((100 * a) / b)}%` : '–');
+  const list = (obj, name = (k) => k) => Object.entries(obj).sort((a, b) => b[1] - a[1]).map(([k, n]) => `<li>${esc(name(k))}: <strong>${n}</strong></li>`).join('') || '<li class="hint">None</li>';
+  const doms = Object.entries(s.domains).sort((a, b) => b[1].won / b[1].played - a[1].won / a[1].played);
+  app.innerHTML = `<section class="card simrep">
+    <h1 class="screen">AI test run: ${s.games} game${s.games > 1 ? 's' : ''}</h1>
+    <p>${opts.gods} AI gods · ${opts.rounds ? `${opts.rounds} rounds` : 'endless'} · seed <code>${esc(opts.seed)}</code> · average length ${(s.rounds / s.games).toFixed(1)} rounds · wins by ${Object.entries(s.paths).map(([k, n]) => `${esc(k)} ${n}`).join(', ')}</p>
+    <p class="row"><button id="simsum" class="primary">Download summary (Markdown)</button><button id="simagain">Run again with a new seed</button><button id="simback" class="ghost">Back to the start screen</button></p>
+    <div class="simgrid">
+      <section><h2>Domains</h2><p class="hint">With ${opts.gods} gods, a domain that does nothing special would win about ${pct(1, opts.gods)} of the games it is in.</p>
+        <table class="scores"><thead><tr><th scope="col">Domain</th><th scope="col">Held</th><th scope="col">Won</th><th scope="col">Win rate</th><th scope="col">Avg power</th></tr></thead><tbody>
+        ${doms.map(([d, x]) => `<tr><th scope="row">${esc(d)}</th><td>${x.played}</td><td>${x.won}</td><td>${pct(x.won, x.played)}</td><td>${(x.power / x.played).toFixed(1)}</td></tr>`).join('')}</tbody></table></section>
+      <section><h2>Did nothing</h2><p class="hint">Orders and events that had no effect, across all games.</p><ul>${list(s.duds)}</ul></section>
+      <section><h2>Orders given</h2><ul>${list(s.actions, (k) => ACTIONS[k]?.name || k)}</ul></section>
+      <section><h2>Events</h2><ul>${list(s.events)}</ul></section>
+      <section><h2>Legends, artifacts and more</h2><ul>
+        <li>Legends raised: ${Object.entries(s.legends).map(([k, n]) => `${esc(k)} ${n}`).join(', ') || 'none'}</li>
+        <li>Legend deeds: ${Object.entries(s.legendDeeds).map(([k, n]) => `${esc(k)} ${n}`).join(', ') || 'none'}</li>
+        <li>Artifact effects: ${Object.entries(s.artifacts).sort((a, b) => b[1] - a[1]).map(([k, n]) => `${esc(ARTIFACT_EFFECTS[k]?.name || k)} ${n}`).join(', ') || 'none'}</li>
+        <li>Wonders found: ${s.wonders}</li><li>Evils woken: ${s.evilsWoken}, sealed again: ${s.evilsSealed}</li>
+        <li>Thrones claimed: ${Object.entries(s.thrones).map(([k, n]) => `${esc(k)} ${n}`).join(', ') || 'none'}</li>
+        <li>Would-be gods: ${s.pretenders.rose} rose, ${s.pretenders.slain} slain, ${s.pretenders.ascended} ascended</li></ul></section>
+    </div>
+    <h2>Games</h2><p class="hint">Watch a game to step through it round by round, phase by phase. It replays the same game from its seed.</p>
+    <table class="scores"><thead><tr><th scope="col">Seed</th><th scope="col">Rounds</th><th scope="col">Winner</th><th scope="col">Domains</th><th scope="col">Power</th><th scope="col">Path</th><th scope="col">Open</th></tr></thead><tbody>
+    ${s.games_.map((x, k) => `<tr><td><code>${esc(x.seed)}</code></td><td>${x.rounds}</td><th scope="row">${esc(x.winner)}</th><td>${x.domains.map(esc).join(', ')}</td><td>${x.power}</td><td>${esc(x.path)}</td>
+      <td><button data-watch="${k}">Watch</button> <button data-log="${k}">Log</button></td></tr>`).join('')}</tbody></table></section>`;
+  document.getElementById('simsum').onclick = () => download(`godstein-ai-run-${opts.seed}.md`, SIM.summaryMarkdown(s, opts), 'text/markdown');
+  document.getElementById('simagain').onclick = () => runSims({ ...opts, seed: randomSeed() });
+  document.getElementById('simback').onclick = () => { ui.sim = null; app.dataset.mode = 'ai'; render(); };
+  for (const b of app.querySelectorAll('[data-log]')) b.onclick = () => { const run = runs[+b.dataset.log]; download(`godstein-${run.seed}.md`, toMarkdown(run.g), 'text/markdown'); };
+  for (const b of app.querySelectorAll('[data-watch]')) b.onclick = () => {
+    g = SIM.setupGame({ ...opts, seed: runs[+b.dataset.watch].seed });
+    ui.selected = ui.cursor = null;
+    render();
+  };
+}
+
+const leaveWatch = () => { g = null; stopTimer(); render(); };
 
 function curtain(name, what, onGo) {
   if (g.solo) { ui.curtain = false; return onGo(); } // nobody to hide from
@@ -2715,7 +2905,7 @@ function renderPlay() {
         <span id="timer" class="timer" aria-live="off"></span></div>${phaseTracker()}</header>
       <section class="card phase" id="phase">${phasePanel()}</section>
       <section class="card tight" id="hexinfo" aria-live="polite">${ui.selected === null ? '<p class="hint">Point at a hex to see what is there; click to select it.</p>' : hexCard(ui.selected)}</section>
-      ${menu(`<button id="newgame" class="ghost">${ui.confirmNew ? 'Really abandon this game?' : 'New game'}</button>`)}
+      ${menu(`<button id="newgame" class="ghost">${g.watch ? 'Back to test results' : ui.confirmNew ? 'Really abandon this game?' : 'New game'}</button>`)}
     </aside></div>`;
   bindMap((cursorOnly) => {
     if (cursorOnly) { document.getElementById('map').firstElementChild.innerHTML = renderMap(g.world, { ...hexOpts(), selected: ui.selected, cursor: ui.cursor, marked, event: g.phase === 'event' ? g.event?.hex : null }); return; }
@@ -2725,6 +2915,7 @@ function renderPlay() {
   bindPhase();
   bindExports();
   document.getElementById('newgame').onclick = () => {
+    if (g.watch) return leaveWatch();
     if (!ui.confirmNew) { ui.confirmNew = true; return render(); }
     localStorage.removeItem(KEY); g = null; ui.confirmNew = false; stopTimer(); render();
   };
@@ -2770,6 +2961,7 @@ function phasePanel() {
 }
 
 function soloDiplomacy() {
+  if (g.watch) return `<h2>Diplomacy</h2><p>The AI gods make their pacts.</p>${g.pacts.length ? `<ul>${g.pacts.map((x) => `<li>${god(x.a)} and ${god(x.b)} (since round ${x.round})</li>`).join('')}</ul>` : ''}<button class="primary" data-next>Start planning</button>`;
   const me = g.players.find((p) => !p.ai).id;
   const mood = { friendly: 'seems friendly', neutral: 'is wary of you', rival: 'is hostile' };
   const row = (a) => {
@@ -2892,7 +3084,7 @@ function chronicle() {
 }
 
 // Save and export actions, folded away so the phase panel leads the sidebar.
-const menu = (extra) => `<details class="card tight menu" ${ui.confirmNew || g.stage === 'end' ? 'open' : ''}><summary>Save, export &amp; new game</summary><div class="row">${exportButtons()}${extra}</div></details>`;
+const menu = (extra) => `<details class="card tight menu" ${ui.confirmNew || g.stage === 'end' || g.watch ? 'open' : ''}><summary>Save, export &amp; new game</summary><div class="row">${exportButtons()}${extra}</div></details>`;
 
 function exportButtons() {
   return `<button data-exp="md">Download setting (Markdown)</button><button data-exp="json">Save game file (JSON)</button><button data-exp="svg">Download map (SVG)</button>`;
@@ -2920,12 +3112,12 @@ function renderEnd() {
       ${s.map((x) => { const p = g.players[x.id]; return `<tr><th scope="row">${chip(p)} ${esc(p.godName)}<br><span class="hint">${esc(p.name)}</span></th><td>${x.power}</td><td>${x.followers}</td><td>${x.artifacts + x.wonders + x.legends}</td><td>${p.domains.map(esc).join(' & ')}</td></tr>`; }).join('')}
       </tbody></table>
       <p class="hint">Hidden wonders and sealed evils are now shown on the map. The setting export has the whole history.</p></section>
-      ${menu('<button id="newgame" class="ghost">New game</button>')}
+      ${menu(`<button id="newgame" class="ghost">${g.watch ? 'Back to test results' : 'New game'}</button>`)}
       ${chronicle()}
     </aside></div>`;
   bindMap(() => render());
   bindExports();
-  document.getElementById('newgame').onclick = () => { localStorage.removeItem(KEY); g = null; render(); };
+  document.getElementById('newgame').onclick = () => { if (g.watch) return leaveWatch(); localStorage.removeItem(KEY); g = null; render(); };
 }
 
 // ---------- Timer ----------

@@ -7,6 +7,7 @@ import { renderMap, describeHex, hexFacts, MAP_KEY } from './map.js';
 import { hexLabel } from './world.js';
 import { toMarkdown, download } from './export.js';
 import { randomSeed } from './rng.js';
+import * as SIM from './sim.js';
 
 const KEY = 'godstein-save-v1';
 const app = document.getElementById('app');
@@ -19,7 +20,7 @@ const god = (id) => esc(G.godName(g, id));
 const chip = (p) => `<span class="chip" style="--c:${p.color}">${esc(p.letter)}</span>`;
 
 function save() {
-  try { if (g) localStorage.setItem(KEY, JSON.stringify(g)); } catch (e) { ui.msg = 'Could not autosave (browser storage full or blocked). Use "Save game file" to keep your game.'; }
+  try { if (g && !g.watch) localStorage.setItem(KEY, JSON.stringify(g)); } catch (e) { ui.msg = 'Could not autosave (browser storage full or blocked). Use "Save game file" to keep your game.'; }
 }
 
 function loadSaved() {
@@ -33,7 +34,7 @@ const TITLES = { draft: 'Domain draft', swap: 'Swap a domain', sheet: 'God sheet
 
 function render() {
   const was = document.activeElement?.id;
-  if (!g) renderLobby();
+  if (!g) (ui.sim ? renderSim : renderLobby)();
   else ({ draft: renderDraft, swap: renderSwap, sheet: renderSheet, maps: renderMaps, play: renderPlay, end: renderEnd })[g.stage]();
   document.title = g ? `${TITLES[g.stage]}${g.round && g.stage === 'play' ? `, round ${g.round}` : ''} · Godstein` : 'Godstein';
   // innerHTML drops focus to <body>: put it back on the same control, or on the new screen's heading so it is announced.
@@ -49,7 +50,9 @@ function render() {
 function renderLobby() {
   const saved = loadSaved();
   const n = +(app.dataset.players || 4);
-  const solo = (app.dataset.mode || 'solo') === 'solo';
+  const mode = app.dataset.mode || 'solo';
+  const solo = mode === 'solo';
+  const aiOnly = mode === 'ai';
   const ais = +(app.dataset.ais || 3);
   app.innerHTML = `
   <section class="card narrow">
@@ -58,22 +61,28 @@ function renderLobby() {
     ${validSave(saved) ? `<p><button id="resume" class="primary">Resume saved game${saved.round ? ` (round ${saved.round})` : ''}</button></p>` : ''}
     <form id="lobby">
       <h2>New game</h2>
-      <label>Mode <select id="mode"><option value="solo" ${solo ? 'selected' : ''}>Solo: you against AI gods</option><option value="group" ${solo ? '' : 'selected'}>Group: pass one device around</option></select></label>
-      ${solo ? `<div class="row"><label>Your name <input name="p0" required maxlength="24" value="${esc(app.dataset.p0 || '')}" autocomplete="off"></label>
+      <label>Mode <select id="mode"><option value="solo" ${solo ? 'selected' : ''}>Solo: you against AI gods</option><option value="group" ${mode === 'group' ? 'selected' : ''}>Group: pass one device around</option><option value="ai" ${aiOnly ? 'selected' : ''}>AI Player Mode: run test games</option></select></label>
+      ${aiOnly ? `<p class="hint">Only AI gods play. Run many games at once, then see who wins, what gets used and what does nothing, so you can spot rules to change.</p>
+        <div class="row"><label>AI gods <select name="gods">${[3, 4, 5, 6].map((k) => `<option ${k === 4 ? 'selected' : ''}>${k}</option>`).join('')}</select></label>
+        <label>Games <select name="games">${[1, 5, 10, 20, 50, 100].map((k) => `<option ${k === 20 ? 'selected' : ''}>${k}</option>`).join('')}</select></label>
+        <label>Rounds <select name="rounds">${[8, 9, 10].map((k) => `<option>${k}</option>`).join('')}<option value="0">No limit (endless)</option></select></label></div>
+        <label>Seed (optional: the same seed replays the same games) <input name="seed" maxlength="40" autocomplete="off"></label>
+        <button class="primary">Run the games</button>`
+      : solo ? `<div class="row"><label>Your name <input name="p0" required maxlength="24" value="${esc(app.dataset.p0 || '')}" autocomplete="off"></label>
         <label>AI gods <select id="ais">${[2, 3, 4, 5].map((k) => `<option ${k === ais ? 'selected' : ''}>${k}</option>`).join('')}</select></label></div>
         <p class="hint">Each AI god draws its domains in secret and plays a strategy set by them. The game settles every roll and clash for you.</p>`
       : `<label>Players <select id="count">${[3, 4, 5, 6].map((k) => `<option ${k === n ? 'selected' : ''}>${k}</option>`).join('')}</select></label>
       <fieldset class="names"><legend>Player names</legend>
         ${[...Array(n)].map((_, k) => `<label>Player ${k + 1} <input name="p${k}" required maxlength="24" value="${esc(app.dataset[`p${k}`] || '')}" autocomplete="off"></label>`).join('')}
       </fieldset>`}
-      <div class="row">
+      ${aiOnly ? '' : `<div class="row">
         <label>Rounds <select name="rounds">${[8, 9, 10].map((k) => `<option>${k}</option>`).join('')}<option value="0">No limit (endless)</option></select></label>
         ${solo ? '' : `<label>Diplomacy (min) <input name="dip" type="number" min="1" max="30" value="5"></label>
         <label>Planning (min) <input name="plan" type="number" min="1" max="30" value="3"></label>`}
       </div>
       ${solo ? '' : '<label class="check"><input type="checkbox" name="skip"> Skip timers (for quick testing)</label>'}
       ${solo ? '' : '<p class="hint">Hot-seat: pass one device around the table. Each player\'s cards and orders stay hidden behind a "pass the device" screen.</p>'}
-      <button class="primary">Start the domain draft</button>
+      <button class="primary">Start the domain draft</button>`}
     </form>
     <p class="loadrow"><label class="filebtn">Load a saved game file <input type="file" id="loadfile" class="sr-only" accept=".json,application/json"></label></p>
     ${ui.msg ? `<p class="error" role="alert">${esc(ui.msg)}</p>` : ''}
@@ -96,6 +105,7 @@ function renderLobby() {
   document.getElementById('lobby').onsubmit = (e) => {
     e.preventDefault();
     const f = new FormData(e.target);
+    if (aiOnly) return runSims({ gods: +f.get('gods'), games: +f.get('games'), rounds: +f.get('rounds'), seed: f.get('seed').trim() || randomSeed() });
     const names = [...Array(solo ? 1 : n)].map((_, k) => f.get(`p${k}`).trim());
     g = G.newGame({ names, ais: solo ? ais : 0, rounds: +f.get('rounds'), diplomacyMin: +f.get('dip') || 5, planningMin: +f.get('plan') || 3, skipTimers: solo || !!f.get('skip'), seed: randomSeed() });
     if (solo) AI.setupAis(g);
@@ -103,6 +113,70 @@ function renderLobby() {
     render();
   };
 }
+
+// ---------- AI Player Mode ----------
+
+// Runs the batch a few games at a time so the page can show progress.
+function runSims(opts) {
+  ui.sim = { opts, runs: [], summary: null };
+  const step = () => {
+    const sim = ui.sim;
+    if (!sim || sim.opts !== opts) return;
+    for (let k = 0; k < 2 && sim.runs.length < opts.games; k++) sim.runs.push(SIM.runGame({ ...opts, seed: `${opts.seed}-${sim.runs.length + 1}` }));
+    if (sim.runs.length < opts.games) { renderSim(); setTimeout(step, 0); return; }
+    sim.summary = SIM.summarize(sim.runs);
+    render();
+    say(`Finished ${opts.games} games.`);
+  };
+  render();
+  setTimeout(step, 0);
+}
+
+function renderSim() {
+  const { opts, runs, summary: s } = ui.sim;
+  if (!s) {
+    app.innerHTML = `<section class="card narrow"><h1 class="screen">Running AI games</h1>
+      <p role="status">Game ${runs.length} of ${opts.games}…</p><progress max="${opts.games}" value="${runs.length}"></progress></section>`;
+    return;
+  }
+  const pct = (a, b) => (b ? `${Math.round((100 * a) / b)}%` : '–');
+  const list = (obj, name = (k) => k) => Object.entries(obj).sort((a, b) => b[1] - a[1]).map(([k, n]) => `<li>${esc(name(k))}: <strong>${n}</strong></li>`).join('') || '<li class="hint">None</li>';
+  const doms = Object.entries(s.domains).sort((a, b) => b[1].won / b[1].played - a[1].won / a[1].played);
+  app.innerHTML = `<section class="card simrep">
+    <h1 class="screen">AI test run: ${s.games} game${s.games > 1 ? 's' : ''}</h1>
+    <p>${opts.gods} AI gods · ${opts.rounds ? `${opts.rounds} rounds` : 'endless'} · seed <code>${esc(opts.seed)}</code> · average length ${(s.rounds / s.games).toFixed(1)} rounds · wins by ${Object.entries(s.paths).map(([k, n]) => `${esc(k)} ${n}`).join(', ')}</p>
+    <p class="row"><button id="simsum" class="primary">Download summary (Markdown)</button><button id="simagain">Run again with a new seed</button><button id="simback" class="ghost">Back to the start screen</button></p>
+    <div class="simgrid">
+      <section><h2>Domains</h2><p class="hint">With ${opts.gods} gods, a domain that does nothing special would win about ${pct(1, opts.gods)} of the games it is in.</p>
+        <table class="scores"><thead><tr><th scope="col">Domain</th><th scope="col">Held</th><th scope="col">Won</th><th scope="col">Win rate</th><th scope="col">Avg power</th></tr></thead><tbody>
+        ${doms.map(([d, x]) => `<tr><th scope="row">${esc(d)}</th><td>${x.played}</td><td>${x.won}</td><td>${pct(x.won, x.played)}</td><td>${(x.power / x.played).toFixed(1)}</td></tr>`).join('')}</tbody></table></section>
+      <section><h2>Did nothing</h2><p class="hint">Orders and events that had no effect, across all games.</p><ul>${list(s.duds)}</ul></section>
+      <section><h2>Orders given</h2><ul>${list(s.actions, (k) => ACTIONS[k]?.name || k)}</ul></section>
+      <section><h2>Events</h2><ul>${list(s.events)}</ul></section>
+      <section><h2>Legends, artifacts and more</h2><ul>
+        <li>Legends raised: ${Object.entries(s.legends).map(([k, n]) => `${esc(k)} ${n}`).join(', ') || 'none'}</li>
+        <li>Legend deeds: ${Object.entries(s.legendDeeds).map(([k, n]) => `${esc(k)} ${n}`).join(', ') || 'none'}</li>
+        <li>Artifact effects: ${Object.entries(s.artifacts).sort((a, b) => b[1] - a[1]).map(([k, n]) => `${esc(ARTIFACT_EFFECTS[k]?.name || k)} ${n}`).join(', ') || 'none'}</li>
+        <li>Wonders found: ${s.wonders}</li><li>Evils woken: ${s.evilsWoken}, sealed again: ${s.evilsSealed}</li>
+        <li>Thrones claimed: ${Object.entries(s.thrones).map(([k, n]) => `${esc(k)} ${n}`).join(', ') || 'none'}</li>
+        <li>Would-be gods: ${s.pretenders.rose} rose, ${s.pretenders.slain} slain, ${s.pretenders.ascended} ascended</li></ul></section>
+    </div>
+    <h2>Games</h2><p class="hint">Watch a game to step through it round by round, phase by phase. It replays the same game from its seed.</p>
+    <table class="scores"><thead><tr><th scope="col">Seed</th><th scope="col">Rounds</th><th scope="col">Winner</th><th scope="col">Domains</th><th scope="col">Power</th><th scope="col">Path</th><th scope="col">Open</th></tr></thead><tbody>
+    ${s.games_.map((x, k) => `<tr><td><code>${esc(x.seed)}</code></td><td>${x.rounds}</td><th scope="row">${esc(x.winner)}</th><td>${x.domains.map(esc).join(', ')}</td><td>${x.power}</td><td>${esc(x.path)}</td>
+      <td><button data-watch="${k}">Watch</button> <button data-log="${k}">Log</button></td></tr>`).join('')}</tbody></table></section>`;
+  document.getElementById('simsum').onclick = () => download(`godstein-ai-run-${opts.seed}.md`, SIM.summaryMarkdown(s, opts), 'text/markdown');
+  document.getElementById('simagain').onclick = () => runSims({ ...opts, seed: randomSeed() });
+  document.getElementById('simback').onclick = () => { ui.sim = null; app.dataset.mode = 'ai'; render(); };
+  for (const b of app.querySelectorAll('[data-log]')) b.onclick = () => { const run = runs[+b.dataset.log]; download(`godstein-${run.seed}.md`, toMarkdown(run.g), 'text/markdown'); };
+  for (const b of app.querySelectorAll('[data-watch]')) b.onclick = () => {
+    g = SIM.setupGame({ ...opts, seed: runs[+b.dataset.watch].seed });
+    ui.selected = ui.cursor = null;
+    render();
+  };
+}
+
+const leaveWatch = () => { g = null; stopTimer(); render(); };
 
 function curtain(name, what, onGo) {
   if (g.solo) { ui.curtain = false; return onGo(); } // nobody to hide from
@@ -321,7 +395,7 @@ function renderPlay() {
         <span id="timer" class="timer" aria-live="off"></span></div>${phaseTracker()}</header>
       <section class="card phase" id="phase">${phasePanel()}</section>
       <section class="card tight" id="hexinfo" aria-live="polite">${ui.selected === null ? '<p class="hint">Point at a hex to see what is there; click to select it.</p>' : hexCard(ui.selected)}</section>
-      ${menu(`<button id="newgame" class="ghost">${ui.confirmNew ? 'Really abandon this game?' : 'New game'}</button>`)}
+      ${menu(`<button id="newgame" class="ghost">${g.watch ? 'Back to test results' : ui.confirmNew ? 'Really abandon this game?' : 'New game'}</button>`)}
     </aside></div>`;
   bindMap((cursorOnly) => {
     if (cursorOnly) { document.getElementById('map').firstElementChild.innerHTML = renderMap(g.world, { ...hexOpts(), selected: ui.selected, cursor: ui.cursor, marked, event: g.phase === 'event' ? g.event?.hex : null }); return; }
@@ -331,6 +405,7 @@ function renderPlay() {
   bindPhase();
   bindExports();
   document.getElementById('newgame').onclick = () => {
+    if (g.watch) return leaveWatch();
     if (!ui.confirmNew) { ui.confirmNew = true; return render(); }
     localStorage.removeItem(KEY); g = null; ui.confirmNew = false; stopTimer(); render();
   };
@@ -376,6 +451,7 @@ function phasePanel() {
 }
 
 function soloDiplomacy() {
+  if (g.watch) return `<h2>Diplomacy</h2><p>The AI gods make their pacts.</p>${g.pacts.length ? `<ul>${g.pacts.map((x) => `<li>${god(x.a)} and ${god(x.b)} (since round ${x.round})</li>`).join('')}</ul>` : ''}<button class="primary" data-next>Start planning</button>`;
   const me = g.players.find((p) => !p.ai).id;
   const mood = { friendly: 'seems friendly', neutral: 'is wary of you', rival: 'is hostile' };
   const row = (a) => {
@@ -498,7 +574,7 @@ function chronicle() {
 }
 
 // Save and export actions, folded away so the phase panel leads the sidebar.
-const menu = (extra) => `<details class="card tight menu" ${ui.confirmNew || g.stage === 'end' ? 'open' : ''}><summary>Save, export &amp; new game</summary><div class="row">${exportButtons()}${extra}</div></details>`;
+const menu = (extra) => `<details class="card tight menu" ${ui.confirmNew || g.stage === 'end' || g.watch ? 'open' : ''}><summary>Save, export &amp; new game</summary><div class="row">${exportButtons()}${extra}</div></details>`;
 
 function exportButtons() {
   return `<button data-exp="md">Download setting (Markdown)</button><button data-exp="json">Save game file (JSON)</button><button data-exp="svg">Download map (SVG)</button>`;
@@ -526,12 +602,12 @@ function renderEnd() {
       ${s.map((x) => { const p = g.players[x.id]; return `<tr><th scope="row">${chip(p)} ${esc(p.godName)}<br><span class="hint">${esc(p.name)}</span></th><td>${x.power}</td><td>${x.followers}</td><td>${x.artifacts + x.wonders + x.legends}</td><td>${p.domains.map(esc).join(' & ')}</td></tr>`; }).join('')}
       </tbody></table>
       <p class="hint">Hidden wonders and sealed evils are now shown on the map. The setting export has the whole history.</p></section>
-      ${menu('<button id="newgame" class="ghost">New game</button>')}
+      ${menu(`<button id="newgame" class="ghost">${g.watch ? 'Back to test results' : 'New game'}</button>`)}
       ${chronicle()}
     </aside></div>`;
   bindMap(() => render());
   bindExports();
-  document.getElementById('newgame').onclick = () => { localStorage.removeItem(KEY); g = null; render(); };
+  document.getElementById('newgame').onclick = () => { if (g.watch) return leaveWatch(); localStorage.removeItem(KEY); g = null; render(); };
 }
 
 // ---------- Timer ----------
