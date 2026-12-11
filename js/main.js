@@ -145,12 +145,15 @@ function renderSim() {
   const doms = Object.entries(s.domains).sort((a, b) => b[1].won / b[1].played - a[1].won / a[1].played);
   app.innerHTML = `<section class="card simrep">
     <h1 class="screen">AI test run: ${s.games} game${s.games > 1 ? 's' : ''}</h1>
-    <p>${opts.gods} AI gods · ${opts.rounds ? `${opts.rounds} rounds` : 'endless'} · seed <code>${esc(opts.seed)}</code> · average length ${(s.rounds / s.games).toFixed(1)} rounds · wins by ${Object.entries(s.paths).map(([k, n]) => `${esc(k)} ${n}`).join(', ')}</p>
+    <p>${opts.gods} AI gods · ${opts.rounds ? `${opts.rounds} rounds` : 'endless'} · seed <code>${esc(opts.seed)}</code> · average length ${(s.rounds / s.games).toFixed(1)} rounds · run time ${SIM.secs(s.ms)} (${SIM.secs(s.ms / s.games)} a game) · wins by ${Object.entries(s.paths).map(([k, n]) => `${esc(k)} ${n}`).join(', ')}</p>
     <p class="row"><button id="simsum" class="primary">Download summary (Markdown)</button><button id="simagain">Run again with a new seed</button><button id="simback" class="ghost">Back to the start screen</button></p>
     <div class="simgrid">
       <section><h2>Domains</h2><p class="hint">With ${opts.gods} gods, a domain that does nothing special would win about ${pct(1, opts.gods)} of the games it is in.</p>
         <table class="scores"><thead><tr><th scope="col">Domain</th><th scope="col">Held</th><th scope="col">Won</th><th scope="col">Win rate</th><th scope="col">Avg power</th></tr></thead><tbody>
         ${doms.map(([d, x]) => `<tr><th scope="row">${esc(d)}</th><td>${x.played}</td><td>${x.won}</td><td>${pct(x.won, x.played)}</td><td>${(x.power / x.played).toFixed(1)}</td></tr>`).join('')}</tbody></table></section>
+      <section><h2>Races</h2><p class="hint">Fired: how many times the race's trait changed an outcome (in how many games).</p>
+        <table class="scores"><thead><tr><th scope="col">Race</th><th scope="col">Gods</th><th scope="col">Won</th><th scope="col">Win rate</th><th scope="col">Avg power</th><th scope="col">Fired</th></tr></thead><tbody>
+        ${SIM.raceRows(s).map(([r, x]) => `<tr><th scope="row">${esc(r)}${x.trait ? `<br><span class="hint">${esc(x.trait)}</span>` : ''}</th><td>${x.played}</td><td>${x.won}</td><td>${pct(x.won, x.played)}</td><td>${(x.power / x.played).toFixed(1)}</td><td>${esc(SIM.firedText(x))}${x.trait && x.firedGames ? ` (${x.firedGames})` : ''}</td></tr>`).join('')}</tbody></table></section>
       <section><h2>Did nothing</h2><p class="hint">Orders and events that had no effect, across all games.</p><ul>${list(s.duds)}</ul></section>
       <section><h2>Orders given</h2><ul>${list(s.actions, (k) => ACTIONS[k]?.name || k)}</ul></section>
       <section><h2>Events</h2><ul>${list(s.events)}</ul></section>
@@ -164,8 +167,8 @@ function renderSim() {
         <li>Would-be gods: ${s.pretenders.rose} rose, ${s.pretenders.slain} slain, ${s.pretenders.ascended} ascended</li></ul></section>
     </div>
     <h2>Games</h2><p class="hint">Watch a game to step through it round by round, phase by phase. It replays the same game from its seed.</p>
-    <table class="scores"><thead><tr><th scope="col">Seed</th><th scope="col">Rounds</th><th scope="col">Winner</th><th scope="col">Domains</th><th scope="col">Power</th><th scope="col">Path</th><th scope="col">Open</th></tr></thead><tbody>
-    ${s.games_.map((x, k) => `<tr><td><code>${esc(x.seed)}</code></td><td>${x.rounds}</td><th scope="row">${esc(x.winner)}</th><td>${x.domains.map(esc).join(', ')}</td><td>${x.power}</td><td>${esc(x.path)}</td>
+    <table class="scores"><thead><tr><th scope="col">Seed</th><th scope="col">Rounds</th><th scope="col">Run time</th><th scope="col">Winner</th><th scope="col">Domains</th><th scope="col">Power</th><th scope="col">Path</th><th scope="col">Open</th></tr></thead><tbody>
+    ${s.games_.map((x, k) => `<tr><td><code>${esc(x.seed)}</code></td><td>${x.rounds}</td><td>${SIM.secs(x.ms)}</td><th scope="row">${esc(x.winner)}</th><td>${x.domains.map(esc).join(', ')}</td><td>${x.power}</td><td>${esc(x.path)}</td>
       <td><button data-watch="${k}">Watch</button> <button data-log="${k}">Log</button></td></tr>`).join('')}</tbody></table></section>`;
   document.getElementById('simsum').onclick = () => download(`godstein-ai-run-${opts.seed}.md`, SIM.summaryMarkdown(s, opts), 'text/markdown');
   document.getElementById('simagain').onclick = () => runSims({ ...opts, seed: randomSeed() });
