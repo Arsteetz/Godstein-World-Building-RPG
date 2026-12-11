@@ -75,7 +75,7 @@ const UNCLAIMED_EFFECTS = {
   Death: 'The dead don\'t rest: undead events are added to the event deck.',
   Light: 'The world lies in shadow: settlements of Darkness, Death and Infernal gods get +1 defense.',
   Darkness: 'There is nowhere to hide: every settlement uncovers wonders, ruins and thrones within 1 hex.',
-  Nature: 'Terrain is wild: a beast lair appears on empty land each round, and beasts batter nearby settlements.',
+  Nature: 'Terrain is wild: a beast lair appears in the wilds each round, and beasts batter settlements within 2 hexes.',
   Time: 'The world\'s age is unknown: the number of rounds was rolled.',
   Knowledge: 'Secrets stay buried: prophets fall silent.',
   Commerce: 'There is no trade: pacts and markets earn no Divine Power.',
@@ -242,7 +242,7 @@ const ACTIONS = {
   lore: { domain: 'Knowledge', target: 'any', name: 'Seek lore', help: 'Learn in secret where the hidden wonders, thrones and evils nearest this hex lie, and explore ruins here.' },
   bloom: { domain: 'Life', target: 'own', name: 'Bloom', help: 'Your people fill every free land hex around this settlement, and it gains a wall.' },
   dawn: { domain: 'Light', target: 'any', name: 'Dawn', help: 'Reveal every hidden wonder, ruin, throne and evil within 3 hexes, to everyone.' },
-  beasts: { domain: 'Nature', target: 'empty', name: 'Loose the beasts', help: 'A beast lair rises here. Each round it batters a settlement next to it that isn\'t yours.' },
+  beasts: { domain: 'Nature', target: 'empty', name: 'Loose the beasts', help: 'A beast lair rises here. It batters settlements within 2 hexes that aren\'t yours, about every other round.' },
   law: { domain: 'Order', target: 'ownstate', name: 'Proclaim the law', help: 'The state claims all land within 2 hexes of this settlement.' },
   broker: { domain: 'Peace', target: 'godtown', name: 'Broker a peace', help: 'Swear a pact with this settlement\'s god at once; you both gain 1 Divine Power.' },
   ward: { domain: 'Prophecy', target: 'own', name: 'Ward against fate', help: 'The next harm from an event, evil, beast or storm to this settlement is turned aside.' },
@@ -271,7 +271,7 @@ const EVENTS = {
   rift: { name: 'Planar Rift', text: 'A rift to another plane tears open.' },
   plague: { name: 'Plague', text: 'Disease sweeps the region. A settlement here is lost if it has no fortifications.' },
   eruption: { name: 'Eruption', text: 'A volcano erupts, burying the nearest settlement\'s defenses.' },
-  civilwar: { name: 'Civil War', text: 'The largest state splits in two; half becomes independent.' },
+  civilwar: { name: 'Civil War', text: 'The largest state, if it has 4 or more settlements, splits in two; half becomes independent.' },
   godlike: { name: 'A Godlike Being', text: 'A dragon or kraken reaches for an empty throne. Slay it within 2 rounds, or it takes the domain.' },
   evil: { name: 'The Seals Weaken', text: 'A sealed ancient evil wakes.' },
   cataclysm: { name: 'Cataclysm', text: 'The land breaks. A hex sinks beneath the waves.' },
@@ -603,7 +603,7 @@ function resolveSwap(g) {
 function finishDraft(g) {
   const held = new Set(g.players.flatMap((p) => p.domains));
   g.unclaimed = DOMAINS.filter((d) => !held.has(d));
-  if (g.unclaimed.includes('Time')) {
+  if (g.unclaimed.includes('Time') && g.rounds) {
     const rng = rngOf(g);
     g.rounds = 7 + rng.die(3);
     g.rng = rng.state();
@@ -628,7 +628,10 @@ function chooseMap(g, seed) {
   log(g, `The world of seed "${seed}" is chosen. Humans stir in the north and the south.`, 'world');
 }
 
-const era = (g, round = g.round) => (round <= Math.ceil(g.rounds / 3) ? 'early' : round <= Math.ceil((2 * g.rounds) / 3) ? 'middle' : 'late');
+// rounds 0 = endless: the age runs until a god wins or the table ends it. Its eras last 3 rounds each, then stay late.
+const ENDLESS_TARGET = 60;
+const eraLength = (g) => (g.rounds ? g.rounds / 3 : 3);
+const era = (g, round = g.round) => (round <= Math.ceil(eraLength(g)) ? 'early' : round <= Math.ceil(2 * eraLength(g)) ? 'middle' : 'late');
 const years = (round) => `${(round - 1) * YEARS_PER_ROUND}–${round * YEARS_PER_ROUND}`;
 const godName = (g, id) => (id === null || id === undefined ? 'no god' : g.players[id].godName || g.players[id].name);
 const unclaimed = (g, d) => g.unclaimed.includes(d);
@@ -709,6 +712,7 @@ function checkOrder(g, pid, type, hex) {
   const a = ACTIONS[type];
   if (!a) return 'Unknown action.';
   if (a.domain && !has(g, pid, a.domain)) return `Only a god of ${a.domain} can do that.`;
+  if (a.domain && type !== 'warhost' && ordersFor(g, pid).some((o) => o.type === type && o.hex === hex)) return `You already ordered ${a.name.toLowerCase()} here this round.`;
   const p = g.players[pid];
   const cost = actionCost(g, pid, type, hex);
   const b = budget(g, pid);
@@ -1405,9 +1409,9 @@ function endOfRound(g, out, rng) {
     if (!victim) { out(`${c.feature.name} gathers strength (threat ${c.feature.threat}).`, 'evil'); continue; }
     batter(g, victim, 'evil', `${c.feature.name} (threat ${c.feature.threat})`, out, rng, 1);
   }
-  // Beast lairs batter a settlement next to them (sparing the god who loosed them).
-  for (const c of w.cells.filter((x) => x.feature?.type === 'monster')) {
-    const victim = neighbors(w, c.i).map((i) => w.cells[i]).filter((x) => x.settlement && x.settlement.god !== c.feature.tamer).sort((a, b) => a.settlement.fort - b.settlement.fort)[0];
+  // Beast lairs batter a settlement next to them half the time (sparing the god who loosed them).
+  for (const c of w.cells.filter((x) => x.feature?.type === 'monster' && rng.die(6) >= 4)) {
+    const victim = w.cells.filter((x) => x.settlement && x.settlement.god !== c.feature.tamer && distance(w, x.i, c.i) <= 2).sort((a, b) => a.settlement.fort - b.settlement.fort)[0];
     if (victim) batter(g, victim, 'beast', `The ${c.feature.name} at ${hexLabel(w, c.i)}`, out, rng, 6);
   }
   // Would-be gods take their throne if no one slays them in time.
@@ -1423,7 +1427,7 @@ function endOfRound(g, out, rng) {
     const always = has(g, c.settlement.god, 'Life') || trait(g, c.settlement.god, 'fertile');
     if (n && (always || rng.next() < 0.5)) n.people = c.settlement.people;
   }
-  if (g.round < g.rounds) rollOmen(g, rng);
+  if (!g.rounds || g.round < g.rounds) rollOmen(g, rng);
 }
 
 function legendsAct(g, out, rng) {
@@ -1533,7 +1537,9 @@ function unclaimedEffects(g, out, rng) {
   const w = g.world;
   const empty = () => w.cells.filter((c) => isLand(c) && !c.settlement && !c.feature && c.relief !== 'mountains');
   if (unclaimed(g, 'Nature') && w.cells.filter((c) => c.feature?.type === 'monster' && c.feature.wild).length < 4) {
-    const c = rng.pick(empty().filter((x) => neighbors(w, x.i).some((n) => w.cells[n].settlement)));
+    // Wild lairs rise in the open, 2 to 3 hexes from a town: a threat to deal with, not an instant siege.
+    const towns = w.cells.filter((x) => x.settlement).map((x) => x.i);
+    const c = rng.pick(empty().filter((x) => { const d = Math.min(...towns.map((t) => distance(w, t, x.i))); return d >= 2 && d <= 3; }));
     if (c) { c.feature = { type: 'monster', name: 'wild beast lair', wild: true }; out(`Nature is unclaimed: wild beasts make a lair at ${hexLabel(w, c.i)}.`, 'war'); }
   }
   if (unclaimed(g, 'Infernal')) {
@@ -1624,7 +1630,7 @@ function applyEvent(g, id, cell, out, rng) {
   switch (id) {
     case 'flood': case 'monsters': case 'undead':
       for (const c of near(1)) wallLoss(c);
-      if (id !== 'flood' && !cell.settlement && !cell.feature && isLand(cell)) { cell.feature = { type: 'monster', name: id === 'undead' ? 'undead host' : 'monster horde' }; out(`A ${cell.feature.name} lairs at ${hexLabel(w, cell.i)}. Each round it batters a settlement next to it until driven out.`); }
+      if (id !== 'flood' && !cell.settlement && !cell.feature && isLand(cell)) { cell.feature = { type: 'monster', name: id === 'undead' ? 'undead host' : 'monster horde' }; out(`A ${cell.feature.name} lairs at ${hexLabel(w, cell.i)}. It batters settlements within 2 hexes until driven out.`); }
       break;
     case 'harvest':
       for (const c of near(1)) { c.settlement.fort++; out(`${c.settlement.name} prospers (+1 fortification).`); }
@@ -1684,7 +1690,7 @@ function applyEvent(g, id, cell, out, rng) {
     }
     case 'civilwar': {
       const sizes = g.states.filter((s) => s.fallen === null).map((s) => ({ s, members: w.cells.filter((c) => c.settlement?.state === s.id) }));
-      const big = sizes.filter((x) => x.members.length >= 2).sort((a, b) => b.members.length - a.members.length)[0];
+      const big = sizes.filter((x) => x.members.length >= 4).sort((a, b) => b.members.length - a.members.length)[0];
       if (!big) { out('Unrest simmers, but no state is large enough to split.'); break; }
       const rebels = big.members.filter((c) => !c.settlement.capital).sort((a, b) => distance(w, b.i, big.s.capital) - distance(w, a.i, big.s.capital));
       const half = rebels.slice(0, Math.ceil(rebels.length / 2));
@@ -1719,7 +1725,7 @@ function nextPhase(g) {
   } else if (g.phase === 'execution') { resolveRound(g); g.phase = 'results'; }
   else if (g.phase === 'results') {
     const win = checkVictory(g);
-    if (win || g.round >= g.rounds) { g.stage = 'end'; g.winner = win; log(g, win ? win.text : 'The Age of Gods ends.', 'end'); return; }
+    if (win || (g.rounds && g.round >= g.rounds)) { g.stage = 'end'; g.winner = win; log(g, win ? win.text : 'The Age of Gods ends.', 'end'); return; }
     g.round++;
     g.phase = 'event';
     rollEvent(g);
@@ -1763,17 +1769,26 @@ function scores(g) {
   });
 }
 
+// The table ends an endless age by hand: the god with the most Divine Power wins.
+function endAge(g) {
+  g.ended = true;
+  g.stage = 'end';
+  g.winner = checkVictory(g);
+  log(g, g.winner.text, 'end');
+}
+
 // Dominance ends the game early; faith, legacy and power are compared at the end.
 function checkVictory(g) {
   const s = scores(g);
   const dom = s.find((x) => x.share >= 0.25);
   if (dom) return { id: dom.id, path: 'dominance', text: `${godName(g, dom.id)} rules a quarter of the land: victory by dominance!` };
-  if (g.round < g.rounds) return null;
   const best = s.slice().sort((a, b) => b.power - a.power)[0];
+  if (!g.rounds && best.power >= ENDLESS_TARGET) return { id: best.id, path: 'legend', text: `${godName(g, best.id)} reaches ${best.power} Divine Power and becomes the god above all gods!` };
+  if (!g.ended && (!g.rounds || g.round < g.rounds)) return null;
   return { id: best.id, path: 'divine power', text: `${godName(g, best.id)} ends the Age of Gods with the most Divine Power (${best.power}).` };
 }
 
-return { MAX_ACTIONS, MAX_HEXES, YEARS_PER_ROUND, newGame, migrate, keepDomains, finishKeep, resolveSwap, finishDraft, heldNatural, previewWorld, mapPicker, chooseMap, era, years, godName, has, trait, coastal, isBeast, hasArt, riteDomains, actionCost, maxActions, ordersFor, budget, actionsFor, checkOrder, addOrder, findClashes, rollOff, hasPact, makePact, breakPact, resolveRound, LEGEND_TEXT, defense, rollEvent, nextPhase, scores, checkVictory };
+return { MAX_ACTIONS, MAX_HEXES, YEARS_PER_ROUND, newGame, migrate, keepDomains, finishKeep, resolveSwap, finishDraft, heldNatural, previewWorld, mapPicker, chooseMap, ENDLESS_TARGET, era, years, godName, has, trait, coastal, isBeast, hasArt, riteDomains, actionCost, maxActions, ordersFor, budget, actionsFor, checkOrder, addOrder, findClashes, rollOff, hasPact, makePact, breakPact, resolveRound, LEGEND_TEXT, defense, rollEvent, nextPhase, scores, endAge, checkVictory };
 })();
 M.ai = (() => {
 // AI gods for solo play (PD section 8): hidden domains, a 2+1 action split from the domain priority table,
@@ -1964,7 +1979,7 @@ const INTENTS = {
   legend: (x) => ({ type: 'legend', cands: x.own.filter((c) => !x.g.legends.some((l) => l.alive && l.hex === c.i)), goal: (c) => -c.settlement.fort,
     detail: () => `${AI_STRATEGY[x.p.domains[0]].legend || 'hero'}: ${x.rng.pick(HERO_NAMES)}` }),
   power: (x, d) => powerIntent(x, d),
-  clearLair: (x) => attack(x, x.w.cells.filter((c) => c.feature?.type === 'monster' && c.feature.tamer !== x.pid && neighbors(x.w, c.i).some((n) => x.w.cells[n].settlement?.god === x.pid))),
+  clearLair: (x) => attack(x, x.w.cells.filter((c) => c.feature?.type === 'monster' && c.feature.tamer !== x.pid && x.own.some((o) => distance(x.w, o.i, c.i) <= 2))),
   fightEvil: (x) => attack(x, x.w.cells.filter((c) => G.isBeast(c) && c.feature.type !== 'monster' && x.dist(c.i) <= 5), (c) => -x.dist(c.i)),
   claimThrone: (x) => ({ type: 'claim', cands: x.w.cells.filter((c) => c.feature?.type === 'throne'), goal: () => 5 }),
   settleThrone: (x) => settleIntent(x, (c) => (neighbors(x.w, c.i).some((n) => isThrone(x, x.w.cells[n])) || isThrone(x, c) ? 8 : 0)),
@@ -2097,7 +2112,8 @@ function planTurn(g, pid) {
   if (room) tryIntent(x, 'claimThrone') || tryIntent(x, 'settleThrone');
   const threat = x.w.cells.filter((c) => G.isBeast(c) && c.feature.type !== 'monster' && x.dist(c.i) <= 4);
   if (threat.length) { tryIntent(x, 'fightEvil'); if (threat.some((c) => x.dist(c.i) <= 2) || ['Light', 'Twilight'].some((d) => p.domains.includes(d))) tryIntent(x, 'fightEvil'); }
-  tryIntent(x, 'clearLair');
+  // A lair next to its towns is cleared with two attacks, not walls that it knocks down again.
+  if (tryIntent(x, 'clearLair')) tryIntent(x, 'clearLair');
   const lead = leader(g);
   if (lead !== null && lead !== pid) tryIntent(x, 'attackLeader');
   while (used() < spend) {
@@ -2257,7 +2273,7 @@ function hexFacts(world, i, { players = [], states = [], artifacts = [], legends
   if (f) {
     const names = { volcano: 'A volcano', chasm: 'A chasm', reef: 'A reef', ruins: f.explored ? 'Explored ruins' : 'Unexplored ruins', wonder: `The ${f.name} (a wonder)`,
       evil: `${f.name}${f.awake ? `, AWAKE, threat ${f.threat}` : f.sealed ? ', sealed' : ' (sealed evil)'}`, monster: `A ${f.name}`, rift: 'A planar rift', pretender: `${f.name}, a would-be god`, throne: `The empty throne of ${f.domain}` };
-    const notes = { evil: f.awake ? 'Attack it, alone or with other gods: attacks add up.' : '', monster: `Batters a settlement next to it each round${f.tamer !== undefined ? `, sparing ${god(f.tamer)}` : ''}.`,
+    const notes = { evil: f.awake ? 'Attack it, alone or with other gods: attacks add up.' : '', monster: `Batters settlements within 2 hexes, about every other round${f.tamer !== undefined ? `, sparing ${god(f.tamer)}` : ''}.`,
       pretender: f.domain ? (f.ascended ? `Has seized ${f.domain}. Slay it to take the domain.` : `Reaches for ${f.domain}; ascends at the end of round ${f.ascends} unless slain.`) : '',
       throne: 'A god with a settlement on or next to it may claim this domain.' };
     rows.push({ svg: FEATURE[f.type] ? swatch('feature', { type: f.type }) : '', head: names[f.type] || f.type, text: notes[f.type] || '' });
@@ -2445,7 +2461,7 @@ function renderLobby() {
         ${[...Array(n)].map((_, k) => `<label>Player ${k + 1} <input name="p${k}" required maxlength="24" value="${esc(app.dataset[`p${k}`] || '')}" autocomplete="off"></label>`).join('')}
       </fieldset>`}
       <div class="row">
-        <label>Rounds <select name="rounds">${[8, 9, 10].map((k) => `<option>${k}</option>`).join('')}</select></label>
+        <label>Rounds <select name="rounds">${[8, 9, 10].map((k) => `<option>${k}</option>`).join('')}<option value="0">No limit (endless)</option></select></label>
         ${solo ? '' : `<label>Diplomacy (min) <input name="dip" type="number" min="1" max="30" value="5"></label>
         <label>Planning (min) <input name="plan" type="number" min="1" max="30" value="3"></label>`}
       </div>
@@ -2612,7 +2628,7 @@ function renderMaps() {
     <h3>Unclaimed domains shape the world</h3>
     <ul class="unclaimed">${g.unclaimed.map((d) => `<li><strong>${esc(d)}</strong>: ${esc(UNCLAIMED_EFFECTS[d] || '')}${g.lost.includes(d) ? ' <em>Lost to the world: its throne is hidden on the map.</em>' : ''}</li>`).join('')}</ul>
     <p class="hint">Every unclaimed domain is an empty throne. A god can claim one (up to 3 domains) by finding a hidden throne and settling beside it, by slaying a would-be god that reaches for one, or by an Ascension rite in a settlement holding an artifact or a living legend.</p>
-    ${g.unclaimed.includes('Time') ? `<p><strong>Time is unclaimed:</strong> this Age of Gods lasts ${g.rounds} rounds.</p>` : ''}
+    ${g.unclaimed.includes('Time') && g.rounds ? `<p><strong>Time is unclaimed:</strong> this Age of Gods lasts ${g.rounds} rounds.</p>` : ''}
     <h3>Choose a world</h3>
     <p>${picker?.ai ? `${esc(picker.godName)} holds Nature and has chosen a world. <button class="primary" id="aipick">See the chosen world</button>`
       : picker ? `${esc(picker.name)} holds Nature and picks the map.` : g.solo ? 'No god holds Nature: click the world you want.' : 'No one holds Nature: vote, then click the winner.'}
@@ -2695,7 +2711,7 @@ function renderPlay() {
     <section class="mapcol" aria-label="World map">${mapPanel({ marked })}
       ${planning ? '' : `<div class="below">${scoreboard()}${chronicle()}</div>`}</section>
     <aside class="side">
-      <header class="card tight roundbar"><h1 class="sr-only">Godstein, round ${g.round}</h1><div><strong>Round ${g.round} of ${g.rounds}</strong> · Years ${G.years(g.round)} · ${era[0].toUpperCase() + era.slice(1)} era
+      <header class="card tight roundbar"><h1 class="sr-only">Godstein, round ${g.round}</h1><div><strong>Round ${g.round}${g.rounds ? ` of ${g.rounds}` : ' (endless)'}</strong> · Years ${G.years(g.round)} · ${era[0].toUpperCase() + era.slice(1)} era
         <span id="timer" class="timer" aria-live="off"></span></div>${phaseTracker()}</header>
       <section class="card phase" id="phase">${phasePanel()}</section>
       <section class="card tight" id="hexinfo" aria-live="polite">${ui.selected === null ? '<p class="hint">Point at a hex to see what is there; click to select it.</p>' : hexCard(ui.selected)}</section>
@@ -2746,7 +2762,9 @@ function phasePanel() {
     }
     case 'results':
       return `<h2>What happened</h2><ul class="results">${(g.lastResults || []).map((t) => `<li>${esc(t)}</li>`).join('') || '<li>The gods rested.</li>'}</ul>
-        <button class="primary" data-next>${g.round >= g.rounds ? 'End the Age of Gods' : `Begin round ${g.round + 1}`}</button>`;
+        <p class="row"><button class="primary" data-next>${g.rounds && g.round >= g.rounds ? 'End the Age of Gods' : `Begin round ${g.round + 1}`}</button>
+        ${g.rounds ? '' : `<button id="endage">${ui.confirmEnd ? 'Really end it? The most Divine Power wins' : 'End the Age of Gods now'}</button>`}</p>
+        ${g.rounds ? '' : `<p class="hint">Endless age: it goes on until a god rules a quarter of the land, reaches ${G.ENDLESS_TARGET} Divine Power, or you end it.</p>`}`;
   }
   return '';
 }
@@ -2814,6 +2832,7 @@ function bindPhase() {
     render();
   };
   document.getElementById('starttimer')?.addEventListener('click', () => startTimer(g.diplomacyMin));
+  document.getElementById('endage')?.addEventListener('click', () => { if (!ui.confirmEnd) { ui.confirmEnd = true; return render(); } ui.confirmEnd = false; G.endAge(g); render(); });
   document.getElementById('autoplan')?.addEventListener('click', () => { AI.planTurn(g, g.planIndex); render(); });
   const me = g.players.find((p) => !p.ai)?.id;
   for (const b of app.querySelectorAll('[data-pact]')) b.onclick = () => {
