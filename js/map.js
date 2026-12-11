@@ -1,7 +1,7 @@
 // Renders a world as an SVG string. Pointy-top hexes, odd rows shifted right.
 // Visual layers, bottom to top: biome fill → state territory wash → rivers and ley lines → state borders → relief texture → markers.
 // Every marker is drawn by one function (MARK) so the map, the map key and the hex card all show the same symbol.
-import { BIOMES, RELIEF, ARTIFACT_EFFECTS, ALL_TRAITS, WONDER_TEXT } from './data.js';
+import { BIOMES, RELIEF, ARTIFACT_EFFECTS, ALL_TRAITS, WONDER_TEXT, BUILDINGS, CULT_ROUNDS } from './data.js';
 import { hexLabel, neighbors } from './world.js';
 
 const S = 10, HW = Math.sqrt(3) * S;
@@ -31,6 +31,10 @@ export const MARK = {
   mountains: (x, y) => `<path d="M${x - 4} ${y + 2}l2.4-4 2.4 4M${x - .6} ${y + 2}l2.6-5 2.6 5" class="relief" />`,
   hills: (x, y) => `<path d="M${x - 4} ${y + 1.6}q2-3 4 0q2-3 4 0" class="relief" />`,
   relic: (x, y) => `<path d="M${x} ${y - 2.6}l1.8 2.6-1.8 2.6-1.8-2.6z" fill="#d9a521" stroke="${INK}" stroke-width=".5" />`,
+  building: (x, y, type) => `<rect x="${x - 2.1}" y="${y - 2.1}" width="4.2" height="4.2" rx=".6" fill="${PAPER}" stroke="${INK}" stroke-width=".45" />`
+    + `<text x="${x}" y="${y + 1.25}" class="bld">${BUILDINGS[type].glyph}</text>`,
+  cult: (x, y, col = NOGOD) => `<circle cx="${x}" cy="${y}" r="2.1" fill="${col}" stroke="#6b1f5a" stroke-width=".9" stroke-dasharray=".9 .6" />`
+    + `<text x="${x}" y="${y + 1.2}" class="bld" fill="#3b0f30">✶</text>`,
   legend: (x, y, col = PAPER) => `<path d="M${x} ${y - 2.8}l.8 1.9 2 .1-1.6 1.3.6 2-1.8-1.1-1.8 1.1.6-2-1.6-1.3 2-.1z" fill="${col}" stroke="${INK}" stroke-width=".45" />`,
 };
 
@@ -66,6 +70,8 @@ export function renderMap(world, opts = {}) {
     const busy = s || (f && FEATURE[f.type]);
     // Relief is texture: drawn only where no marker sits on top of it.
     if (c.relief !== 'lowland' && !busy) relief.push(MARK[c.relief](x, y + 1));
+    if (s) (s.buildings || []).forEach((b, k, all) => tops.push(MARK.building(x - 7, y + (all.length > 1 ? (k ? 2.4 : -2.4) : 0), b)));
+    if (s?.cult) tops.push(MARK.cult(x + 7, y, godColor(s.cult.god)));
     if (s) tops.push(s.capital ? MARK.capital(x, y, godColor(s.god), letterOf(players, s.god)) : MARK.settlement(x, y, godColor(s.god), letterOf(players, s.god), s.fort));
     if (f && FEATURE[f.type]) tops.push(s ? MARK.feature(x + 5, y - 4.5, f.type) : MARK.feature(x, y, f.type));
     if (!s && c.people) tops.push(MARK.tribe(x + (f ? -4.5 : 0), y + (f ? 4 : 0), godColor(world.peoples.find((q) => q.id === c.people)?.god)));
@@ -85,7 +91,7 @@ ${ring(event, 'evt')}${ring(cursor, 'cur')}${ring(selected, 'sel')}
 
 const MAP_CSS = `.map polygon[data-i]{stroke:rgba(60,40,20,.22);stroke-width:.5}.map .g{font:5.6px serif;text-anchor:middle}
 .map .relief{fill:none;stroke:rgba(50,30,12,.45);stroke-width:.8;stroke-linejoin:round;stroke-linecap:round}
-.map .letter{font:bold 6px serif;text-anchor:middle;fill:#111}.map .river{stroke:#4d7590;stroke-width:1.8;stroke-linecap:round}
+.map .bld{font:3.4px serif;text-anchor:middle;fill:#2b1d0e}.map .letter{font:bold 6px serif;text-anchor:middle;fill:#111}.map .river{stroke:#4d7590;stroke-width:1.8;stroke-linecap:round}
 .map .ley{stroke:#7d4ab0;stroke-width:.9;stroke-dasharray:1.2 1.6;stroke-linecap:round;opacity:.85}
 .map .wash{opacity:.32}.map .borders path{stroke-width:1.4;stroke-linecap:round;fill:none}
 .map .sel{fill:none;stroke:#fff;stroke-width:2}.map .cur{fill:none;stroke:#fff;stroke-width:1.2;stroke-dasharray:2 2}.map .evt{fill:none;stroke:#a3261b;stroke-width:1.6}
@@ -93,10 +99,11 @@ const MAP_CSS = `.map polygon[data-i]{stroke:rgba(60,40,20,.22);stroke-width:.5}
 .map g+g *,.map .halo,.map .sel,.map .cur,.map .evt{pointer-events:none}`;
 
 // A small SVG of one marker, for the map key and the hex card. It borrows the map's <style>, so use it on a page that shows the map.
+const big = (svg) => `<g transform="translate(6 6) scale(2.4) translate(-6 -6)">${svg}</g>`; // small map markers, drawn larger in the key and card
 export function swatch(kind, { color = NOGOD, letter = '', type } = {}) {
   const body = {
     settlement: () => MARK.settlement(6, 6, color, letter), capital: () => MARK.capital(6, 7, color, letter), tribe: () => MARK.tribe(6, 6.5, color),
-    feature: () => MARK.feature(6, 6, type), landmark: () => MARK.landmark(6, 6), relic: () => MARK.relic(6, 6), legend: () => MARK.legend(6, 6.3, color), mountains: () => MARK.mountains(6.6, 6.5), hills: () => MARK.hills(6, 6.5),
+    feature: () => MARK.feature(6, 6, type), landmark: () => MARK.landmark(6, 6), relic: () => MARK.relic(6, 6), building: () => big(MARK.building(6, 6, type)), cult: () => big(MARK.cult(6, 6, color)), legend: () => MARK.legend(6, 6.3, color), mountains: () => MARK.mountains(6.6, 6.5), hills: () => MARK.hills(6, 6.5),
     river: () => '<line class="river" x1="1" y1="9" x2="11" y2="3" />', ley: () => '<line class="ley" x1="1" y1="9" x2="11" y2="3" />',
     state: () => `<polygon points="${poly([6, 6], 0.55)}" fill="${color}" fill-opacity=".32" stroke="${color}" stroke-width="1.4" />`,
     biome: () => `<polygon points="${poly([6, 6], 0.55)}" fill="${color}" stroke="rgba(60,40,20,.4)" stroke-width=".5" />`,
@@ -119,7 +126,9 @@ export const MAP_KEY = [
     sym('state', 'State', 'Shaded in its god\'s colour, outlined at the border', { color: '#E69F00' }),
     sym('landmark', 'Landmark', 'A named place raised by a god'),
     sym('relic', 'Artifact', 'Held here; each has one effect'),
-    sym('legend', 'Living legend', 'A hero, builder, prophet or tyrant; colour shows its god', { color: '#E69F00' })] },
+    sym('legend', 'Living legend', 'A hero, builder, prophet, archmage or tyrant; colour shows its god', { color: '#E69F00' }),
+    sym('cult', 'Cult', 'Worships the god of its colour (grey: an ancient evil); rises in 2 rounds unless answered', { color: '#56B4E9' })] },
+  { group: 'Buildings', items: Object.entries(BUILDINGS).map(([type, b]) => sym('building', b.name, `${b.text} Raised by its people, or by a god's Inspire order.`, { type })) },
   { group: 'Land', items: [
     sym('mountains', 'Mountains', `+${RELIEF.mountains.defense} defense`), sym('hills', 'Hills', `+${RELIEF.hills.defense} defense`),
     sym('river', 'River', 'Lets desert hexes be settled normally'), sym('ley', 'Ley line', 'A current of magic')] },
@@ -156,7 +165,9 @@ export function hexFacts(world, i, { players = [], states = [], artifacts = [], 
     const e = ARTIFACT_EFFECTS[a.effect];
     rows.push({ svg: swatch('relic'), head: `Artifact: ${a.name}`, text: `${e ? `${e.name}: ${e.text}` : ''}${a.dormant ? ' (dormant this round)' : ''} Held by ${god(a.god)}.` });
   }
-  for (const l of legends.filter((x) => x.alive && x.hex === i)) rows.push({ svg: swatch('legend', { color: col(l.god) }), head: `The ${l.kind} ${l.name}`, text: `A legend of ${god(l.god)}'s people, until round ${l.dies}.` });
+  for (const b of s?.buildings || []) rows.push({ svg: swatch('building', { type: b }), head: BUILDINGS[b].name, text: BUILDINGS[b].text });
+  if (s?.cult) rows.push({ svg: swatch('cult', { color: col(s.cult.god) }), head: `Cult of ${s.cult.name}`, text: `Took root in round ${s.cult.round}. It rises at the end of round ${s.cult.round + CULT_ROUNDS} unless ${god(s.god)} answers it${s.cult.god !== null ? `, or ${god(s.cult.god)} may call it to rise sooner` : ''}.` });
+  for (const l of legends.filter((x) => x.alive && x.hex === i)) rows.push({ svg: swatch('legend', { color: col(l.god) }), head: `The ${l.kind} ${l.name}`, text: `A legend of ${god(l.god)}'s people${l.unbidden ? ' who rose unbidden' : ''}, until round ${l.dies}.` });
   return { title: s ? s.name : b.name, sub: `Hex ${hexLabel(world, i)} · ${terrain}`, note: b.note || '', biome: swatch('biome', { color: b.color }), rows };
 }
 

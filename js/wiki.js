@@ -1,6 +1,7 @@
 // The in-game wiki: every rule a player can look up, built from the rules tables so it changes when they do.
 import { DOMAINS, DOMAIN_INFO, DOMAIN_POWERS, UNCLAIMED_EFFECTS, NATURAL_DOMAINS, PEOPLE_TRAITS, PEOPLE_TRAIT_COUNT, RACES, ARTIFACT_EFFECTS, ANCIENT_ARTIFACTS,
-  ANCIENT_EVILS, AMBITIONS, AMBITION_POWER, ACTIONS, MAX_DOMAINS, LEGEND_KINDS, LEGEND_ROUNDS, EVENTS, EVENT_DECKS, WONDERS, WONDER_TEXT, BIOMES, RELIEF, RACE_TRAITS } from './data.js';
+  ANCIENT_EVILS, AMBITIONS, AMBITION_POWER, ACTIONS, MAX_DOMAINS, LEGEND_KINDS, LEGEND_ROUNDS, EVENTS, EVENT_DECKS, WONDERS, WONDER_TEXT, BIOMES, RELIEF,
+  BUILDINGS, MAX_BUILDINGS, CULT_ROUNDS, RACE_TRAITS } from './data.js';
 import { MAX_ACTIONS, MAX_HEXES, YEARS_PER_ROUND, ENDLESS_TARGET, LEGEND_TEXT, POWER, ART_FULL, DOMINANCE } from './game.js';
 import { swatch, FEATURE, FEATURE_NOTE } from './map.js';
 
@@ -46,7 +47,7 @@ export function wikiSections() {
         `${POWER.legend} for each legend you raised (${POWER.deadLegend} for a dead one while Grave is unclaimed)`,
         `${POWER.evil} for each ancient evil you helped defeat`,
         `${POWER.throne} for each throne claimed beyond your first 2 domains`,
-        `1 for every ${POWER.faithPer} hexes where your peoples live`,
+        `1 for every ${POWER.faithPer} hexes where your peoples live, and 1 for each temple in your settlements`,
         `${AMBITION_POWER} for each Ambition step reached`,
         'Plus trade from pacts and markets, and the bonuses domains, traits and artifacts give',
       ].map((t) => `<li>${esc(t)}</li>`).join('')}</ul>`),
@@ -76,6 +77,13 @@ export function wikiSections() {
     { id: 'legends', title: 'Legends', entries: [
       entry('Raising a legend', p(`${ACTIONS.legend.help} A legend lives ${LEGEND_ROUNDS} rounds.`)),
       ...LEGEND_KINDS.map((k) => entry(cap(k), p(LEGEND_TEXT[k]))),
+    ] },
+    { id: 'mortals', title: 'Peoples on their own', entries: [
+      entry('Mortal agency', p('At the end of every round, with no god\'s order, peoples may raise a building, a legend may rise unbidden from one, a cult may take root, and a warlike people may march on a neighbour. It all goes into the chronicle.')),
+      ...Object.values(BUILDINGS).map((b) => entry(b.name, p(`${b.text} Favoured by ${list(b.domains)}. A settlement holds ${MAX_BUILDINGS} buildings at most.`), { svg: swatch('building', { type: Object.keys(BUILDINGS).find((k) => BUILDINGS[k] === b) }) })),
+      entry('Unbidden legends', p(`Buildings sometimes raise a legend on their own: schools give archmagi, temples prophets, castles builders, war camps heroes or tyrants. A god has one unbidden legend at a time.`)),
+      entry('Cults', p(`A town near another god's temple, landmark or prophet, or near an awakened evil, may take up a cult. Unless its god answers it, after ${CULT_ROUNDS} rounds it rises: the town turns to the god it worships, or breaks away and feeds the evil. Your own temples keep cults out within 2 hexes.`), { svg: swatch('cult', { color: '#56B4E9' }) }),
+      entry('Wars peoples start', p('War camps, War or Chaos gods, Warlike or Berserker peoples and fresh grudges make a people likelier to attack the weakest town within 2 hexes. They never march on a god their god holds a pact with, and Peace gods\' peoples never start wars.')),
     ] },
     { id: 'events', title: 'Events', entries: Object.entries(EVENTS).map(([k, e]) => entry(e.name, p(e.text) + `<p class="hint">${eras(k).length ? `${list(eras(k).map(cap))} era${eras(k).length > 1 ? 's' : ''}` : 'Only when a domain is unclaimed'}</p>`)) },
     { id: 'evils', title: 'Evils and dangers', entries: [

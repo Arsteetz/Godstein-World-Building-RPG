@@ -3,14 +3,14 @@
 import { makeRng } from './rng.js';
 import * as G from './game.js';
 import { AI_STRATEGY, FRIENDLY_PAIRS, RIVAL_PAIRS, PACT_KEEPERS, PACT_BREAKERS, AI_GOD_NAMES, AI_EPITHETS, ALIGNMENTS, BIOMES, ACTIONS,
-  DOMAIN_POWERS, RACES, PEOPLE_TRAITS, ARTIFACT_EFFECTS, PEOPLE_TRAIT_COUNT, MAX_DOMAINS, choicesFor } from './data.js';
+  DOMAIN_POWERS, RACES, PEOPLE_TRAITS, ARTIFACT_EFFECTS, PEOPLE_TRAIT_COUNT, MAX_DOMAINS, MAX_BUILDINGS, LEGEND_NAMES, choicesFor } from './data.js';
 import { neighbors, distance, isLand } from './world.js';
 
 const FALLBACK = ['settle', 'fortify', 'state', 'landmark'];
 const OFFERS_PACTS = ['Peace', 'Order', 'Commerce', 'Trickery', 'Infernal']; // Trickery and Infernal offer pacts they may not keep
 const TERRAIN_BIOME = { forest: 'forest', plains: 'grassland', swamp: 'swamp', island: 'grassland', mountain: 'hills' };
 const ARTIFACT_NOUNS = ['Crown', 'Blade', 'Chalice', 'Lantern', 'Horn', 'Mirror', 'Spear', 'Tome'];
-const HERO_NAMES = ['Aldric', 'Sefa', 'Morn', 'Ilya', 'Tamsin', 'Garrow', 'Odile', 'Rusk'];
+
 
 // Names each AI god. Its cards are kept, swapped and its sheet filled in as the draft reaches it (skipAiDraft).
 export function setupAis(g) {
@@ -188,7 +188,7 @@ const INTENTS = {
   state: (x) => ({ type: 'state', cands: x.own.filter((c) => c.settlement.state === null), goal: (c) => x.own.filter((o) => o.settlement.state === null && distance(x.w, o.i, c.i) <= 3).length }),
   artifact: (x) => ({ type: 'artifact', cands: x.own, goal: (c) => G.defense(x.g, c.i), detail: () => { const e = pickEffect(x); return `${e}|${x.rng.pick(ARTIFACT_NOUNS)} of ${x.p.godName.split(' ')[0]}`; } }),
   legend: (x) => ({ type: 'legend', cands: x.own.filter((c) => !x.g.legends.some((l) => l.alive && l.hex === c.i)), goal: (c) => -c.settlement.fort,
-    detail: () => `${AI_STRATEGY[x.p.domains[0]].legend || 'hero'}: ${x.rng.pick(HERO_NAMES)}` }),
+    detail: () => `${AI_STRATEGY[x.p.domains[0]].legend || 'hero'}: ${x.rng.pick(LEGEND_NAMES)}` }),
   power: (x, d) => powerIntent(x, d),
   clearLair: (x) => attack(x, x.w.cells.filter((c) => c.feature?.type === 'monster' && c.feature.tamer !== x.pid && x.own.some((o) => distance(x.w, o.i, c.i) <= 2))),
   fightEvil: (x) => attack(x, x.w.cells.filter((c) => G.isBeast(c) && c.feature.type !== 'monster' && x.dist(c.i) <= 5), (c) => -x.dist(c.i)),
@@ -222,6 +222,14 @@ const INTENTS = {
   },
   attackCoast: (x) => attack(x, x.targets.filter((c) => c.coastal)),
   attackArtifact: (x) => attack(x, x.targets.filter((c) => x.g.artifacts.some((a) => a.hex === c.i))),
+  stampCult: (x) => ({ type: 'cult', cands: x.own.filter((c) => c.settlement.cult), goal: (c) => (c.settlement.state !== null ? 2 : 1) }),
+  callCult: (x) => ({ type: 'cult', cands: x.w.cells.filter((c) => c.settlement?.cult?.god === x.pid), goal: () => 1 }),
+  // Blesses the building its people lean toward most, in an older town with room.
+  inspire: (x) => {
+    const best = (c) => Object.entries(G.buildingWeights(x.g, x.pid, c)).sort((a, b) => b[1] - a[1])[0];
+    return { type: 'inspire', cands: x.own.filter((c) => (c.settlement.buildings || []).length < MAX_BUILDINGS && c.settlement.founded <= x.g.round - 1),
+      goal: (c) => best(c)[1] - (c.settlement.buildings || []).length * 2, detail: (c) => best(c)[0] };
+  },
   attackMonster: (x) => attack(x, x.own.length ? x.w.cells.filter((c) => G.isBeast(c) && x.dist(c.i) <= 6) : []),
 };
 
@@ -336,6 +344,11 @@ export function planTurn(g, pid) {
   if (threat.length) { tryIntent(x, 'fightEvil'); if (threat.some((c) => x.dist(c.i) <= 2) || ['Light', 'Twilight'].some((d) => p.domains.includes(d))) tryIntent(x, 'fightEvil'); }
   // A lair next to its towns is cleared with two attacks, not walls that it knocks down again.
   if (tryIntent(x, 'clearLair')) tryIntent(x, 'clearLair');
+  // Mortal agency: answer a cult in its own lands, now and then call a cult that worships it, bless a building or raise a legend.
+  tryIntent(x, 'stampCult');
+  if (rng.die(2) === 1) tryIntent(x, 'callCult');
+  if (g.round >= 2 && rng.die(4) === 1) tryIntent(x, 'inspire');
+  if (g.round >= 2 && x.own.length >= 2 && !g.legends.some((l) => l.alive && l.god === pid && !l.unbidden) && rng.die(6) <= 2) tryIntent(x, 'legend');
   const lead = leader(g);
   if (lead !== null && lead !== pid) tryIntent(x, 'attackLeader');
   while (used() < spend) {

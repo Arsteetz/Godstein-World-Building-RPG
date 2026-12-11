@@ -1,5 +1,5 @@
 // Turns a game into a TTRPG setting a GM can build on (PD section 9, "Setting export").
-import { BIOMES, RELIEF, UNCLAIMED_EFFECTS, DOMAIN_POWERS, PEOPLE_TRAITS, ARTIFACT_EFFECTS, WONDER_TEXT, ALL_TRAITS, RACE_TRAITS, raceTrait } from './data.js';
+import { BIOMES, RELIEF, UNCLAIMED_EFFECTS, DOMAIN_POWERS, PEOPLE_TRAITS, ARTIFACT_EFFECTS, WONDER_TEXT, BUILDINGS, ALL_TRAITS, RACE_TRAITS, raceTrait } from './data.js';
 import { hexLabel } from './world.js';
 import { godName, scores, years, ambitions } from './game.js';
 
@@ -51,7 +51,7 @@ export function toMarkdown(g) {
   L.push('## Places', '');
   for (const c of w.cells.filter((x) => x.settlement)) {
     const s = c.settlement;
-    L.push(`- **${s.name}** ${at(c.i)}: ${place(c)}. ${s.capital ? 'A capital. ' : ''}${s.god === null ? 'Independent' : `Holds to ${godName(g, s.god)}`}; people: ${people(s.people)}; founded round ${s.founded}; ${s.fort} wall${s.fort === 1 ? "" : "s"} of fortification.`);
+    L.push(`- **${s.name}** ${at(c.i)}: ${place(c)}. ${s.capital ? 'A capital. ' : ''}${s.god === null ? 'Independent' : `Holds to ${godName(g, s.god)}`}; people: ${people(s.people)}; founded round ${s.founded}; ${s.fort} wall${s.fort === 1 ? "" : "s"} of fortification.${s.buildings?.length ? ` Its people built ${s.buildings.map((b) => `a ${BUILDINGS[b].name.toLowerCase()}`).join(' and ')}.` : ''}${s.cult ? ` A cult of ${s.cult.name} festers here.` : ''}`);
   }
   for (const c of w.cells.filter((x) => x.landmark)) L.push(`- **${c.landmark.name}** ${at(c.i)}: a landmark raised by ${godName(g, c.landmark.god)} in round ${c.landmark.round}.`);
   for (const c of w.cells.filter((x) => x.feature?.type === 'wonder' && !x.feature.hidden)) L.push(`- **The ${c.feature.name}** ${at(c.i)}: a wonder, found by ${godName(g, c.feature.foundBy)}. ${WONDER_TEXT[c.feature.name] || ''}`);
@@ -60,7 +60,7 @@ export function toMarkdown(g) {
 
   L.push('## Artifacts and legends', '');
   for (const a of g.artifacts) L.push(`- **${a.name}**: ${a.origin}.${ARTIFACT_EFFECTS[a.effect] ? ` ${ARTIFACT_EFFECTS[a.effect].name}: ${ARTIFACT_EFFECTS[a.effect].text}` : ''} ${a.lost ? 'Lost when its home fell.' : a.hex === null ? 'Never brought into the world.' : `Now held by ${godName(g, a.god)} at ${at(a.hex)}.`}`);
-  for (const l of g.legends) L.push(`- **${l.name}**, a ${l.kind} of ${godName(g, l.god)}'s people, rose in round ${l.born} at ${at(l.hex)}${l.alive ? ' and still lives' : ' and is now a myth'}.`);
+  for (const l of g.legends) L.push(`- **${l.name}**, a ${l.kind} of ${godName(g, l.god)}'s people, rose${l.unbidden ? ' unbidden, with no god\'s word,' : ''} in round ${l.born} at ${at(l.hex)}${l.alive ? ' and still lives' : ' and is now a myth'}.`);
   L.push('');
 
   L.push('## Unfinished business (adventure hooks)', '');
@@ -68,6 +68,7 @@ export function toMarkdown(g) {
     const e = c.feature;
     L.push(`- **${e.name}** ${at(c.i)}: ${e.awake ? `awake, threat ${e.threat}` : e.sealed ? 'sealed again by the gods, for now' : 'still sealed and unknown to mortals'}.`);
   }
+  for (const c of w.cells.filter((x) => x.settlement?.cult)) L.push(`- A cult of **${c.settlement.cult.name}** festers in ${c.settlement.name} ${at(c.i)}, a town of ${godName(g, c.settlement.god)}, and is close to rising.`);
   for (const c of w.cells.filter((x) => x.feature?.type === 'wonder' && x.feature.hidden)) L.push(`- **The ${c.feature.name}** lies undiscovered at ${at(c.i)}.`);
   for (const c of w.cells.filter((x) => x.feature?.type === 'ruins' && !x.feature.explored)) L.push(`- Unexplored ruins at ${at(c.i)}${c.feature.artifact ? ` hide ${c.feature.artifact}` : ''}.`);
   for (const c of w.cells.filter((x) => ['monster', 'rift'].includes(x.feature?.type))) L.push(`- A ${c.feature.name} at ${at(c.i)}.`);
