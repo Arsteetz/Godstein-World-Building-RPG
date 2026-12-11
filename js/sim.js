@@ -54,7 +54,7 @@ export const DUDS = [
 // Log lines where peoples acted on their own, or gods answered them.
 export const MORTAL = [
   ['Buildings raised by peoples', /raise a [\w ]+, with no god's word/], ['Buildings inspired by gods', /inspires the people of .* to raise/],
-  ['Legends risen unbidden', /^Unbidden, a /], ['Cults formed', /a cult of .* takes root/], ['Cults that rose', /^The cult of .* rises in/],
+  ['Legends risen unbidden', /^Unbidden, an? /], ['Cults formed', /a cult of .* takes root/], ['Cults that rose', /^The cult of .* rises in/],
   ['Cults stamped out', /stamps out the cult/], ['Cults called to rise by their god', /calls the faithful of/],
   ['Wars started by peoples, won', /^With no god's word, .* and take it/], ['Wars started by peoples, lost', /^With no god's word, .* are driven back/],
 ];

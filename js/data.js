@@ -340,7 +340,8 @@ export const MAX_DOMAINS = 3; // a god holds 2, and may claim one empty throne
 export const LEGEND_ROUNDS = 3;
 
 export const LEGEND_KINDS = ['hero', 'builder', 'prophet', 'archmage', 'tyrant'];
-export const LEGEND_NAMES = ['Aldric', 'Sefa', 'Morn', 'Ilya', 'Tamsin', 'Garrow', 'Odile', 'Rusk', 'Ysolde', 'Barnabus', 'Quill', 'Hesper', 'Corin', 'Mab', 'Thane', 'Wren'];
+export const LEGEND_NAMES = ['Aldric', 'Sefa', 'Morn', 'Ilya', 'Tamsin', 'Garrow', 'Odile', 'Rusk', 'Ysolde', 'Barnabus', 'Quill', 'Hesper', 'Corin', 'Mab', 'Thane', 'Wren',
+  'Brisa', 'Caddoc', 'Delphine', 'Edric', 'Fenna', 'Gideon', 'Halvard', 'Isolde', 'Jory', 'Kestrel', 'Lucan', 'Maren', 'Nessa', 'Orrin', 'Perrin', 'Rhoswen'];
 
 // ---------- Mortal agency (PD section 5): what peoples do on their own each round. Effects live in game.js (mortalsAct). ----------
 // domains and traits make a people more likely to raise a building; legend is the kind of legend that may rise from it unbidden.

@@ -442,11 +442,11 @@ function resolveOrder(g, o, out, rng) {
       break;
     }
     case 'settle':
-      foundSettlement(g, o.pid, o.hex, o.detail || placeName(rng), trait(g, o.pid, 'masons') ? 1 : 0, out, rng);
+      foundSettlement(g, o.pid, o.hex, o.detail || placeName(rng, g), trait(g, o.pid, 'masons') ? 1 : 0, out, rng);
       break;
     case 'raise':
       out(`${name} raises the dead from the ruins at ${at}.`);
-      foundSettlement(g, o.pid, o.hex, o.detail || `${placeName(rng)} of the Dead`, 1, out, rng);
+      foundSettlement(g, o.pid, o.hex, o.detail || `${placeName(rng, g)} of the Dead`, 1, out, rng);
       break;
     case 'fortify': {
       const hard = has(g, o.pid, 'Forge') && (cell.relief !== 'lowland' || cell.biome === 'volcanic');
@@ -516,8 +516,8 @@ function resolveOrder(g, o, out, rng) {
       const k = LEGEND_KINDS.includes(kind.trim().toLowerCase()) ? kind.trim().toLowerCase() : rng.pick(LEGEND_KINDS);
       const lname = (rest.join(':') || (LEGEND_KINDS.includes(kind.trim().toLowerCase()) ? '' : kind)).trim() || `a nameless ${k}`;
       const life = LEGEND_ROUNDS + (trait(g, o.pid, 'longlived') ? 2 : 0) + (trait(g, o.pid, 'elvish') && fire(g, o.pid, 'elvish') ? 1 : 0) + (wonderNear(g, o.pid, 'Fountain of Youth', o.hex, 2) ? 2 : 0);
-      g.legends.push({ name: lname, kind: k, god: o.pid, hex: o.hex, born: g.round, dies: g.round + life, alive: true });
-      out(`A ${k}, ${lname}, rises among ${name}'s people at ${at}, for ${life} rounds. ${LEGEND_TEXT[k]}`, 'legend');
+      g.legends.push({ name: lname, kind: k, god: o.pid, hex: o.hex, born: g.round, dies: g.round + life - 1, alive: true }); // it acts this round too
+      out(`${/^[aeiou]/.test(k) ? 'An' : 'A'} ${k}, ${lname}, rises among ${name}'s people at ${at}, for ${life} rounds. ${LEGEND_TEXT[k]}`, 'legend');
       break;
     }
     case 'lore': {
@@ -616,7 +616,7 @@ function resolveOrder(g, o, out, rng) {
     }
     case 'waystation':
       out(`${name}'s wanderers travel far and build a waystation at ${at}.`);
-      foundSettlement(g, o.pid, o.hex, o.detail || `${placeName(rng)} Waystation`, 0, out, rng);
+      foundSettlement(g, o.pid, o.hex, o.detail || `${placeName(rng, g)} Waystation`, 0, out, rng);
       break;
     case 'starfall': {
       if (cell.settlement || cell.feature) { out(`${name}'s star falls at ${at}, but something already stands there.`); break; }
@@ -681,7 +681,7 @@ function resolveOrder(g, o, out, rng) {
         }
         cell.feature = null; // laid to rest: the dead here can't be raised
       } else { out(`${name}'s mourners find no one to lay to rest at ${at}.`); break; }
-      cell.landmark = { name: o.detail || `Tomb of ${placeName(rng)}`, god: o.pid, round: g.round, tomb: true };
+      cell.landmark = { name: o.detail || `Tomb of ${placeName(rng, g)}`, god: o.pid, round: g.round, tomb: true };
       out(`${name} lays the dead to rest at ${at}: ${cell.landmark.name} rises.`);
       break;
     }
@@ -859,7 +859,17 @@ function foundSettlement(g, pid, hex, sName, fort, out, rng) {
 const peopleName = (g, id) => g.world.peoples.find((p) => p.id === id)?.name || 'Unknown people';
 const SYL = [['Ar', 'Bel', 'Cor', 'Dun', 'El', 'Fen', 'Gal', 'Har', 'Ist', 'Kar', 'Lor', 'Mor', 'Nar', 'Os', 'Pel', 'Quel', 'Ros', 'Sar', 'Tor', 'Ul', 'Val', 'Wyn', 'Yr', 'Zan'],
   ['a', 'e', 'i', 'o', 'u', 'ae', 'ia', 'or', 'en', 'an'], ['dor', 'heim', 'mere', 'gard', 'hold', 'ford', 'vale', 'rith', 'mar', 'stead', 'thal', 'wick']];
-const placeName = (rng) => SYL.map((s) => rng.pick(s)).join('');
+// Re-rolls a few times so two towns rarely share a name.
+function placeName(rng, g) {
+  let n;
+  for (let t = 0; t < 8; t++) { n = SYL.map((s) => rng.pick(s)).join(''); if (!g.world.cells.some((c) => c.settlement?.name === n)) break; }
+  return n;
+}
+// A name no legend has carried yet, while the list lasts.
+export function legendName(g, rng) {
+  const fresh = LEGEND_NAMES.filter((n) => !g.legends.some((l) => l.name === n));
+  return rng.pick(fresh.length ? fresh : LEGEND_NAMES);
+}
 
 // roll: this defense meets a die roll now, so race traits that add to it count as firing.
 export function defense(g, hex, roll = false) {
@@ -1024,18 +1034,11 @@ function beastFalls(g, hex, rolls, out, text) {
   const w = g.world;
   const cell = w.cells[hex];
   const f = cell.feature;
-  for (const pid of new Set(rolls.map((r) => r.pid))) {
-    tally(g, pid, 'foes');
-    if (has(g, pid, 'Light')) { g.players[pid].favor++; out(`${godName(g, pid)}'s light drives back the dark (+1 Divine Power).`); }
-    if (has(g, pid, 'Twilight')) { g.players[pid].favor++; out(`${godName(g, pid)} guards the threshold (+1 Divine Power).`); }
-  }
   if (f.type === 'rift') {
     cell.feature = null;
     for (const r of rolls) g.players[r.pid].favor += 3;
     out(`${text} and ${rolls.length > 1 ? 'close' : 'closes'} the planar rift! ${rolls.length > 1 ? 'Each god who fought gains' : 'That is worth'} 3 Divine Power.`, 'war');
-    return;
-  }
-  if (f.type === 'evil') {
+  } else if (f.type === 'evil') {
     f.awake = false; f.sealed = true;
     for (const r of rolls) g.evilsDefeated.push({ name: f.name, god: r.pid, round: g.round });
     out(`${text} and ${rolls.length > 1 ? 'seal' : 'seals'} it away again! ${rolls.length > 1 ? 'Each god who fought gains' : 'That is worth'} 3 Divine Power.`, 'evil');
@@ -1047,6 +1050,12 @@ function beastFalls(g, hex, rolls, out, text) {
   } else {
     cell.feature = null;
     out(`${text} and ${rolls.length > 1 ? 'drive' : 'drives'} it from ${hexLabel(w, hex)}.`, 'war');
+  }
+  // After the fight line, so the reward reads as following it.
+  for (const pid of new Set(rolls.map((r) => r.pid))) {
+    tally(g, pid, 'foes');
+    if (has(g, pid, 'Light')) { g.players[pid].favor++; out(`${godName(g, pid)}'s light drives back the dark (+1 Divine Power).`); }
+    if (has(g, pid, 'Twilight')) { g.players[pid].favor++; out(`${godName(g, pid)} guards the threshold (+1 Divine Power).`); }
   }
 }
 
@@ -1254,7 +1263,7 @@ function legendsAct(g, out, rng) {
       s.fort++;
       const spot = neighbors(w, l.hex).map((i) => w.cells[i]).find((x) => isLand(x) && !x.settlement && !x.feature && x.relief !== 'mountains');
       out(`The builder ${l.name} raises new walls in ${s.name} (+1 wall).`, 'legend');
-      if (spot) foundSettlement(g, l.god, spot.i, placeName(rng), 0, out, rng);
+      if (spot) foundSettlement(g, l.god, spot.i, placeName(rng, g), 0, out, rng);
     } else if (l.kind === 'prophet') {
       g.players[l.god].favor++;
       const tribes = w.cells.filter((x) => !x.settlement && x.people && x.people !== s.people && distance(w, x.i, l.hex) <= 2).slice(0, 2);
@@ -1349,10 +1358,10 @@ function mortalsAct(g, out, rng) {
       const c = rng.pick(homes);
       const b = rng.pick(c.settlement.buildings);
       const kind = b === 'camp' && rng.die(6) <= 2 ? 'tyrant' : BUILDINGS[b].legend;
-      const lname = rng.pick(LEGEND_NAMES);
+      const lname = legendName(g, rng);
       const life = LEGEND_ROUNDS; // Long-lived stretches only the legends a god raises: Time ran away when it stretched these too
       g.legends.push({ name: lname, kind, god: pid, hex: c.i, born: g.round, dies: g.round + life, alive: true, unbidden: true });
-      out(`Unbidden, a ${kind} rises from the ${BUILDINGS[b].name.toLowerCase()} of ${c.settlement.name}: ${lname} of the ${peopleOf(g, c.settlement)}, for ${life} rounds. ${LEGEND_TEXT[kind]}`, 'mortal');
+      out(`Unbidden, ${/^[aeiou]/.test(kind) ? 'an' : 'a'} ${kind} rises from the ${BUILDINGS[b].name.toLowerCase()} of ${c.settlement.name}: ${lname} of the ${peopleOf(g, c.settlement)}, for ${life} rounds. ${LEGEND_TEXT[kind]}`, 'mortal');
     }
     newCult(g, pid, mine, out, rng);
     mortalWar(g, pid, mine, out, rng);
@@ -1474,7 +1483,7 @@ function artifactsAct(g, out, rng) {
       case 'codex': { const h = hiddenThings(g, pid)[0]; if (h) { learn(g, pid, h); out(`${a.name} reveals a secret to ${godName(g, pid)}.`, 'artifact'); } break; }
       case 'bonebanner': {
         const r = w.cells.find((c) => c.feature?.type === 'ruins' && !c.settlement && isLand(c) && distance(w, c.i, a.hex) <= 3);
-        if (r) { out(`${a.name} calls the dead from the ruins at ${hexLabel(w, r.i)}.`, 'artifact'); foundSettlement(g, pid, r.i, `${placeName(rng)} of Bones`, 1, out, rng); }
+        if (r) { out(`${a.name} calls the dead from the ruins at ${hexLabel(w, r.i)}.`, 'artifact'); foundSettlement(g, pid, r.i, `${placeName(rng, g)} of Bones`, 1, out, rng); }
         break;
       }
       case 'brand': case 'olive': case 'mask': case 'horn': case 'totem': {
