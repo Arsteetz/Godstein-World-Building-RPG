@@ -67,10 +67,10 @@ function renderLobby() {
       </fieldset>`}
       <div class="row">
         <label>Rounds <select name="rounds">${[8, 9, 10].map((k) => `<option>${k}</option>`).join('')}</select></label>
-        <label>Diplomacy (min) <input name="dip" type="number" min="1" max="30" value="5"></label>
-        <label>Planning (min) <input name="plan" type="number" min="1" max="30" value="3"></label>
+        ${solo ? '' : `<label>Diplomacy (min) <input name="dip" type="number" min="1" max="30" value="5"></label>
+        <label>Planning (min) <input name="plan" type="number" min="1" max="30" value="3"></label>`}
       </div>
-      <label class="check"><input type="checkbox" name="skip"> Skip timers (for quick testing)</label>
+      ${solo ? '' : '<label class="check"><input type="checkbox" name="skip"> Skip timers (for quick testing)</label>'}
       ${solo ? '' : '<p class="hint">Hot-seat: pass one device around the table. Each player\'s cards and orders stay hidden behind a "pass the device" screen.</p>'}
       <button class="primary">Start the domain draft</button>
     </form>
@@ -96,7 +96,7 @@ function renderLobby() {
     e.preventDefault();
     const f = new FormData(e.target);
     const names = [...Array(solo ? 1 : n)].map((_, k) => f.get(`p${k}`).trim());
-    g = G.newGame({ names, ais: solo ? ais : 0, rounds: +f.get('rounds'), diplomacyMin: +f.get('dip'), planningMin: +f.get('plan'), skipTimers: !!f.get('skip'), seed: randomSeed() });
+    g = G.newGame({ names, ais: solo ? ais : 0, rounds: +f.get('rounds'), diplomacyMin: +f.get('dip') || 5, planningMin: +f.get('plan') || 3, skipTimers: solo || !!f.get('skip'), seed: randomSeed() });
     if (solo) AI.setupAis(g);
     ui.curtain = true; ui.msg = '';
     render();
