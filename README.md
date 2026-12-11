@@ -6,7 +6,7 @@ This is the **first playable version**. It runs in one browser: play **solo** ag
 
 ## What's in this version
 
-- **Solo mode.** You against 2 to 5 AI gods. Each AI god keeps 2 of its 3 domain cards in secret and plays the strategy the Product Definition gives those domains: its primary domain picks 2 actions and its secondary 1, it picks targets by its goal, then its favored terrain, then the nearest hex, and every AI god aims an action at a god who pulls clearly ahead. In diplomacy you see each god's mood toward you and can propose or accept a pact (a 2d6 reaction roll decides). Order and Peace gods always keep pacts; Trickery, Chaos and Infernal gods may break them. The game settles every clash roll, so nobody has to be the Arbiter. A **Let the AI plan for me** button and a **Skip timers** option make quick test runs easy.
+- **Solo mode.** You against 2 to 5 AI gods. Each AI god keeps 2 of its 3 domain cards in secret and plays the strategy the Product Definition gives those domains: its primary domain picks 2 actions and its secondary 1, it picks targets by its goal, then its favored terrain, then the nearest hex, and every AI god aims an action at a god who pulls clearly ahead. In diplomacy you see each god's mood toward you and can propose or accept a pact (a 2d6 reaction roll decides). Order and Peace gods always keep pacts; Trickery, Chaos and Infernal gods may break them. The game settles every clash roll, so nobody has to be the Arbiter. Solo games have no timers. A **Let the AI plan for me** button makes quick test runs easy, and group games have a **Skip timers** option.
 - **Domain draft and god sheets.** Each player draws 3 domain cards in secret, keeps 2, and fills in a short god sheet. A "pass the device" screen hides each player's cards and orders.
 - **Unclaimed domains.** Domains no god holds are listed with their effects, and the rule-based ones apply (extra action costs, undead events, rolled game length, border clashes).
 - **Seeded world generation.** Three candidate worlds are generated from seeds; the Nature god picks, otherwise the table votes. The same seed always makes the same world. Worlds have continents and islands, mountains and hills, oceans, lakes and rivers that run downhill, nine biomes, volcanoes, chasms, reefs, ley lines, ruins, five hidden wonders and 1 to 3 sealed ancient evils. Held natural domains push the terrain (Tempest makes more sea, Time more mountains, and so on).
@@ -45,7 +45,7 @@ The game saves itself in that browser as you play. If you move or rename the fol
 
 ### 3. Playing solo
 
-On the start screen, keep **Mode** on "Solo", type your name, pick how many AI gods you face, and click **Start the domain draft**. Tick **Skip timers** if you just want to click through quickly.
+On the start screen, keep **Mode** on "Solo", type your name, pick how many AI gods you face, and click **Start the domain draft**.
 
 ### 4. Playing with your group
 
