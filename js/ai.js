@@ -2,7 +2,8 @@
 // target order (goal, favored terrain, nearest), diplomacy stances, honesty rolls and the anti-runaway rule. No DOM here.
 import { makeRng } from './rng.js';
 import * as G from './game.js';
-import { AI_STRATEGY, FRIENDLY_PAIRS, RIVAL_PAIRS, PACT_KEEPERS, PACT_BREAKERS, AI_GOD_NAMES, AI_EPITHETS, ALIGNMENTS, GOD_TERRAINS, BIOMES, LEGEND_KINDS } from './data.js';
+import { AI_STRATEGY, FRIENDLY_PAIRS, RIVAL_PAIRS, PACT_KEEPERS, PACT_BREAKERS, AI_GOD_NAMES, AI_EPITHETS, ALIGNMENTS, GOD_TERRAINS, BIOMES, ACTIONS,
+  DOMAIN_POWERS, RACES, PEOPLE_TRAITS, ARTIFACT_EFFECTS, PEOPLE_TRAIT_COUNT, MAX_DOMAINS, choicesFor } from './data.js';
 import { neighbors, distance, isLand } from './world.js';
 
 const FALLBACK = ['settle', 'fortify', 'state', 'landmark'];
@@ -11,31 +12,56 @@ const TERRAIN_BIOME = { forest: 'forest', plains: 'grassland', swamp: 'swamp', i
 const ARTIFACT_NOUNS = ['Crown', 'Blade', 'Chalice', 'Lantern', 'Horn', 'Mirror', 'Spear', 'Tome'];
 const HERO_NAMES = ['Aldric', 'Sefa', 'Morn', 'Ilya', 'Tamsin', 'Garrow', 'Odile', 'Rusk'];
 
-// Each AI god keeps 2 of its 3 dealt cards at random (the first is its primary domain) and fills its god sheet from the table.
+// Names each AI god. Its cards are kept, swapped and its sheet filled in as the draft reaches it (skipAiDraft).
 export function setupAis(g) {
   const rng = makeRng(g.rng);
   const used = new Set(g.players.filter((p) => !p.ai).map((p) => p.letter));
   const names = rng.shuffle(AI_GOD_NAMES);
   const epithets = rng.shuffle(AI_EPITHETS);
   for (const p of g.players.filter((x) => x.ai)) {
-    const keep = rng.shuffle(p.hand).slice(0, 2);
     const name = names.find((n) => !used.has(n[0])) || names[0];
     names.splice(names.indexOf(name), 1);
     used.add(name[0]);
-    const [a, b] = keep.map((d) => AI_STRATEGY[d]);
-    Object.assign(p, {
-      domains: keep, discarded: p.hand.find((d) => !keep.includes(d)), godName: `${name} ${epithets.pop()}`, letter: name[0],
-      alignment: rng.pick(ALIGNMENTS), followers: a.people, artifact: '', strong: a.terrain,
-      weak: rng.pick(GOD_TERRAINS.filter((t) => t !== a.terrain && t !== b.terrain)), lore: `${a.archetype} and ${b.archetype}.`,
-    });
+    Object.assign(p, { godName: `${name} ${epithets.pop()}`, letter: name[0], alignment: rng.pick(ALIGNMENTS) });
   }
   g.rng = rng.state();
 }
 
-// Skips AI turns in the draft (call after changing draftIndex).
+// One AI god's turn at the current draft stage: keep 2 at random, maybe swap from the pool, then fill its sheet from the table.
+function aiDraftStep(g, p, rng) {
+  if (g.stage === 'draft') G.keepDomains(g, p.id, rng.shuffle(p.hand).slice(0, 2));
+  else if (g.stage === 'swap') {
+    // Swap its second domain for a pool card that pairs well with its first, or now and then on a whim.
+    const fits = g.pool.filter((d) => !p.domains.includes(d) && pairIn(FRIENDLY_PAIRS, d, p.domains[0]));
+    const take = fits.length ? rng.pick(fits) : rng.die(3) === 1 ? rng.pick(g.pool.filter((d) => !p.domains.includes(d))) : null;
+    p.swap = take ? { take, give: p.domains[1] } : null;
+  } else if (g.stage === 'sheet') {
+    const [a, b] = p.domains.map((d) => AI_STRATEGY[d]);
+    const traits = choicesFor(PEOPLE_TRAITS, p.domains);
+    const own = traits.filter((t) => PEOPLE_TRAITS[t].domain);
+    const pick1 = rng.pick(own);
+    const effects = choicesFor(ARTIFACT_EFFECTS, p.domains).filter((e) => ARTIFACT_EFFECTS[e].domain);
+    const effect = rng.pick(effects);
+    Object.assign(p, {
+      followers: a.people, people: { name: a.people, race: a.people }, traits: [pick1, rng.pick(traits.filter((t) => t !== pick1))].slice(0, PEOPLE_TRAIT_COUNT),
+      artifact: `${ARTIFACT_EFFECTS[effect].name} of ${p.godName.split(' ')[0]}`, artifactEffect: effect, strong: a.terrain,
+      weak: rng.pick(GOD_TERRAINS.filter((t) => t !== a.terrain && t !== b.terrain)), lore: `${a.archetype} and ${b.archetype}.`,
+    });
+  }
+}
+
+// Plays AI turns in the draft until a human is up (call after changing draftIndex), moving through keep, swap and sheet.
 export function skipAiDraft(g) {
-  while (g.players[g.draftIndex]?.ai) g.draftIndex++;
-  if (g.draftIndex >= g.players.length) G.finishDraft(g);
+  const rng = makeRng(g.rng);
+  while (['draft', 'swap', 'sheet'].includes(g.stage)) {
+    const p = g.players[g.draftIndex];
+    if (p && !p.ai) break;
+    if (p) { aiDraftStep(g, p, rng); g.draftIndex++; continue; }
+    if (g.stage === 'draft') G.finishKeep(g);
+    else if (g.stage === 'swap') G.resolveSwap(g);
+    else G.finishDraft(g);
+  }
+  g.rng = rng.state();
 }
 
 // With Nature, an AI god picks the world with the most hexes of its favored terrain.
@@ -123,7 +149,9 @@ function context(g, pid, rng) {
   }
   const anchors = own.length ? own.map((c) => c.i) : [p.home];
   const breaker = Math.min(7, ...p.domains.map((d) => PACT_BREAKERS[d] || 7));
-  const breaksPacts = !p.domains.some((d) => PACT_KEEPERS.includes(d)) && breaker <= 6 && rng.die(6) >= breaker;
+  const keeper = p.domains.some((d) => PACT_KEEPERS.includes(d));
+  const roll = rng.die(6);
+  const breaksPacts = keeper ? g.unclaimed.includes('Order') && roll === 6 : (breaker <= 6 && roll >= breaker) || (g.unclaimed.includes('Order') && roll === 6);
   const ctx = {
     g, w, p, pid, rng, own, breaksPacts,
     dist: (i) => Math.min(...anchors.map((a) => distance(w, a, i))),
@@ -148,14 +176,21 @@ const INTENTS = {
   settleFar: (x) => settleIntent(x, (c) => Math.min(6, x.dist(c.i))),
   spawn: (x) => ({
     type: 'spawn', cands: x.p.chosen === null || (x.p.domains.includes('Life') && x.g.round % 2) ? x.w.cells.filter((c) => isLand(c) && !c.settlement && !c.people && !x.orderedHexes().has(c.i)) : [],
-    goal: (c) => (x.dist(c.i) <= 2 ? 1 : 0), detail: () => (x.p.chosen === null ? x.p.followers : ''),
+    goal: (c) => (x.dist(c.i) <= 2 ? 1 : 0), detail: () => (x.p.chosen === null ? x.p.followers : x.rng.pick(RACES.slice(0, -1))),
   }),
   fortify: (x) => ({ type: 'fortify', cands: x.own, goal: (c) => (x.targetsNear(c, 2) ? 2 : 0) - c.settlement.fort }),
   fortifyBorder: (x) => ({ type: 'fortify', cands: x.own, goal: (c) => x.targetsNear(c, 3) * 2 - c.settlement.fort }),
   fortifyEvent: (x) => ({ type: 'fortify', cands: x.own, goal: (c) => -Math.min(...dangers(x).map((d) => distance(x.w, d, c.i)), 9) - c.settlement.fort }),
   state: (x) => ({ type: 'state', cands: x.own.filter((c) => c.settlement.state === null), goal: (c) => x.own.filter((o) => o.settlement.state === null && distance(x.w, o.i, c.i) <= 3).length }),
-  artifact: (x) => ({ type: 'artifact', cands: x.own, goal: (c) => G.defense(x.g, c.i), detail: () => `${x.rng.pick(ARTIFACT_NOUNS)} of ${x.p.godName.split(' ')[0]}` }),
-  legend: (x) => ({ type: 'legend', cands: x.own, goal: () => 0, detail: () => `${x.rng.pick(LEGEND_KINDS)}: ${x.rng.pick(HERO_NAMES)}` }),
+  artifact: (x) => ({ type: 'artifact', cands: x.own, goal: (c) => G.defense(x.g, c.i), detail: () => { const e = pickEffect(x); return `${e}|${x.rng.pick(ARTIFACT_NOUNS)} of ${x.p.godName.split(' ')[0]}`; } }),
+  legend: (x) => ({ type: 'legend', cands: x.own.filter((c) => !x.g.legends.some((l) => l.alive && l.hex === c.i)), goal: (c) => -c.settlement.fort,
+    detail: () => `${AI_STRATEGY[x.p.domains[0]].legend || 'hero'}: ${x.rng.pick(HERO_NAMES)}` }),
+  power: (x, d) => powerIntent(x, d),
+  clearLair: (x) => attack(x, x.w.cells.filter((c) => c.feature?.type === 'monster' && c.feature.tamer !== x.pid && neighbors(x.w, c.i).some((n) => x.w.cells[n].settlement?.god === x.pid))),
+  fightEvil: (x) => attack(x, x.w.cells.filter((c) => G.isBeast(c) && c.feature.type !== 'monster' && x.dist(c.i) <= 5), (c) => -x.dist(c.i)),
+  claimThrone: (x) => ({ type: 'claim', cands: x.w.cells.filter((c) => c.feature?.type === 'throne'), goal: () => 5 }),
+  settleThrone: (x) => settleIntent(x, (c) => (neighbors(x.w, c.i).some((n) => isThrone(x, x.w.cells[n])) || isThrone(x, c) ? 8 : 0)),
+  ascend: (x) => ({ type: 'ascend', cands: x.own, goal: () => 0, detail: () => pickRite(x) }),
   landmark: (x) => ({ type: 'landmark', cands: x.own.flatMap((c) => [c, ...neighbors(x.w, c.i).map((n) => x.w.cells[n])]).filter((c) => !c.landmark && isLand(c)),
     goal: (c) => (c.settlement ? 1 : 0), detail: () => `Temple of ${x.p.godName.split(' ')[0]}` }),
   shape: (x) => {
@@ -183,15 +218,17 @@ const INTENTS = {
   },
   attackCoast: (x) => attack(x, x.targets.filter((c) => c.coastal)),
   attackArtifact: (x) => attack(x, x.targets.filter((c) => x.g.artifacts.some((a) => a.hex === c.i))),
-  attackMonster: (x) => attack(x, x.own.length ? x.w.cells.filter((c) => (c.feature?.type === 'monster' || (c.feature?.type === 'evil' && c.feature.awake)) && x.dist(c.i) <= 6) : []),
+  attackMonster: (x) => attack(x, x.own.length ? x.w.cells.filter((c) => G.isBeast(c) && x.dist(c.i) <= 6) : []),
 };
 
 function settleIntent(x, extra) {
   const nearFoe = (c) => neighbors(x.w, c.i).some((n) => { const s = x.w.cells[n].settlement; return s && s.god !== x.pid; });
+  const evils = x.w.cells.filter((c) => G.isBeast(c)).map((c) => c.i);
+  const doomed = (c) => evils.some((e) => distance(x.w, e, c.i) <= 2);
   const mine = x.orderedHexes();
   return {
     type: 'settle',
-    cands: x.w.cells.filter((c) => isLand(c) && !c.settlement && c.relief !== 'mountains' && !mine.has(c.i)),
+    cands: x.w.cells.filter((c) => isLand(c) && !c.settlement && c.relief !== 'mountains' && !mine.has(c.i) && !doomed(c)),
     goal: (c) => extra(c) + (x.own.length && x.dist(c.i) >= 2 ? 1 : 0) - (nearFoe(c) ? 2 : 0) - (G.actionCost(x.g, x.pid, 'settle', c.i) - 1) * 2,
   };
 }
@@ -204,12 +241,55 @@ function dangers(x) {
   return out;
 }
 
-function tryIntent(x, name) {
-  const it = INTENTS[name](x);
+const isThrone = (x, c) => c.feature?.type === 'throne' && (!c.feature.hidden || x.p.known.includes(c.i));
+
+function pickEffect(x) {
+  const own = Object.keys(ARTIFACT_EFFECTS).filter((e) => x.p.domains.includes(ARTIFACT_EFFECTS[e].domain));
+  return own.length && x.rng.die(3) > 1 ? x.rng.pick(own) : x.rng.pick(['ward', 'banner', 'crown', 'harvest']);
+}
+
+// The rite reaches for a domain that sits well with the god's own, else any.
+function pickRite(x) {
+  const opts = G.riteDomains(x.g);
+  return opts.find((d) => x.p.domains.some((m) => pairIn(FRIENDLY_PAIRS, d, m))) || x.rng.pick(opts) || '';
+}
+
+// How much each domain action is worth on a hex; 0 or less means "don't bother".
+const POWER_GOAL = {
+  ley: (x, c) => (c.settlement?.god === x.pid && !c.ley ? 2 : 0),
+  upheaval: (x, c) => [c, ...neighbors(x.w, c.i).map((n) => x.w.cells[n])].filter((y) => y.settlement && y.settlement.god !== x.pid && y.settlement.fort > 0).length
+    - [c, ...neighbors(x.w, c.i).map((n) => x.w.cells[n])].filter((y) => y.settlement?.god === x.pid).length * 2,
+  market: (x, c) => x.w.cells.filter((y) => y.settlement && distance(x.w, y.i, c.i) <= 2).length - 1,
+  corrupt: () => 3, bargain: (x, c) => (x.p.favor > -4 && x.g.round % 2 ? (c.settlement.god === null ? 3 : 2) : 0), raise: (x, c) => 3 - x.dist(c.i) / 2,
+  hall: (x, c) => (x.targetsNear(c, 2) || dangers(x).some((d) => distance(x.w, d, c.i) <= 2) ? 3 : 0) - c.settlement.fort,
+  lore: (x, c) => (c.settlement?.god === x.pid && x.g.round % 2 ? 1 : 0),
+  bloom: (x, c) => neighbors(x.w, c.i).filter((n) => isLand(x.w.cells[n]) && !x.w.cells[n].people).length - 1,
+  dawn: (x, c) => (c.settlement?.god === x.pid ? x.w.cells.filter((y) => y.feature?.hidden && distance(x.w, y.i, c.i) <= 3).length : 0),
+  beasts: (x, c) => neighbors(x.w, c.i).filter((n) => { const s = x.w.cells[n].settlement; return s && s.god !== x.pid && s.god !== null; }).length,
+  law: (x, c) => x.w.cells.filter((y) => isLand(y) && y.state === null && distance(x.w, y.i, c.i) <= 2).length - 2,
+  broker: (x, c) => (stance(x.g, x.pid, c.settlement.god) !== 'rival' ? 2 : 0),
+  ward: (x, c) => (c.settlement.ward ? 0 : dangers(x).some((d) => distance(x.w, d, c.i) <= 2) ? 3 : 0),
+  convert: (x, c) => (c.settlement ? 3 : 1),
+  storm: (x, c) => [c, ...neighbors(x.w, c.i).map((n) => x.w.cells[n])].filter((y) => y.settlement && y.settlement.god !== x.pid).length
+    - ([c, ...neighbors(x.w, c.i).map((n) => x.w.cells[n])].some((y) => y.settlement?.god === x.pid) ? 9 : 0),
+  erode: (x, c) => c.settlement.fort - 1, steal: () => 3,
+  sanctuary: (x, c) => (c.settlement.god === x.pid && (x.targetsNear(c, 2) || dangers(x).some((d) => distance(x.w, d, c.i) <= 2)) ? 2 : 0),
+  warhost: (x, c) => (x.targets.includes(c) ? 2 - G.defense(x.g, c.i) / 3 : 0),
+};
+
+function powerIntent(x, domain) {
+  const type = DOMAIN_POWERS[domain].action;
+  const near = x.own.length ? x.w.cells.filter((c) => x.dist(c.i) <= 4) : [];
+  return { type, cands: near, goal: (c) => POWER_GOAL[type](x, c), min: 1 };
+}
+
+function tryIntent(x, name, domain) {
+  const it = INTENTS[name](x, domain);
   const fav = (c) => (favored(x.p, c) ? 1 : 0);
   // Target order: the domain's goal, then the god's favored terrain, then the nearest hex.
   const pick = it.cands.filter((c) => !G.checkOrder(x.g, x.pid, it.type, c.i))
     .map((c) => ({ c, k: [it.goal(c), fav(c), -x.dist(c.i)] }))
+    .filter((e) => it.min === undefined || e.k[0] >= it.min)
     .sort((a, b) => b.k[0] - a.k[0] || b.k[1] - a.k[1] || b.k[2] - a.k[2])[0];
   if (!pick) return false;
   return G.addOrder(x.g, x.pid, it.type, pick.c.i, it.detail ? it.detail(pick.c) : '') === null;
@@ -221,17 +301,30 @@ function plan(x, domain) {
   return domain === 'Chaos' ? x.rng.shuffle(st.plan) : st.plan; // Chaos picks its aim by a random roll each round
 }
 
-// Primary domain picks 2 actions, secondary 1. Anti-runaway: aim one action at a clear leader first.
+// Before its domain plan, every AI god answers threats and prizes: an evil or would-be god near its lands, a known empty throne,
+// and (from the middle era) the ascension rite. Then the primary domain picks 2 actions and the secondary 1; a claimed third domain
+// takes the second slot every other round. Anti-runaway: aim one action at a clear leader first.
 export function planTurn(g, pid) {
   const rng = makeRng(g.rng);
   const x = context(g, pid, rng);
   x.targetsNear = (c, r) => x.targets.filter((t) => distance(x.w, t.i, c.i) <= r).length;
   const p = g.players[pid];
-  const slots = [p.domains[0], p.domains[0], p.domains[1]];
+  const used = () => G.budget(g, pid).actions;
+  const max = G.budget(g, pid).max;
+  const slots = [p.domains[0], p.domains[2] && g.round % 2 ? p.domains[2] : p.domains[0], p.domains[1], p.domains[0], p.domains[1]];
+  // A Time god saves an action in the early and middle eras, then spends its savings.
+  const spend = p.domains[0] === 'Time' && G.era(g) !== 'late' ? max - 1 : max;
+  const room = p.domains.length < MAX_DOMAINS;
+  if (room && G.era(g) !== 'early' && x.own.length && G.riteDomains(g).length && rng.die(6) === 1) tryIntent(x, 'ascend');
+  if (room) tryIntent(x, 'claimThrone') || tryIntent(x, 'settleThrone');
+  const threat = x.w.cells.filter((c) => G.isBeast(c) && c.feature.type !== 'monster' && x.dist(c.i) <= 4);
+  if (threat.length) { tryIntent(x, 'fightEvil'); if (threat.some((c) => x.dist(c.i) <= 2) || ['Light', 'Twilight'].some((d) => p.domains.includes(d))) tryIntent(x, 'fightEvil'); }
+  tryIntent(x, 'clearLair');
   const lead = leader(g);
   if (lead !== null && lead !== pid) tryIntent(x, 'attackLeader');
-  for (let used = G.budget(g, pid).actions; used < G.MAX_ACTIONS; used = G.budget(g, pid).actions) {
-    if (![...plan(x, slots[used]), ...FALLBACK].some((name) => tryIntent(x, name))) break;
+  while (used() < spend) {
+    const d = slots[used()] || p.domains[0];
+    if (![...plan(x, d), ...FALLBACK].some((name) => tryIntent(x, name, d))) break;
   }
   for (const c of x.w.cells) delete c.coastal;
   g.rng = rng.state();

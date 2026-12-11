@@ -708,7 +708,7 @@ function stealArtifact(g, hex, pid, out, how) {
   if (!art || !home) return;
   art.god = pid; art.hex = home.i;
   if (art.effect === 'orb') placeOrb(g, home.i);
-  out(`${how} ${art.name} from ${w.cells[hex].settlement.name} and carry it to ${home.settlement.name}.`, 'artifact');
+  out(`${how} ${art.name} from ${w.cells[hex].settlement.name}, carrying it to ${home.settlement.name}.`, 'artifact');
 }
 
 // Every god who attacked the same evil, monster or would-be god this round fights it together.
@@ -721,12 +721,13 @@ function fightBeast(g, hex, list, out, rng) {
   const who = rolls.map((r) => godName(g, r.pid)).join(' and ');
   const def = rng.die(6) + beastDefense(f);
   const together = list.length > 1 ? ' together' : '';
-  if (total > def) beastFalls(g, hex, rolls, out, `${who}${together} strike ${f.name} (${total} vs ${def})`);
+  const v = (one, many) => (list.length > 1 ? many : one);
+  if (total > def) beastFalls(g, hex, rolls, out, `${who}${together} ${v('strikes', 'strike')} ${f.name} (${total} vs ${def})`);
   else if (f.type === 'evil') {
     const was = f.threat;
     f.threat = Math.max(1, f.threat - Math.ceil(strength / 2));
-    out(`${who}${together} attack ${f.name} (${total} vs ${def}) and are thrown back, but wound it (threat ${was} → ${f.threat}).`, 'evil');
-  } else out(`${who}${together} attack ${f.name} (${total} vs ${def}) and are thrown back.`, f.type === 'pretender' ? 'throne' : 'war');
+    out(`${who}${together} ${v('attacks', 'attack')} ${f.name} (${total} vs ${def}) and ${v('is', 'are')} thrown back, but ${v('wounds', 'wound')} it (threat ${was} → ${f.threat}).`, 'evil');
+  } else out(`${who}${together} ${v('attacks', 'attack')} ${f.name} (${total} vs ${def}) and ${v('is', 'are')} thrown back.`, f.type === 'pretender' ? 'throne' : 'war');
 }
 
 const beastDefense = (f) => (f.type === 'evil' ? 2 + f.threat : f.type === 'pretender' ? (f.ascended ? 6 : 4) : 2);
@@ -738,15 +739,15 @@ function beastFalls(g, hex, rolls, out, text) {
   if (f.type === 'evil') {
     f.awake = false; f.sealed = true;
     for (const r of rolls) g.evilsDefeated.push({ name: f.name, god: r.pid, round: g.round });
-    out(`${text} and seal it away again! ${rolls.length > 1 ? 'Each god who fought gains' : 'That is worth'} 3 Divine Power.`, 'evil');
+    out(`${text} and ${rolls.length > 1 ? 'seal' : 'seals'} it away again! ${rolls.length > 1 ? 'Each god who fought gains' : 'That is worth'} 3 Divine Power.`, 'evil');
   } else if (f.type === 'pretender') {
     const best = rolls.slice().sort((a, b) => b.v - a.v)[0].pid;
     cell.feature = null;
-    out(`${text} and slay the would-be god!`, 'throne');
+    out(`${text} and ${rolls.length > 1 ? 'slay' : 'slays'} the would-be god!`, 'throne');
     if (f.domain) claimDomain(g, best, f.domain, out, `by slaying ${f.name}`);
   } else {
     cell.feature = null;
-    out(`${text} and drive it from ${hexLabel(w, hex)}.`, 'war');
+    out(`${text} and ${rolls.length > 1 ? 'drive' : 'drives'} it from ${hexLabel(w, hex)}.`, 'war');
   }
 }
 
@@ -869,7 +870,6 @@ function batter(g, c, cause, who, out, rng, razeOn = 7) {
   if (s.fort > 0) { s.fort--; out(`${who} batters ${s.name} (−1 wall, ${s.fort} left).`, cause === 'evil' ? 'evil' : 'war'); return; }
   const roll = rng.die(6);
   if (roll >= razeOn && !(s.god !== null && (trait(g, s.god, 'deathless') || (cause === 'plague' && has(g, s.god, 'Life'))))) razeSettlement(g, c.i, `${who} razes ${s.name}`, out);
-  else out(`${who} terrorises ${s.name}, but it endures.`, cause === 'evil' ? 'evil' : 'war');
 }
 
 function endOfRound(g, out, rng) {
@@ -1029,7 +1029,7 @@ function unclaimedEffects(g, out, rng) {
   if (unclaimed(g, 'Twilight') && towns.length) {
     const low = Math.min(...towns.map((c) => defense(g, c.i)));
     const c = rng.pick(towns.filter((x) => defense(g, x.i) === low));
-    batter(g, c, 'raid', 'Twilight is unclaimed: dusk raiders', out, rng, 6);
+    batter(g, c, 'raid', 'Twilight is unclaimed: a dusk raid', out, rng, 6);
   }
 }
 
