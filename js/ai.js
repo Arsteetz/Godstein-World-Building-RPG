@@ -144,12 +144,17 @@ const nearWater = (w, c) => isLand(c) && (c.river || neighbors(w, c.i).some((n) 
 const favored = (w, p, c) => BIOMES[c.biome].terrain === home(p) || (home(p) === 'mountain' && c.relief !== 'lowland') || (home(p) === 'island' && nearWater(w, c));
 
 // A god with a Claim on an early win is the leader, whatever its Divine Power.
+// Scores don't change while the gods plan, so the leader is worked out once a phase, not once a god.
+const leaders = new WeakMap();
 export function leader(g) {
   if (g.claims?.length) return g.claims[0].id;
+  const key = `${g.round}:${g.phase}`, hit = leaders.get(g);
+  if (g.phase === 'planning' && hit?.key === key) return hit.id;
   const s = G.scores(g).sort((a, b) => b.power - a.power);
-  if (s.length < 2) return null;
   const [top, next] = s;
-  return top.power >= 4 && top.power - next.power >= 3 && top.power >= next.power * 1.5 ? top.id : null;
+  const id = next && top.power >= 4 && top.power - next.power >= 3 && top.power >= next.power * 1.5 ? top.id : null;
+  leaders.set(g, { key, id });
+  return id;
 }
 
 function context(g, pid, rng) {
