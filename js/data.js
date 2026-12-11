@@ -3,6 +3,17 @@
 export const DOMAINS = ['Arcana', 'Chaos', 'Commerce', 'Darkness', 'Death', 'Forge', 'Infernal', 'Knowledge', 'Life', 'Light',
   'Nature', 'Order', 'Peace', 'Prophecy', 'Spirit', 'Tempest', 'Time', 'Trickery', 'Twilight', 'War'];
 
+// Symbol and one-line portfolio for each domain card in the draft.
+export const DOMAIN_INFO = {
+  Arcana: ['✦', 'Magic, ley lines and spellcraft'], Chaos: ['✺', 'Change, upheaval and wild luck'], Commerce: ['⚖', 'Trade, coin and roads'],
+  Darkness: ['☾', 'Night, shadow and hidden things'], Death: ['☠', 'The dead and what lies beyond'], Forge: ['⚒', 'Craft, metal and artifacts'],
+  Infernal: ['♆', 'Fire below, pacts and demons'], Knowledge: ['❦', 'Lore, secrets and discovery'], Life: ['❀', 'Birth, growth and healing'],
+  Light: ['☀', 'Sun, truth and revelation'], Nature: ['❧', 'Wild lands, beasts and the shape of the world'], Order: ['⚜', 'Law, oaths and pacts'],
+  Peace: ['☮', 'Harmony, treaties and rest'], Prophecy: ['◉', 'Omens, fate and foresight'], Spirit: ['❖', 'Souls, ancestors and dreams'],
+  Tempest: ['☈', 'Storms, seas and sky'], Time: ['⧗', 'Ages, mountains and memory'], Trickery: ['♠', 'Lies, luck and disguise'],
+  Twilight: ['◐', 'Dusk, thresholds and balance'], War: ['⚔', 'Conquest, armies and glory'],
+};
+
 export const NATURAL_DOMAINS = ['Light', 'Darkness', 'Time', 'Tempest', 'Nature', 'Twilight'];
 
 export const UNCLAIMED_EFFECTS = {
@@ -32,18 +43,18 @@ export const GOD_TERRAINS = ['plains', 'island', 'swamp', 'mountain', 'forest'];
 export const GOD_COLORS = ['#E69F00', '#56B4E9', '#CC79A7', '#F0E442', '#D55E00', '#FFFFFF'];
 
 export const BIOMES = {
-  deep: { name: 'Deep ocean', color: '#1d3557', terrain: 'island', defense: 0, water: true },
-  coast: { name: 'Coastal sea', color: '#386a96', terrain: 'island', defense: 0, water: true },
-  lake: { name: 'Lake', color: '#5b93c4', terrain: 'island', defense: 0, water: true },
-  tundra: { name: 'Tundra', color: '#d6dbdf', terrain: 'mountain', defense: 1, note: 'Slow growth; +1 defense' },
-  taiga: { name: 'Taiga', color: '#56786a', terrain: 'forest', defense: 1, note: '+1 defense; Nature bonus' },
-  forest: { name: 'Temperate forest', color: '#3d7a3a', terrain: 'forest', defense: 1, note: '+1 defense; Nature bonus' },
-  grassland: { name: 'Grassland', color: '#a3c46b', terrain: 'plains', defense: 0, note: 'Peoples grow faster; easy to settle' },
-  savanna: { name: 'Savanna', color: '#cdb85c', terrain: 'plains', defense: 0, note: 'Peoples grow faster; easy to settle' },
-  desert: { name: 'Desert', color: '#ead6a0', terrain: 'plains', defense: 0, note: 'Settling costs 1 extra action unless on a river' },
-  jungle: { name: 'Jungle', color: '#1f5e2a', terrain: 'forest', defense: 1, note: '+1 defense; settling costs 1 extra action' },
-  swamp: { name: 'Swamp', color: '#6c7a4c', terrain: 'swamp', defense: 1, note: 'Hard to attack; slow growth' },
-  volcanic: { name: 'Volcanic land', color: '#6a3a32', terrain: 'mountain', defense: 2, note: 'Infernal and Forge bonus; eruptions' },
+  deep: { name: 'Deep ocean', color: '#5f8aa6', terrain: 'island', defense: 0, water: true },
+  coast: { name: 'Coastal sea', color: '#8fb3c8', terrain: 'island', defense: 0, water: true },
+  lake: { name: 'Lake', color: '#9fc2d2', terrain: 'island', defense: 0, water: true },
+  tundra: { name: 'Tundra', color: '#ece6d4', terrain: 'mountain', defense: 1, note: 'Slow growth; +1 defense' },
+  taiga: { name: 'Taiga', color: '#7f9a6e', terrain: 'forest', defense: 1, note: '+1 defense; Nature bonus' },
+  forest: { name: 'Temperate forest', color: '#6b9150', terrain: 'forest', defense: 1, note: '+1 defense; Nature bonus' },
+  grassland: { name: 'Grassland', color: '#cdca86', terrain: 'plains', defense: 0, note: 'Peoples grow faster; easy to settle' },
+  savanna: { name: 'Savanna', color: '#ddc67c', terrain: 'plains', defense: 0, note: 'Peoples grow faster; easy to settle' },
+  desert: { name: 'Desert', color: '#ebdaac', terrain: 'plains', defense: 0, note: 'Settling costs 1 extra action unless on a river' },
+  jungle: { name: 'Jungle', color: '#4f7a42', terrain: 'forest', defense: 1, note: '+1 defense; settling costs 1 extra action' },
+  swamp: { name: 'Swamp', color: '#919072', terrain: 'swamp', defense: 1, note: 'Hard to attack; slow growth' },
+  volcanic: { name: 'Volcanic land', color: '#8c5c4b', terrain: 'mountain', defense: 2, note: 'Infernal and Forge bonus; eruptions' },
 };
 
 export const RELIEF = {
