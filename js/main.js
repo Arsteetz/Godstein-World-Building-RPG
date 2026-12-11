@@ -63,15 +63,15 @@ function renderLobby() {
       <h2>New game</h2>
       <label>Mode <select id="mode"><option value="solo" ${solo ? 'selected' : ''}>Solo: you against AI gods</option><option value="group" ${mode === 'group' ? 'selected' : ''}>Group: pass one device around</option><option value="ai" ${aiOnly ? 'selected' : ''}>AI Player Mode: run test games</option></select></label>
       ${aiOnly ? `<p class="hint">Only AI gods play. Run many games at once, then see who wins, what gets used and what does nothing, so you can spot rules to change.</p>
-        <div class="row"><label>AI gods <select name="gods">${[3, 4, 5, 6].map((k) => `<option ${k === 4 ? 'selected' : ''}>${k}</option>`).join('')}</select></label>
+        <div class="row"><label>AI gods <select name="gods">${[3, 4, 5, 6, 7, 8, 9, 10].map((k) => `<option ${k === 4 ? 'selected' : ''}>${k}</option>`).join('')}</select></label>
         <label>Games <input name="games" type="number" min="1" max="500" value="20" required></label>
         <label>Rounds (0 = endless) <input name="rounds" type="number" min="0" max="60" value="8" required></label></div>
         <label>Seed (optional: the same seed replays the same games) <input name="seed" maxlength="40" autocomplete="off"></label>
         <button class="primary">Run the games</button>`
       : solo ? `<div class="row"><label>Your name <input name="p0" required maxlength="24" value="${esc(app.dataset.p0 || '')}" autocomplete="off"></label>
-        <label>AI gods <select id="ais">${[2, 3, 4, 5].map((k) => `<option ${k === ais ? 'selected' : ''}>${k}</option>`).join('')}</select></label></div>
+        <label>AI gods <select id="ais">${[2, 3, 4, 5, 6, 7, 8, 9].map((k) => `<option ${k === ais ? 'selected' : ''}>${k}</option>`).join('')}</select></label></div>
         <p class="hint">Each AI god draws its domains in secret and plays a strategy set by them. The game settles every roll and clash for you.</p>`
-      : `<label>Players <select id="count">${[3, 4, 5, 6].map((k) => `<option ${k === n ? 'selected' : ''}>${k}</option>`).join('')}</select></label>
+      : `<label>Players <select id="count">${[3, 4, 5, 6, 7, 8, 9, 10].map((k) => `<option ${k === n ? 'selected' : ''}>${k}</option>`).join('')}</select></label>
       <fieldset class="names"><legend>Player names</legend>
         ${[...Array(n)].map((_, k) => `<label>Player ${k + 1} <input name="p${k}" required maxlength="24" value="${esc(app.dataset[`p${k}`] || '')}" autocomplete="off"></label>`).join('')}
       </fieldset>`}

@@ -16,7 +16,7 @@ const rngOf = (g) => makeRng(g.rng); // callers write back g.rng = rng.state() s
 
 // ais: number of AI gods added after the human players (solo mode, PD section 8).
 export function newGame({ names, ais = 0, rounds = 8, diplomacyMin = 5, planningMin = 3, skipTimers = false, seed }) {
-  if (names.length + ais < 1 || names.length + ais > 6) throw new Error('Godstein needs 1 to 6 gods.');
+  if (names.length + ais < 1 || names.length + ais > 10) throw new Error('Godstein needs 1 to 10 gods.');
   names = [...names, ...Array(ais).fill('AI')];
   const g = {
     version: 1, rng: hashString(seed || String(Date.now())), stage: 'draft', draftIndex: 0,
@@ -28,7 +28,10 @@ export function newGame({ names, ais = 0, rounds = 8, diplomacyMin = 5, planning
   };
   const rng = rngOf(g);
   const deck = rng.shuffle(DOMAINS);
-  for (const p of g.players) p.hand = deck.splice(0, 3);
+  // 20 cards: up to 6 gods draw 3 and keep 2. With 7 or more each is dealt 2 to keep, so there is no discard pool and no swap.
+  const big = g.players.length > 6;
+  for (const p of g.players) p.hand = deck.splice(0, big ? 2 : 3);
+  if (big) { for (const p of g.players) p.domains = [...p.hand]; g.stage = 'sheet'; }
   g.mapSeeds = [1, 2, 3].map(() => `${rng.int(1e6)}`);
   g.rng = rng.state();
   return g;
