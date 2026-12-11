@@ -81,8 +81,8 @@ export const DOMAIN_POWERS = {
   Blood: { passive: 'Blood feud: +2 to your attacks on gods who attacked you in the last 2 rounds.', action: 'bloodrite' },
   Draconic: { passive: 'Dragon\'s hoard: artifacts cost you 1 action less, each is worth 2 Divine Power however many you hold, and your settlements holding one get +1 defense.', action: 'dragonfire' },
   Earth: { passive: 'You may settle mountains. +1 Divine Power for every 4 of your settlements on hills or mountains.', action: 'upthrust' },
-  Flame: { passive: '+1 to your attacks on settlements with walls. When you conquer a settlement, every settlement next to it that isn\'t yours loses a wall.', action: 'wildfire' },
-  Frost: { passive: 'Your settlements in tundra or taiga get +2 defense. +1 Divine Power for every 3 of your settlements in tundra or taiga.', action: 'glacier' },
+  Flame: { passive: '+1 Divine Power for every 6 woodland hexes you burn. +1 to your attacks on settlements with walls. When you conquer a settlement, every settlement next to it that isn\'t yours loses a wall.', action: 'wildfire' },
+  Frost: { passive: 'Your settlements in tundra or taiga get +1 defense. +1 Divine Power for every 3 of your settlements in tundra or taiga.', action: 'glacier' },
   Grave: { passive: 'When one of your legends dies, it is laid in a tomb where it lived. The walking dead never harm your settlements on or next to a tomb.', action: 'inter' },
   Moon: { passive: 'Full moon (even rounds): +2 to your attacks. New moon (odd rounds): your peoples spread from every settlement.', action: 'madden' },
   Psychic: { passive: 'At the end of each round, you draw 1 Divine Power from the leading god if they lead you by 5 or more.', action: 'dream' },
@@ -180,7 +180,6 @@ export const ALIGNMENTS = ['Lawful Good', 'Neutral Good', 'Chaotic Good', 'Lawfu
   'Lawful Evil', 'Neutral Evil', 'Chaotic Evil'];
 
 // Magic: The Gathering land types, as on the god sheet.
-export const GOD_TERRAINS = ['plains', 'island', 'swamp', 'mountain', 'forest'];
 
 // Okabe-Ito palette: stays distinct for colour-blind players. Each god also gets a letter on the map.
 export const GOD_COLORS = ['#E69F00', '#56B4E9', '#CC79A7', '#F0E442', '#D55E00', '#FFFFFF', '#009E73', '#BBCC33', '#B79FDD', '#A6761D'];
@@ -240,7 +239,7 @@ export const AMBITIONS = {
   Grave: { name: 'Honored dead', text: 'Raise tombs', steps: [2, 5, 8] },
   Moon: { name: 'Tidewater', text: 'Have hexes by the sea, a lake or a river where your peoples live', steps: [8, 14, 22] },
   Psychic: { name: 'Many minds', text: 'Turn other gods\' tribes or draw Divine Power from them with your mind', steps: [2, 5, 9] },
-  Travel: { name: 'Far horizons', text: 'Spread out: the hexes between your two farthest settlements', steps: [9, 14, 20] },
+  Travel: { name: 'Far horizons', text: 'Spread out: the hexes between your two farthest settlements', steps: [10, 15, 22] },
 };
 
 // A wonder works for the god with a settlement on it or next to it, and scores for that god too.
@@ -293,7 +292,7 @@ export const ACTIONS = {
   sanctuary: { domain: 'Twilight', target: 'town', name: 'Grant sanctuary', help: 'Any settlement gains 2 walls and can\'t be taken this round.' },
   warhost: { domain: 'War', target: 'attack', name: 'Muster a warhost', help: 'An attack that counts double.' },
   starfall: { domain: 'Astral', target: 'empty', near: 4, name: 'Call down a star', help: 'A star falls on an empty land hex within 4 hexes of yours: it leaves a fallen star (with a relic for whoever settles it), and settlements next to it that aren\'t yours lose a wall.' },
-  bloodrite: { domain: 'Blood', target: 'own', name: 'Blood rite', help: 'Sacrifice up to 2 tribes of your people next to this settlement: +1 Divine Power each.' },
+  bloodrite: { domain: 'Blood', target: 'own', name: 'Blood rite', help: 'Sacrifice 2 tribes of your people next to this settlement for 1 Divine Power.' },
   dragonfire: { domain: 'Draconic', target: 'rival', near: 2, name: 'Breathe fire', help: 'Costs 2 actions. A settlement within 2 hexes of yours that isn\'t yours loses all its walls; if it had none, it burns to ruin on a 4+.' },
   upthrust: { domain: 'Earth', target: 'land', near: 3, name: 'Raise the land', help: 'A land hex within 3 hexes of yours rises a step (lowland to hills, hills to mountains). Your settlement there gains a wall; anyone else\'s loses one.' },
   wildfire: { domain: 'Flame', target: 'land', near: 3, name: 'Set a wildfire', help: 'This hex and its neighbours burn: forest, taiga and jungle burn to grassland where your people take root, other peoples\' tribes there scatter, and settlements that aren\'t yours lose a wall.' },

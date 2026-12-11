@@ -1,13 +1,14 @@
 // The web player UI: lobby, domain draft, map vote, round loop and export. Hot-seat: one device is passed around.
 import * as G from './game.js';
 import * as AI from './ai.js';
-import { BUILDINGS, AMBITIONS, AMBITION_POWER, ALIGNMENTS, GOD_TERRAINS, ACTIONS, BIOMES, RELIEF, UNCLAIMED_EFFECTS, LEGEND_KINDS, DOMAIN_INFO, DOMAIN_POWERS, PEOPLE_TRAITS, PEOPLE_TRAIT_COUNT,
+import { BUILDINGS, AMBITIONS, AMBITION_POWER, ALIGNMENTS, ACTIONS, BIOMES, RELIEF, UNCLAIMED_EFFECTS, LEGEND_KINDS, DOMAIN_INFO, DOMAIN_POWERS, PEOPLE_TRAITS, PEOPLE_TRAIT_COUNT,
   ARTIFACT_EFFECTS, RACES, choicesFor } from './data.js';
 import { renderMap, describeHex, hexFacts, MAP_KEY } from './map.js';
 import { hexLabel } from './world.js';
 import { toMarkdown, download } from './export.js';
 import { randomSeed } from './rng.js';
 import * as SIM from './sim.js';
+import { wikiHtml } from './wiki.js';
 
 const KEY = 'godstein-save-v1';
 const app = document.getElementById('app');
@@ -275,10 +276,6 @@ function renderSheet() {
         <p class="hint">Pick its one effect. It is enshrined in your first settlement; whoever holds it gets the effect.</p>
         <div class="picks">${effects.map((k, n) => `<label class="pick"><input type="radio" name="effect" value="${k}" ${(p.artifactEffect || (n === 0 ? k : '')) === k ? 'checked' : ''}><span><strong>${esc(ARTIFACT_EFFECTS[k].name)}</strong>${tag(ARTIFACT_EFFECTS[k])}<br><span class="hint">${esc(ARTIFACT_EFFECTS[k].text)}</span></span></label>`).join('')}</div>
       </fieldset>
-      <div class="row">
-        <label>Strongest terrain <select name="strong">${opt(GOD_TERRAINS, p.strong)}</select></label>
-        <label>Weakest terrain <select name="weak">${opt(GOD_TERRAINS, p.weak || 'island')}</select></label>
-      </div>
       <label>Lore (optional, any length) <textarea name="lore" rows="3">${esc(p.lore)}</textarea></label>
       <p class="error" id="err" role="alert"></p>
       <button class="primary">Done: hide my sheet</button>
@@ -288,7 +285,7 @@ function renderSheet() {
     const f = new FormData(e.target);
     const picked = f.getAll('trait');
     if (picked.length !== PEOPLE_TRAIT_COUNT) { document.getElementById('err').textContent = `Pick exactly ${PEOPLE_TRAIT_COUNT} traits for your people.`; return; }
-    for (const k of ['godName', 'alignment', 'artifact', 'strong', 'weak', 'lore']) p[k] = String(f.get(k)).trim();
+    for (const k of ['godName', 'alignment', 'artifact', 'lore']) p[k] = String(f.get(k)).trim();
     p.people = { name: String(f.get('pname')).trim(), race: f.get('race') };
     p.followers = p.people.name;
     p.traits = picked;
@@ -481,7 +478,7 @@ function planningPanel() {
   const rites = G.riteDomains(g).map((d) => `<option>${esc(d)}</option>`).join('');
   const traits = p.traits.map((t) => PEOPLE_TRAITS[t]?.name).filter(Boolean);
   return `<h2>${chip(p)} ${esc(p.godName)}: plan in secret</h2>
-    <p class="hint">${esc(p.name)} · Domains: <strong>${p.domains.map(esc).join(' & ')}</strong> · Strongest ${esc(p.strong)}, weakest ${esc(p.weak)}${p.chosen ? ` · Chosen people: ${esc(g.world.peoples.find((x) => x.id === p.chosen)?.name)}` : ''}${traits.length ? ` (${traits.map(esc).join(', ')})` : ''}</p>
+    <p class="hint">${esc(p.name)} · Domains: <strong>${p.domains.map(esc).join(' & ')}</strong>${p.chosen ? ` · Chosen people: ${esc(g.world.peoples.find((x) => x.id === p.chosen)?.name)}` : ''}${traits.length ? ` (${traits.map(esc).join(', ')})` : ''}</p>
     <section class="ambitions" aria-label="Your Ambitions"><h3>Your Ambitions</h3><ul>${G.ambitions(g, pid).map((a) => `<li><strong>${esc(a.domain)}: ${esc(a.name)}.</strong> ${esc(a.text)}: <strong>${a.now}</strong>${a.next !== null ? ` of ${a.next} for the next step` : ', every step reached'}. <span class="hint">Steps ${a.steps.join(' / ')}, reached ${a.reached} of 3, +${AMBITION_POWER} Divine Power each.</span></li>`).join('')}</ul></section>
     <details><summary>Your powers</summary><ul class="powers">${p.domains.map((d) => `<li><strong>${esc(d)}.</strong> ${esc(DOMAIN_POWERS[d].passive)} <em>${esc(ACTIONS[DOMAIN_POWERS[d].action].name)}:</em> ${esc(ACTIONS[DOMAIN_POWERS[d].action].help)}</li>`).join('')}
       ${p.traits.map((t) => `<li><strong>${esc(PEOPLE_TRAITS[t].name)}.</strong> ${esc(PEOPLE_TRAITS[t].text)}</li>`).join('')}</ul></details>
@@ -646,4 +643,40 @@ function stopTimer() {
   ui.timer = null;
 }
 
+// ---------- Wiki: a modal over any screen, so opening it mid-game keeps the game as it was. ----------
+
+function bindWiki() {
+  const dlg = document.getElementById('wiki'), q = document.getElementById('wikiq'), box = document.getElementById('wikicontent'), count = document.getElementById('wikicount');
+  const filter = () => {
+    const words = q.value.toLowerCase().split(/\s+/).filter(Boolean);
+    let shown = 0;
+    for (const sec of box.querySelectorAll('section')) {
+      let any = false;
+      for (const art of sec.querySelectorAll('article')) {
+        const hit = words.every((w) => art.textContent.toLowerCase().includes(w) || sec.firstElementChild.textContent.toLowerCase().includes(w));
+        art.hidden = !hit; any ||= hit; shown += hit;
+      }
+      sec.hidden = !any;
+    }
+    count.textContent = words.length ? (shown ? `${shown} ${shown === 1 ? 'entry matches' : 'entries match'}.` : 'Nothing matches. Try another word.') : '';
+  };
+  document.getElementById('wikiopen').onclick = () => {
+    box.innerHTML = wikiHtml(); // rebuilt on each open, so it always shows the current rules
+    filter();
+    dlg.showModal();
+    q.focus();
+  };
+  document.getElementById('wikiclose').onclick = () => dlg.close();
+  q.oninput = filter;
+  box.onclick = (e) => {
+    const a = e.target.closest('a[href^="#wiki-"]');
+    if (!a) return;
+    e.preventDefault();
+    if (q.value) { q.value = ''; filter(); }
+    const h = document.getElementById(`${a.getAttribute('href').slice(1)}-h`);
+    h.tabIndex = -1; h.scrollIntoView(); h.focus();
+  };
+}
+
+bindWiki();
 render();

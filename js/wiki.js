@@ -1,0 +1,116 @@
+// The in-game wiki: every rule a player can look up, built from the rules tables so it changes when they do.
+import { DOMAINS, DOMAIN_INFO, DOMAIN_POWERS, UNCLAIMED_EFFECTS, NATURAL_DOMAINS, PEOPLE_TRAITS, PEOPLE_TRAIT_COUNT, RACES, ARTIFACT_EFFECTS, ANCIENT_ARTIFACTS,
+  ANCIENT_EVILS, AMBITIONS, AMBITION_POWER, ACTIONS, MAX_DOMAINS, LEGEND_KINDS, LEGEND_ROUNDS, EVENTS, EVENT_DECKS, WONDERS, WONDER_TEXT, BIOMES, RELIEF,
+  BUILDINGS, MAX_BUILDINGS, CULT_ROUNDS } from './data.js';
+import { MAX_ACTIONS, MAX_HEXES, YEARS_PER_ROUND, ENDLESS_TARGET, LEGEND_TEXT, POWER, ART_FULL, DOMINANCE } from './game.js';
+import { swatch, FEATURE, FEATURE_NOTE } from './map.js';
+
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch]);
+const cap = (s) => s[0].toUpperCase() + s.slice(1);
+const list = (xs) => xs.length < 2 ? xs.join('') : `${xs.slice(0, -1).join(', ')} and ${xs.at(-1)}`;
+const tag = (d) => (d ? ` <span class="tag">${esc(d)}</span>` : '');
+const feat = (type) => swatch('feature', { type });
+// One entry: { title, body (HTML), tag?, svg? }. Text from the tables is escaped here.
+const entry = (title, body, o = {}) => ({ title, body, ...o });
+const p = (t) => `<p>${esc(t)}</p>`;
+const dl = (rows) => `<dl>${rows.filter(Boolean).map(([k, v]) => `<dt>${esc(k)}</dt><dd>${v}</dd>`).join('')}</dl>`;
+const byDomain = (table, d) => Object.values(table).filter((x) => x.domain === d);
+const actionLine = (a) => `<strong>${esc(a.name)}.</strong> ${esc(a.help)}`;
+const eras = (k) => Object.keys(EVENT_DECKS).filter((e) => EVENT_DECKS[e].includes(k));
+
+// How a round runs. The phase order matches the play screen's tracker.
+const ROUND = [
+  ['Event', 'From round 2, an event from the era\'s deck strikes a hex (ringed in red on the map).'],
+  ['Diplomacy', 'Gods talk, trade promises and swear pacts. Promises aren\'t binding unless a domain says so.'],
+  ['Planning', `Each god secretly orders up to ${MAX_ACTIONS} actions in up to ${MAX_HEXES} hexes. Some actions cost more than 1.`],
+  ['Execution', 'All orders resolve at once. A hex that two gods targeted is a clash, settled by a roll-off or by agreement.'],
+  ['Results', `Read what happened. Each round is ${YEARS_PER_ROUND} years of history.`],
+];
+
+export function wikiSections() {
+  const actions = Object.values(ACTIONS);
+  return [
+    { id: 'guide', title: 'How to play', entries: [
+      entry('A round', `<ol>${ROUND.map(([k, v]) => `<li><strong>${k}.</strong> ${esc(v)}</li>`).join('')}</ol>`),
+      entry('Domains and thrones', p(`Each god holds 2 domains from the draft and may claim more empty thrones, up to ${MAX_DOMAINS} in all. Every domain no god holds is unclaimed, and its absence changes the world.`)),
+    ] },
+    { id: 'win', title: 'Win conditions', entries: [
+      entry('Dominance', p(`A god whose states cover ${Math.round(DOMINANCE * 100)}% of the land wins at once.`)),
+      entry('Most Divine Power', p('When the last round ends, the god with the most Divine Power wins.')),
+      entry('Endless age', p(`With no round limit, the age runs until a god wins by dominance, reaches ${ENDLESS_TARGET} Divine Power, or the table ends it after any round (the most Divine Power wins).`)),
+      entry('Earning Divine Power', `<ul>${[
+        `${POWER.settlement} for each settlement`,
+        `${POWER.state} for each state`,
+        `${POWER.artifact} for each artifact, and 1 for each past the first ${ART_FULL}`,
+        `${POWER.landmark} for each landmark`,
+        `${POWER.wonder} for each wonder you hold (a settlement on it or next to it)`,
+        `${POWER.legend} for each legend you raised (${POWER.deadLegend} for a dead one while Grave is unclaimed)`,
+        `${POWER.evil} for each ancient evil you helped defeat`,
+        `${POWER.throne} for each throne claimed beyond your first 2 domains`,
+        `1 for every ${POWER.faithPer} hexes where your peoples live, and 1 for each temple in your settlements`,
+        `${AMBITION_POWER} for each Ambition step reached`,
+        'Plus trade from pacts and markets, and the bonuses domains, traits and artifacts give',
+      ].map((t) => `<li>${esc(t)}</li>`).join('')}</ul>`),
+    ] },
+    { id: 'actions', title: 'Actions', entries: actions.map((a) => entry(a.name, p(a.help), { tag: a.domain })) },
+    { id: 'domains', title: 'Domains', entries: DOMAINS.map((d) => {
+      const pw = DOMAIN_POWERS[d], am = AMBITIONS[d];
+      return entry(d, `<p class="dline">${esc(DOMAIN_INFO[d][1])}</p>${dl([
+        ['Passive', esc(pw.passive)],
+        ['Action', actionLine(ACTIONS[pw.action])],
+        ['When unclaimed', esc(UNCLAIMED_EFFECTS[d])],
+        ['Ambition', `<strong>${esc(am.name)}.</strong> ${esc(am.text)}: ${am.steps.join(', then ')}. Each step is worth ${AMBITION_POWER} Divine Power.`],
+        byDomain(PEOPLE_TRAITS, d).length && ['People traits', byDomain(PEOPLE_TRAITS, d).map((t) => `<strong>${esc(t.name)}.</strong> ${esc(t.text)}`).join('<br>')],
+        byDomain(ARTIFACT_EFFECTS, d).length && ['Artifact effects', byDomain(ARTIFACT_EFFECTS, d).map((t) => `<strong>${esc(t.name)}.</strong> ${esc(t.text)}`).join('<br>')],
+        NATURAL_DOMAINS.includes(d) && ['World', 'A natural domain: when a god holds it, it shapes the generated world.'],
+      ])}`, { sigil: DOMAIN_INFO[d][0] });
+    }) },
+    { id: 'peoples', title: 'Races and traits', entries: [
+      entry('Races', p(`A chosen people is one of: ${list(RACES)}. It takes ${PEOPLE_TRAIT_COUNT} traits: shared ones, or ones from your domains.`)),
+      ...Object.values(PEOPLE_TRAITS).map((t) => entry(t.name, p(t.text), { tag: t.domain })),
+    ] },
+    { id: 'artifacts', title: 'Artifacts', entries: [
+      entry('Ancient artifacts', p(`Lost in ruins, waiting to be found: ${list(ANCIENT_ARTIFACTS)}.`), { svg: feat('ruins') }),
+      ...Object.values(ARTIFACT_EFFECTS).map((t) => entry(t.name, p(t.text), { tag: t.domain })),
+    ] },
+    { id: 'legends', title: 'Legends', entries: [
+      entry('Raising a legend', p(`${ACTIONS.legend.help} A legend lives ${LEGEND_ROUNDS} rounds.`)),
+      ...LEGEND_KINDS.map((k) => entry(cap(k), p(LEGEND_TEXT[k]))),
+    ] },
+    { id: 'mortals', title: 'Peoples on their own', entries: [
+      entry('Mortal agency', p('At the end of every round, with no god\'s order, peoples may raise a building, a legend may rise unbidden from one, a cult may take root, and a warlike people may march on a neighbour. It all goes into the chronicle.')),
+      ...Object.values(BUILDINGS).map((b) => entry(b.name, p(`${b.text} Favoured by ${list(b.domains)}. A settlement holds ${MAX_BUILDINGS} buildings at most.`), { svg: swatch('building', { type: Object.keys(BUILDINGS).find((k) => BUILDINGS[k] === b) }) })),
+      entry('Unbidden legends', p(`Buildings sometimes raise a legend on their own: schools give archmagi, temples prophets, castles builders, war camps heroes or tyrants. A god has one unbidden legend at a time.`)),
+      entry('Cults', p(`A town near another god's temple, landmark or prophet, or near an awakened evil, may take up a cult. Unless its god answers it, after ${CULT_ROUNDS} rounds it rises: the town turns to the god it worships, or breaks away and feeds the evil. Your own temples keep cults out within 2 hexes.`), { svg: swatch('cult', { color: '#56B4E9' }) }),
+      entry('Wars peoples start', p('War camps, War or Chaos gods, Warlike or Berserker peoples and fresh grudges make a people likelier to attack the weakest town within 2 hexes. They never march on a god their god holds a pact with, and Peace gods\' peoples never start wars.')),
+    ] },
+    { id: 'events', title: 'Events', entries: Object.entries(EVENTS).map(([k, e]) => entry(e.name, p(e.text) + `<p class="hint">${eras(k).length ? `${list(eras(k).map(cap))} era${eras(k).length > 1 ? 's' : ''}` : 'Only when a domain is unclaimed'}</p>`)) },
+    { id: 'evils', title: 'Evils and dangers', entries: [
+      entry('Ancient evils', p(`${FEATURE_NOTE.evil}. The sealed evils are ${list(ANCIENT_EVILS)}. Gods who attack the same awakened evil fight it together, and even a failed strike wounds it.`), { svg: feat('evil') }),
+      ...['monster', 'rift', 'volcano', 'chasm'].map((t) => entry(FEATURE[t][2], p(FEATURE_NOTE[t]), { svg: feat(t) })),
+    ] },
+    { id: 'thrones', title: 'Thrones', entries: [
+      entry(FEATURE.throne[2], p(`${FEATURE_NOTE.throne}. A god holds at most ${MAX_DOMAINS} domains; a throne past that gives Divine Power instead.`), { svg: feat('throne') }),
+      entry(ACTIONS.claim.name, p(ACTIONS.claim.help)),
+      entry(ACTIONS.ascend.name, p(ACTIONS.ascend.help)),
+      entry(FEATURE.pretender[2], p(FEATURE_NOTE.pretender), { svg: feat('pretender') }),
+    ] },
+    { id: 'wonders', title: 'Wonders', entries: [
+      entry('Finding wonders', p(FEATURE_NOTE.wonder), { svg: feat('wonder') }),
+      ...WONDERS.map((w) => entry(w, p(WONDER_TEXT[w]))),
+    ] },
+    { id: 'terrain', title: 'Terrain', entries: [
+      ...Object.values(BIOMES).map((b) => entry(b.name, p(`${b.note || (b.water ? 'Water: no settlements.' : '')}${b.defense ? ` Defense +${b.defense}.` : ''}`), { svg: swatch('biome', { color: b.color }) })),
+      ...Object.entries(RELIEF).map(([k, r]) => entry(r.name, p(r.defense ? `Defense +${r.defense}.` : 'No extra defense.'), { svg: k === 'lowland' ? '' : swatch(k) })),
+      ...['ruins', 'reef'].map((t) => entry(FEATURE[t][2], p(FEATURE_NOTE[t]), { svg: feat(t) })),
+    ] },
+  ];
+}
+
+// The wiki's whole body: a table of contents, then one section per topic. Search filters the <article>s.
+export function wikiHtml(sections = wikiSections()) {
+  return `<nav aria-label="Wiki contents"><ul class="wikitoc">${sections.map((s) => `<li><a href="#wiki-${s.id}">${esc(s.title)}</a></li>`).join('')}</ul></nav>
+    <div class="wikibody">${sections.map((s) => `<section id="wiki-${s.id}" aria-labelledby="wiki-${s.id}-h"><h2 id="wiki-${s.id}-h">${esc(s.title)}</h2>
+      ${s.entries.map((e) => `<article class="wikientry"><h3>${e.svg ? `<span class="sw" aria-hidden="true">${e.svg}</span> ` : ''}${e.sigil ? `<span class="sigil" aria-hidden="true">${e.sigil}</span> ` : ''}${esc(e.title)}${tag(e.tag)}</h3>${e.body}</article>`).join('')}
+    </section>`).join('')}</div>`;
+}
