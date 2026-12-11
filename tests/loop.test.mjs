@@ -1,0 +1,108 @@
+// Fairness fixes, rifts and wonders (the first batch of core-loop fixes). Run with: npm test
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import * as G from '../js/game.js';
+import { isLand, neighbors } from '../js/world.js';
+
+function setup(seed, domains) {
+  const g = G.newGame({ names: ['Ana', 'Bo', 'Cy'], rounds: 8, seed });
+  g.players.forEach((p, k) => { G.keepDomains(g, k, domains?.[k] || ['Peace', 'Life']); p.godName = `God ${p.name}`; p.people = { name: `${p.name}folk`, race: 'Elves' }; });
+  G.finishKeep(g); G.resolveSwap(g); G.finishDraft(g);
+  G.chooseMap(g, g.mapSeeds[0]);
+  g.phase = 'planning';
+  return g;
+}
+const town = (g, pid, cell, fort = 0) => { cell.settlement = { name: `T${cell.i}`, god: pid, people: 'humans-north', fort, state: null, capital: false, founded: 1 }; return cell; };
+const flat = (g) => g.world.cells.filter((c) => isLand(c) && c.relief === 'lowland' && !c.feature && !c.settlement && !c.people && !c.river && neighbors(g.world, c.i).every((n) => isLand(g.world.cells[n]) && !g.world.cells[n].feature));
+const ring = (g, c) => neighbors(g.world, c.i).map((n) => g.world.cells[n]);
+const resolve = (g) => { g.clashes = G.findClashes(g); for (const c of g.clashes) c.winner = 'all'; const out = G.resolveRound(g); g.phase = 'planning'; return out.join(' '); };
+
+test('a first settlement never wakes an evil, and a woken evil strikes only from the next round', () => {
+  const g = setup('wake');
+  const land = flat(g);
+  const [a] = land;
+  const b = land.find((c) => Math.abs(c.c - a.c) + Math.abs(c.r - a.r) > 6);
+  ring(g, a)[0].feature = { type: 'evil', name: 'the Hunger', hidden: true };
+  G.addOrder(g, 0, 'settle', a.i, 'Home');
+  assert.doesNotMatch(resolve(g), /WAKES/);
+  const evil = ring(g, b)[0];
+  evil.feature = { type: 'evil', name: 'the Worm', hidden: true };
+  G.addOrder(g, 0, 'settle', b.i, 'Second');
+  const out = resolve(g);
+  assert.match(out, /Worm WAKES/);
+  assert.match(out, /Worm stirs/);
+  assert.ok(b.settlement, 'the new town still stands');
+});
+
+test('a razed home carries the signature artifact to the god\'s nearest settlement', () => {
+  const g = setup('relic');
+  const [a, b] = flat(g);
+  G.addOrder(g, 0, 'settle', a.i, 'Home');
+  resolve(g);
+  town(g, 0, b);
+  const relic = g.artifacts.find((x) => x.god === 0);
+  assert.equal(relic.hex, a.i);
+  a.feature = null;
+  ring(g, a).find((c) => isLand(c) && !c.settlement).feature = { type: 'evil', name: 'the Worm', awake: true, threat: 3 };
+  resolve(g);
+  assert.equal(a.settlement, null, 'the home falls');
+  assert.equal(relic.hex, b.i);
+  assert.ok(!relic.lost);
+});
+
+test('a state needs 3 settlements, and repeated names are told apart', () => {
+  const g = setup('state');
+  const home = town(g, 0, flat(g)[0]);
+  assert.match(G.checkOrder(g, 0, 'state', home.i), /3 or more/);
+  for (const c of ring(g, home).filter((x) => isLand(x)).slice(0, 2)) town(g, 0, c);
+  assert.equal(G.addOrder(g, 0, 'state', home.i), null);
+  resolve(g);
+  const far = flat(g).find((c) => c.c > home.c + 8 || c.c < home.c - 8);
+  town(g, 0, far);
+  for (const c of ring(g, far).filter((x) => isLand(x)).slice(0, 2)) town(g, 0, c);
+  G.addOrder(g, 0, 'state', far.i);
+  resolve(g);
+  assert.equal(g.states.length, 2);
+  assert.notEqual(g.states[0].name, g.states[1].name);
+});
+
+test('a planar rift can be closed by attack, or bound by an Arcana god beside it', () => {
+  const g = setup('rift', [['Arcana', 'Order'], ['War', 'Peace']]);
+  const [a, b] = flat(g);
+  town(g, 1, a);
+  const rift = ring(g, a).find((c) => isLand(c));
+  rift.feature = { type: 'rift', name: 'planar rift' };
+  assert.equal(G.checkOrder(g, 1, 'settle', rift.i) !== null, true, 'nobody settles on an open rift');
+  let tries = 0;
+  while (rift.feature && tries++ < 20) { g.orders = {}; for (let k = 0; k < 3; k++) G.addOrder(g, 1, 'attack', rift.i); resolve(g); }
+  assert.equal(rift.feature, null);
+  assert.ok(g.players[1].favor >= 3, 'closing it is worth 3');
+  const bound = ring(g, b).find((c) => isLand(c));
+  bound.feature = { type: 'rift', name: 'planar rift' };
+  town(g, 0, b);
+  const favor = g.players[0].favor;
+  assert.match(resolve(g), /holds the rift .* bound/);
+  assert.equal(g.players[0].favor, favor + 1);
+});
+
+test('a wonder scores and works for the god settled on or next to it', () => {
+  const g = setup('wonder');
+  const [a] = flat(g);
+  const stone = ring(g, a).find((c) => isLand(c));
+  stone.feature = { type: 'wonder', name: 'Weather Stone', hidden: false };
+  const before = G.scores(g)[0].power;
+  town(g, 0, a);
+  assert.equal(G.scores(g)[0].wonders, 1);
+  assert.equal(G.scores(g)[0].power, before + 1 + 2, 'a settlement and a wonder');
+  g.players[1].domains = ['Tempest', 'Peace'];
+  G.addOrder(g, 1, 'storm', a.i);
+  a.settlement.fort = 2;
+  assert.match(resolve(g), /Weather Stone shields/);
+});
+
+test('wild magic never stills artifacts in round 1', () => {
+  const g = setup('wild', [['Peace', 'Life'], ['Peace', 'Life'], ['Peace', 'Life']]);
+  assert.ok(g.unclaimed.includes('Arcana'));
+  for (const [k, c] of flat(g).slice(0, 3).entries()) G.addOrder(g, k, 'settle', c.i, `Home ${k}`);
+  assert.doesNotMatch(resolve(g), /Wild magic/);
+});

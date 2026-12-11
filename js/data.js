@@ -29,7 +29,7 @@ export const UNCLAIMED_EFFECTS = {
   Knowledge: 'Secrets stay buried: prophets fall silent.',
   Commerce: 'There is no trade: pacts and markets earn no Divine Power.',
   Forge: 'Crafting is hard: making an artifact costs 1 extra action.',
-  Arcana: 'Magic is wild: each round, every artifact has a 1 in 3 chance to fall dormant.',
+  Arcana: 'Magic is wild: from round 2, each artifact has a 1 in 6 chance to fall dormant each round (at most one per god).',
   Peace: 'Every round starts with a border clash: two gods\' nearest settlements skirmish, and the loser loses a wall.',
   War: 'Conflicts drag on: attacks need 2 actions to take a hex.',
   Infernal: 'The pit is unguarded: every planar rift spews a demon horde beside it each round.',
@@ -42,25 +42,25 @@ export const UNCLAIMED_EFFECTS = {
 
 // What each held domain does in play (PD section 3): a passive, plus one unique action (its key in ACTIONS). Effects live in game.js.
 export const DOMAIN_POWERS = {
-  Arcana: { passive: 'Artifacts cost you 1 action less. Your settlements on ley lines get +1 defense.', action: 'ley' },
+  Arcana: { passive: 'Artifacts cost you 1 action less. Your settlements on ley lines get +1 defense. A rift next to your settlement is bound to you: nothing comes through, and it gives you 1 Divine Power a round.', action: 'ley' },
   Chaos: { passive: 'Wild luck: your attacks roll a d10 instead of a d6.', action: 'upheaval' },
-  Commerce: { passive: '+1 Divine Power for every 2 of your settlements on a coast or river.', action: 'market' },
+  Commerce: { passive: '+1 Divine Power for every 4 of your settlements on a coast or river.', action: 'market' },
   Darkness: { passive: 'Attacks on your settlements roll −1.', action: 'corrupt' },
   Death: { passive: '+1 to attacks on unwalled settlements. +1 Divine Power whenever a settlement within 3 hexes of yours is razed.', action: 'raise' },
   Forge: { passive: 'Artifacts cost you 1 action less. Fortifying on hills, mountains or volcanic land adds 2 walls.', action: 'hall' },
-  Infernal: { passive: '+1 Divine Power for each of your settlements on volcanic land or next to a volcano or rift.', action: 'bargain' },
+  Infernal: { passive: '+1 Divine Power for each of your settlements on volcanic land or within 2 hexes of a volcano, chasm or rift. A rift next to your settlement is bound to you: nothing comes through, and it gives you 1 Divine Power a round.', action: 'bargain' },
   Knowledge: { passive: 'Your settlements uncover wonders, ruins and thrones within 1 hex.', action: 'lore' },
   Life: { passive: 'Your peoples spread every round, and plague never razes your settlements.', action: 'bloom' },
-  Light: { passive: '+2 to attacks on evils, monsters, would-be gods and gods of Darkness, Death or Infernal.', action: 'dawn' },
-  Nature: { passive: 'You pick the world. Your settlements in forest, taiga, jungle and swamp get +1 defense; settling jungle costs no extra.', action: 'beasts' },
+  Light: { passive: '+2 to attacks on evils, monsters, rifts, would-be gods and gods of Darkness, Death or Infernal. +2 Divine Power for each evil, monster, rift or would-be god you help bring down.', action: 'dawn' },
+  Nature: { passive: 'You pick the world. Your settlements in forest, taiga, jungle and swamp get +1 defense; settling jungle costs no extra. +1 Divine Power for every 4 hexes of forest, taiga, jungle or swamp your peoples live in.', action: 'beasts' },
   Order: { passive: 'Each of your states is worth 2 more Divine Power.', action: 'law' },
   Peace: { passive: 'Your settlements get +1 defense for each pact you hold (up to +2).', action: 'broker' },
-  Prophecy: { passive: 'You learn what next round\'s event is and where it strikes.', action: 'ward' },
-  Spirit: { passive: 'Your landmarks are worth 2 Divine Power each.', action: 'convert' },
+  Prophecy: { passive: 'You learn what next round\'s event is and where it strikes. +1 Divine Power each time it strikes another god\'s settlement.', action: 'ward' },
+  Spirit: { passive: '+1 Divine Power for every 3 landmarks you raise.', action: 'convert' },
   Tempest: { passive: 'Your coastal settlements get +1 defense, and your attacks on coastal settlements +1.', action: 'storm' },
   Time: { passive: 'Unspent actions are saved for later rounds (up to 3 saved).', action: 'erode' },
   Trickery: { passive: '+2 on clash roll-offs.', action: 'steal' },
-  Twilight: { passive: 'Your settlements with no walls still get +1 defense.', action: 'sanctuary' },
+  Twilight: { passive: 'Your settlements with no walls still get +1 defense. +2 Divine Power for every 3 of your settlements within 2 hexes of another god\'s, and +1 each time one of your settlements holds against an attack, and for each evil, monster, rift or would-be god you help bring down.', action: 'sanctuary' },
   War: { passive: '+1 to all your attacks.', action: 'warhost' },
 };
 
@@ -162,6 +162,14 @@ export const RELIEF = {
 };
 
 export const WONDERS = ['Weather Stone', 'Fountain of Youth', 'Healing Gardens', 'Dream Grove', 'Arcane Well'];
+// A wonder works for the god with a settlement on it or next to it, and scores for that god too.
+export const WONDER_TEXT = {
+  'Weather Stone': 'Your settlements within 3 hexes are spared storms, floods, eruptions and other disasters.',
+  'Fountain of Youth': 'Legends you raise within 2 hexes live 2 rounds longer.',
+  'Healing Gardens': 'Plague and the dead spare your settlements within 3 hexes, and those within 2 regain a wall each round (up to 2).',
+  'Dream Grove': 'You learn what next round\'s event is and where it strikes.',
+  'Arcane Well': 'Your artifacts within 3 hexes never fall dormant, and making an artifact within 3 hexes costs 1 action less.',
+};
 
 export const ANCIENT_ARTIFACTS = ['the Shattered Crown', 'the Ninth Key', 'a Starmetal Blade', 'the Drowned Bell', 'the Mirror of Ages',
   'the Ember Chalice', 'a Precursor Lens', 'the Silent Horn'];
@@ -173,21 +181,21 @@ export const ACTIONS = {
   settle: { name: 'Found a settlement', help: 'Found a settlement of your people on a land hex. Reveals wonders, ruins and thrones there.' },
   spawn: { name: 'Spawn a people', help: 'Create a new people (race or group) in a land hex.' },
   fortify: { name: 'Fortify a settlement', help: 'Add +1 wall to one of your settlements.' },
-  attack: { name: 'Attack', help: 'Send armies at another god\'s settlement, a monster, a would-be god or an awakened evil. Stack attacks for strength; other gods\' attacks on the same evil add up.' },
+  attack: { name: 'Attack', help: 'Send armies at another god\'s settlement, a monster, a planar rift, a would-be god or an awakened evil. Stack attacks for strength; other gods\' attacks on the same evil add up.' },
   shape: { name: 'Shape terrain', help: 'Change a land hex\'s biome or relief.' },
   landmark: { name: 'Create a landmark', help: 'Raise a named landmark in a hex (1 Divine Power).' },
-  state: { name: 'Found a state', help: 'Unite your nearby settlements into a state with a border; this hex is its capital.' },
+  state: { name: 'Found a state', help: 'Unite 3 or more of your settlements within reach of each other into a state with a border; this hex is its capital.' },
   artifact: { name: 'Make an artifact', help: 'Craft an artifact with one effect in one of your settlements.' },
   legend: { name: 'Raise a legend', help: 'A hero (fights evils and monsters), builder (walls and new towns), prophet (wins tribes, +1 power a round) or tyrant (+2 to nearby attacks, conquers, may rebel) rises among your people for 3 rounds.' },
   claim: { name: 'Claim the throne', help: 'Take the empty throne in this hex: its domain becomes yours. You need a settlement on or next to it.' },
   ascend: { name: 'Ascension rite', help: 'Spend your whole turn in a settlement holding one of your artifacts or living legends to claim an unclaimed domain.' },
   ley: { domain: 'Arcana', target: 'land', name: 'Bind the ley', help: 'This hex and its neighbours become ley lines, and hidden things within 2 hexes are revealed.' },
   upheaval: { domain: 'Chaos', target: 'land', name: 'Upheaval', help: 'This hex and its neighbours change to random land, and settlements there lose a wall.' },
-  market: { domain: 'Commerce', target: 'own', name: 'Open a market', help: 'Worth 1 Divine Power, plus 1 for every other settlement within 2 hexes (up to 4 in all).' },
+  market: { domain: 'Commerce', target: 'own', name: 'Open a market', help: 'Worth 1 Divine Power, plus 1 for every other settlement within 2 hexes (up to 3 in all).' },
   corrupt: { domain: 'Darkness', target: 'rival', near: 2, name: 'Corrupt', help: 'An unwalled settlement of another god within 2 hexes of yours turns to you on a 3+. No war, no broken pact.' },
   raise: { domain: 'Death', target: 'ruins', name: 'Raise the dead', help: 'Found a settlement with 1 wall on ruins.' },
   hall: { domain: 'Forge', target: 'own', name: 'Raise a mountain hall', help: 'Add 2 walls to one of your settlements.' },
-  bargain: { domain: 'Infernal', target: 'rival', near: 3, name: 'Strike a dark bargain', help: 'A settlement within 3 hexes of yours (not a capital) turns to you at once. It costs you 2 Divine Power.' },
+  bargain: { domain: 'Infernal', target: 'rival', near: 3, name: 'Strike a dark bargain', help: 'A settlement within 3 hexes of yours (not a capital) turns to you at once. It costs you 1 Divine Power.' },
   lore: { domain: 'Knowledge', target: 'any', name: 'Seek lore', help: 'Learn in secret where the hidden wonders, thrones and evils nearest this hex lie, and explore ruins here.' },
   bloom: { domain: 'Life', target: 'own', name: 'Bloom', help: 'Your people fill every free land hex around this settlement, and it gains a wall.' },
   dawn: { domain: 'Light', target: 'any', name: 'Dawn', help: 'Reveal every hidden wonder, ruin, throne and evil within 3 hexes, to everyone.' },
@@ -217,7 +225,7 @@ export const EVENTS = {
   newrace: { name: 'A New People Arises', text: 'An independent people appears, belonging to no god.' },
   quake: { name: 'Earthquake', text: 'The land heaves up into hills or mountains.' },
   harvest: { name: 'Golden Harvest', text: 'Settlements here and nearby grow strong (+1 fortification).' },
-  rift: { name: 'Planar Rift', text: 'A rift to another plane tears open.' },
+  rift: { name: 'Planar Rift', text: 'A rift to another plane tears open, and things come through until a god closes it.' },
   plague: { name: 'Plague', text: 'Disease sweeps the region. A settlement here is lost if it has no fortifications.' },
   eruption: { name: 'Eruption', text: 'A volcano erupts, burying the nearest settlement\'s defenses.' },
   civilwar: { name: 'Civil War', text: 'The largest state, if it has 4 or more settlements, splits in two; half becomes independent.' },

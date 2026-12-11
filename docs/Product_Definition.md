@@ -2,6 +2,14 @@
 
 Dec 11, 2026 · @Andrew
 
+## What changed in the core-loop update
+
+Playtests and 300 AI test games showed random losses with no counterplay, features that did nothing, and win rates by domain from 4% to 44%. This update fixes those; with it, the same 300 AI games give every domain a win rate between 10% and 28%.
+
+- **Fairness:** wild magic is rarer, a god's first settlement can't wake an evil, a woken evil strikes from the next round, a signature artifact survives its home being razed, states need 3 settlements, and unclaimed Peace clashes every other round (sections 2, 3, 5, 6 and 7).
+- **Planar rifts and wonders do things:** rifts let demons, peoples or relics through until closed or bound, and each wonder has an effect for the god settled on or next to it (sections 4 and 7).
+- **Balance:** Commerce, Spirit and Order score less from things every god does; Light, Prophecy, Nature, Twilight and Infernal score more from their own play; conquests take 1 Divine Power, repelled attacks still knock down a wall, legends are worth 3, and artifacts past 2 are worth 1 each (sections 2 and 3).
+
 ## What changed since the Dec 10 draft
 
 This version brings the definition in line with the first playable web player (pull requests 1 to 8) and adds the domain reference in section 3.
@@ -79,17 +87,17 @@ A full game runs 4 to 6 hours and is played to a finish in one sitting.
 | --- | --- |
 | Settlement | 1 each |
 | State | 3 each (Order +2, Lawbound people +2, a Code of law +1) |
-| Artifact held in your settlement | 2 each (a Crown is worth 3) |
-| Landmark | 1 each (2 for a Spirit god, +1 for Ancestor-callers; 0 while Spirit is unclaimed) |
-| Wonder your people discovered | 2 each |
-| Legend raised | 2 each, living or dead |
+| Artifact held in your settlement | 2 each for the first 2, then 1 each (a Crown is worth 1 more) |
+| Landmark | 1 each (+1 for Ancestor-callers; 0 while Spirit is unclaimed); a Spirit god gets 1 more for every 3 |
+| Wonder you hold (a settlement on or next to it) | 2 each |
+| Legend raised | 3 each, living or dead |
 | Ancient evil sealed | 3 for each god who fought in the winning strike |
 | Throne claimed (a third domain) | 3 |
 | Pacts | 1 per pact (+1 for Merchant clans, +1 for Golden scales); none while Commerce is unclaimed |
-| Markets | 1 per market, +1 for each other settlement within 2 hexes, up to 4; none while Commerce is unclaimed |
+| Markets | 1 per market, +1 for each other settlement within 2 hexes, up to 3; none while Commerce is unclaimed |
 | Faith | 1 for every 5 hexes your people live in |
-| Domain bonuses | Commerce, Infernal, Arcana and some traits (see section 3) |
-| Favor | Won or lost during play: prophets, brokered peace, dark bargains (−2), Death's harvest, border clashes, a throne taken by a god who already holds 3 domains (+3) |
+| Domain bonuses | Commerce, Infernal, Arcana, Spirit, Nature, Twilight and some traits (see section 3) |
+| Favor | Won or lost during play: prophets, brokered peace, dark bargains (−1), Death's harvest, border clashes, conquests (+1 to the winner, −1 to the loser), closing a rift (+3), binding a rift (+1 a round), Light, Prophecy and Twilight payoffs (section 3), a throne taken by a god who already holds 3 domains (+3) |
 
 ### Round rules
 
@@ -110,7 +118,7 @@ Each round covers **50 in-world years (400 to 500 years of history in a full gam
 | Attack | 1 per attack | Armies against another god's or an independent settlement, a monster lair, a would-be god or an awakened evil. Attacks stack for strength. |
 | Shape terrain | 1 | Change a land hex's biome or relief. |
 | Create a landmark | 1 | A named landmark (1 Divine Power). |
-| Found a state | 1 | Unites your settlements within reach of each other into a state with a border; this hex is its capital. |
+| Found a state | 1 | Unites 3 or more of your settlements within reach of each other into a state with a border; this hex is its capital. |
 | Make an artifact | 2 (see section 6) | An artifact with one effect in one of your settlements. |
 | Raise a legend | 2 | A hero, builder, prophet or tyrant for 3 rounds (section 5). |
 | Claim the throne | 1 | Take a known empty throne on or next to one of your settlements (section 3). |
@@ -118,7 +126,7 @@ Each round covers **50 in-world years (400 to 500 years of history in a full gam
 | Domain action | 1 | Each held domain adds its own action (section 3). The same domain action can't be ordered twice on one hex in a round (a War warhost can). |
 | Something creative | 1 | Anything else, written out. The table rules on what it does. |
 
-**Combat:** an attack rolls a d6 (a d10 for a Chaos god), adds its strength (1 per attack, a War warhost counts 2), +1 if one of the attacker's settlements is next to the target, and every bonus that applies. The defender rolls a d6 and adds its defense: biome, relief, walls, +1 on a river, and its bonuses. The attacker wins on a higher total, takes the settlement, knocks its walls to 0, captures its artifacts, and kills any legend there. Attacking a god you hold a pact with breaks the pact.
+**Combat:** an attack rolls a d6 (a d10 for a Chaos god), adds its strength (1 per attack, a War warhost counts 2), +1 if one of the attacker's settlements is next to the target, and every bonus that applies. The defender rolls a d6 and adds its defense: biome, relief, walls, +1 on a river, and its bonuses. The attacker wins on a higher total, takes the settlement, knocks its walls to 0, captures its artifacts, kills any legend there, and takes 1 Divine Power from the god it conquered. A repelled attack still knocks down one wall. Attacking a god you hold a pact with breaks the pact.
 
 **Initiative (resolved):** orders resolve in a fixed order by action type, so building comes before attacking: thrones and rites first, then spawning, settling and walls, then terrain, crafting, states and legends, then domain actions, and attacks last. A hex that two or more gods target is a **clash**. Clashing gods settle it by agreement (one god prevails, or every order stands) or by a d6 roll-off with ties rerolled (Trickery gods add 2). The loser's orders in that hex fail. Gods who only attack the same evil, monster or would-be god don't clash: they fight it together.
 
@@ -169,25 +177,25 @@ Each domain has a **passive**, a **unique action** (1 action, only for a god who
 
 | Domain | Portfolio | Passive | Unique action | Unclaimed effect |
 | --- | --- | --- | --- | --- |
-| ✦ Arcana | Magic, ley lines and spellcraft | Artifacts cost 1 action less. Your settlements on ley lines get +1 defense and +1 Divine Power. | **Bind the ley:** a land hex and its neighbours become ley lines, and hidden things within 2 hexes are revealed. | Magic is wild: each round, every artifact has a 1 in 3 chance to fall dormant. |
+| ✦ Arcana | Magic, ley lines and spellcraft | Artifacts cost 1 action less. Your settlements on ley lines get +1 defense and +1 Divine Power. Binds a rift next to its settlement (section 7). | **Bind the ley:** a land hex and its neighbours become ley lines, and hidden things within 2 hexes are revealed. | Magic is wild: from round 2, each artifact has a 1 in 6 chance to fall dormant each round, at most one per god. |
 | ✺ Chaos | Change, upheaval and wild luck | Wild luck: your attacks roll a d10 instead of a d6. | **Upheaval:** a land hex and its neighbours change to random land, and settlements there lose a wall. | The world is rigid: taking new territory costs 1 extra action. |
-| ⚖ Commerce | Trade, coin and roads | +1 Divine Power for every 2 of your settlements on a coast or river. | **Open a market** in your settlement: 1 Divine Power, +1 for each other settlement within 2 hexes (up to 4). | There is no trade: pacts and markets earn no Divine Power. |
+| ⚖ Commerce | Trade, coin and roads | +1 Divine Power for every 4 of your settlements on a coast or river. | **Open a market** in your settlement: 1 Divine Power, +1 for each other settlement within 2 hexes (up to 3). | There is no trade: pacts and markets earn no Divine Power. |
 | ☾ Darkness | Night, shadow and hidden things | Attacks on your settlements roll −1. | **Corrupt:** an unwalled settlement of another god within 2 hexes of yours (not a capital) turns to you on a 3+. No war, no broken pact. | There is nowhere to hide: every settlement uncovers wonders, ruins and thrones within 1 hex. |
 | ☠ Death | The dead and what lies beyond | +1 to attacks on unwalled settlements. +1 Divine Power whenever a settlement within 3 hexes of yours is razed. | **Raise the dead:** found a settlement with 1 wall on ruins. | The dead don't rest: undead events are added to the event deck. |
 | ⚒ Forge | Craft, metal and artifacts | Artifacts cost 1 action less. Fortifying on hills, mountains or volcanic land adds 2 walls. | **Raise a mountain hall:** add 2 walls to one of your settlements. | Crafting is hard: making an artifact costs 1 extra action. |
-| ♆ Infernal | Fire below, pacts and demons | +1 Divine Power for each of your settlements on volcanic land or next to a volcano or rift. | **Strike a dark bargain:** a settlement within 3 hexes of yours (not a capital) turns to you at once, for 2 Divine Power. | The pit is unguarded: every planar rift spews a demon horde beside it each round. |
+| ♆ Infernal | Fire below, pacts and demons | +1 Divine Power for each of your settlements on volcanic land or within 2 hexes of a volcano, chasm or rift. Binds a rift next to its settlement (section 7). | **Strike a dark bargain:** a settlement within 3 hexes of yours (not a capital) turns to you at once, for 1 Divine Power. | The pit is unguarded: every open planar rift spews a demon horde beside it each round. |
 | ❦ Knowledge | Lore, secrets and discovery | Your settlements uncover wonders, ruins and thrones within 1 hex. | **Seek lore:** learn in secret where the 2 nearest hidden wonders, thrones or evils lie, and explore ruins in the hex. | Secrets stay buried: prophets fall silent. |
 | ❀ Life | Birth, growth and healing | Your peoples spread every round, and plague never razes your settlements. | **Bloom:** your people fill every free land hex around your settlement, and it gains a wall. | Peoples grow slowly: spawning a people costs 1 extra action. |
-| ☀ Light | Sun, truth and revelation | +2 to attacks on evils, monsters, would-be gods and gods of Darkness, Death or Infernal. | **Dawn:** reveal every hidden wonder, ruin, throne and evil within 3 hexes, to everyone. | The world lies in shadow: settlements of Darkness, Death and Infernal gods get +1 defense. |
-| ❧ Nature | Wild lands, beasts and the shape of the world | You pick the world. Your settlements in forest, taiga, jungle and swamp get +1 defense; settling jungle costs no extra. | **Loose the beasts:** a beast lair rises on empty land and batters settlements that aren't yours (see lairs in section 7). | Terrain is wild: a beast lair appears in the wilds each round (2 to 3 hexes from the nearest town). |
+| ☀ Light | Sun, truth and revelation | +2 to attacks on evils, monsters, rifts, would-be gods and gods of Darkness, Death or Infernal. +2 Divine Power for each of those foes it helps bring down. | **Dawn:** reveal every hidden wonder, ruin, throne and evil within 3 hexes, to everyone. | The world lies in shadow: settlements of Darkness, Death and Infernal gods get +1 defense. |
+| ❧ Nature | Wild lands, beasts and the shape of the world | You pick the world. Your settlements in forest, taiga, jungle and swamp get +1 defense; settling jungle costs no extra. +1 Divine Power for every 4 forest, taiga, jungle or swamp hexes its peoples live in. | **Loose the beasts:** a beast lair rises on empty land and batters settlements that aren't yours (see lairs in section 7). | Terrain is wild: a beast lair appears in the wilds each round (2 to 3 hexes from the nearest town). |
 | ⚜ Order | Law, oaths and pacts | Each of your states is worth 2 more Divine Power. | **Proclaim the law:** a state claims all land within 2 hexes of your settlement. | No law binds the gods: even gods sworn to keep pacts may break them (on a 6). |
-| ☮ Peace | Harmony, treaties and rest | Your settlements get +1 defense for each pact you hold (up to +2). | **Broker a peace:** swear a pact at once with the god of a settlement; you both gain 1 Divine Power. | Every round starts with a border clash: two gods' nearest settlements skirmish, and the loser loses a wall (or 1 Divine Power). |
-| ◉ Prophecy | Omens, fate and foresight | You learn what next round's event is and where it strikes. | **Ward against fate:** the next harm from an event, evil, beast or storm to your settlement is turned aside. | Fate runs unchecked: each round has a 1 in 3 chance of a second event. |
-| ❖ Spirit | Souls, ancestors and dreams | Your landmarks are worth 2 Divine Power each. | **Win hearts:** a tribe of another people, or an independent settlement, within 2 hexes of yours turns to you. | Souls wander without a shepherd: landmarks earn no Divine Power. |
+| ☮ Peace | Harmony, treaties and rest | Your settlements get +1 defense for each pact you hold (up to +2). | **Broker a peace:** swear a pact at once with the god of a settlement; you both gain 1 Divine Power. | Every other round starts with a border clash: two gods' nearest settlements skirmish, and the loser loses a wall (or 1 Divine Power). |
+| ◉ Prophecy | Omens, fate and foresight | You learn what next round's event is and where it strikes, and gain 1 Divine Power when it strikes another god's settlement. | **Ward against fate:** the next harm from an event, evil, beast or storm to your settlement is turned aside. | Fate runs unchecked: each round has a 1 in 3 chance of a second event. |
+| ❖ Spirit | Souls, ancestors and dreams | +1 Divine Power for every 3 landmarks you raise. | **Win hearts:** a tribe of another people, or an independent settlement, within 2 hexes of yours turns to you. | Souls wander without a shepherd: landmarks earn no Divine Power. |
 | ☈ Tempest | Storms, seas and sky | Your coastal settlements get +1 defense, and your attacks on coastal settlements +1. | **Call a storm:** every settlement within 1 hex that isn't yours loses a wall; unwalled ones are razed on a 6. | Storms rage unbidden: each round a storm batters a coastal settlement. |
 | ⧗ Time | Ages, mountains and memory | Unspent actions are saved for later rounds (up to 3 saved). | **Weather the ages:** a settlement within 3 hexes of yours that isn't yours loses 2 walls. | The world's age is unknown: the number of rounds is rolled. |
 | ♠ Trickery | Lies, luck and disguise | +2 on clash roll-offs. | **Steal an artifact** from a settlement within 3 hexes of yours on a 3+. No war, no broken pact. | No lies are told: every god's domains are known to all. |
-| ◐ Twilight | Dusk, thresholds and balance | Your settlements with no walls still get +1 defense. | **Grant sanctuary:** any settlement gains 2 walls and can't be taken this round. | No one guards the weak: each round, dusk raiders strike the least-defended settlement. |
+| ◐ Twilight | Dusk, thresholds and balance | Your settlements with no walls still get +1 defense. +2 Divine Power for every 3 of your settlements within 2 hexes of another god's; +1 when one of its settlements holds against an attack, and for each evil, monster, rift or would-be god it helps bring down. | **Grant sanctuary:** any settlement gains 2 walls and can't be taken this round. | No one guards the weak: each round, dusk raiders strike the least-defended settlement. |
 | ⚔ War | Conquest, armies and glory | +1 to all your attacks. | **Muster a warhost:** an attack that counts double. | Conflicts drag on: attacks need 2 actions to take a hex. |
 
 **Natural domains** (Light, Darkness, Time, Tempest, Nature and Twilight) also push world generation when a god holds them (section 4).
@@ -260,7 +268,7 @@ The web player generates a new world on a hex grid for every game. The same seed
 | River | Any | +1 defense; desert on a river settles at the base cost; Commerce bonus |
 | Ley line | Any | Arcana bonuses |
 | Ruins | Any | May hold an ancient artifact (and some are seals on an evil); Death can raise the dead there |
-| Volcano, planar rift | Any | Infernal bonus; a rift spews demons while Infernal is unclaimed |
+| Volcano, chasm, planar rift | Any | Infernal bonus; an open rift lets things through (section 7) |
 | Chasm | Any | Underfolk defense |
 
 ### Events (as built)
@@ -275,7 +283,17 @@ If Death is unclaimed, The Dead Walk joins every deck. Monster hordes and undead
 
 ### Wonders
 
-**Starter wonder list:** Weather Stone, Fountain of Youth, Healing Gardens, Dream Grove, Arcane Well. A wonder is hidden until a people settles on it (or next to it, with Knowledge or Loremasters) or a god reveals it, and it is worth 2 Divine Power to the god whose people found it. Wonders have no other effects yet; each one's effect is still to be worked out. Knowledge about a wonder can be split between gods: one god learns where it is and another learns what it does, which creates bargaining.
+**Starter wonder list:** Weather Stone, Fountain of Youth, Healing Gardens, Dream Grove, Arcane Well. A wonder is hidden until a people settles on it (or next to it, with Knowledge or Loremasters) or a god reveals it, and it works for, and is worth 2 Divine Power to, the god with a settlement on it or next to it, so wonders are worth fighting over.
+
+| Wonder | Effect for the god holding it |
+| --- | --- |
+| Weather Stone | Its settlements within 3 hexes are spared storms, floods, eruptions and other disasters. |
+| Fountain of Youth | Legends it raises within 2 hexes live 2 rounds longer. |
+| Healing Gardens | Plague and the dead spare its settlements within 3 hexes, and those within 2 regain a wall each round (up to 2). |
+| Dream Grove | It learns what next round's event is and where it strikes. |
+| Arcane Well | Its artifacts within 3 hexes never fall dormant, and making an artifact within 3 hexes costs 1 action less. |
+
+Knowledge about a wonder can be split between gods: one god learns where it is and another learns what it does, which creates bargaining.
 
 ## 5. Peoples, states and legends
 
@@ -288,7 +306,7 @@ Each god builds one chosen people on its god sheet: a name, a race (or a group, 
 Chosen peoples exist as tribes or as states, and the web player draws state borders on the map.
 
 - **Tribes:** a people starts as settlements and scattered tribes with no borders.
-- **Founding a state:** a god spends an action in one of its settlements to unite every settlement of its within reach (3 hexes, chained) into a state. The state claims the land around each member settlement, gets a capital, and is worth 3 Divine Power.
+- **Founding a state:** a god spends an action in one of its settlements to unite every settlement of its within reach (3 hexes, chained) into a state. It needs 3 or more settlements, and a name already in use gets its capital's name added. The state claims the land around each member settlement, gets a capital, and is worth 3 Divine Power.
 - **Growth:** new settlements within 2 hexes of a state join it. Order can claim more land with Proclaim the law.
 - **Civil war:** the Civil War event splits the largest state in two, and the breakaway half becomes independent. A state needs 4 or more settlements to split.
 - **Collapse:** a state that loses its capital breaks back into tribes.
@@ -297,7 +315,7 @@ Chosen peoples exist as tribes or as states, and the web player draws state bord
 
 ### Mythic heroes and legends (as built)
 
-Legendary mortals can rise and reshape the world. A god spends **2 actions** in a hex where its chosen people live to raise one. A legend lives for **3 rounds** (5 for Long-lived peoples), acts at the end of each round, and is worth 2 Divine Power.
+Legendary mortals can rise and reshape the world. A god spends **2 actions** in a hex where its chosen people live to raise one. A legend lives for **3 rounds** (5 for Long-lived peoples), acts at the end of each round, and is worth 3 Divine Power.
 
 - **Hero:** fights the nearest evil, monster or would-be god within 3 hexes (d6 + 3, +2 for Light), and wounds an evil even when beaten. With no foe near, trains the walls (+1). When a hero dies at home, they leave a blade behind: an artifact with the Ward effect.
 - **Builder:** adds a wall each round and founds a new town next to its home.
@@ -313,9 +331,9 @@ Artifacts are powerful items tied to a chosen people. Gods can make them, find t
 
 - **Starting artifact:** each god's signature artifact, built on the god sheet, is enshrined in the god's first settlement.
 - **Making an artifact:** 2 actions in one of the god's settlements. Forge, Arcana and Smiths each make it 1 cheaper, an unclaimed Forge makes it 1 dearer, and it never costs less than 1.
-- **One effect each:** every artifact has exactly one effect, picked from the shared effects and those of the maker's domains (section 3). An artifact works only while it sits in a settlement of the god who holds it, and it is worth 2 Divine Power (a Crown 3). An Hourglass gives at most one extra action, however many a god holds.
+- **One effect each:** every artifact has exactly one effect, picked from the shared effects and those of the maker's domains (section 3). An artifact works only while it sits in a settlement of the god who holds it, and it is worth 2 Divine Power, or 1 past a god's second artifact (a Crown 1 more). An Hourglass gives at most one extra action, however many a god holds.
 - **Finding an artifact:** a people that settles on ruins (or explores them with Knowledge) may unearth an ancient artifact with a random shared effect. One in three ancient artifacts was a seal, and taking it wakes an ancient evil.
-- **Losing and stealing:** an army that takes the hex captures the artifact, and it serves its new holder. Trickery can steal artifacts without war. While Arcana is unclaimed, any artifact may fall dormant for a round.
+- **Losing and stealing:** an army that takes the hex captures the artifact, and it serves its new holder. Trickery can steal artifacts without war. While Arcana is unclaimed, from round 2 one artifact of each god may fall dormant for a round (1 in 6). A god's signature artifact whose home is razed is carried to the god's nearest settlement; other artifacts are lost in the ruins.
 - **AI gods:** Arcana, Forge and Trickery AI gods treat getting artifacts as a top priority.
 - **In the campaign:** artifacts become legendary items and quest hooks. Players whose gods held them know their lore.
 - **Still to decide:** whether a god's artifact count should be capped, and how corrupted artifacts would work.
@@ -325,12 +343,13 @@ Artifacts are powerful items tied to a chosen people. Gods can make them, find t
 Ancient evils are threats older than the gods that make the gods choose between cooperating and competing.
 
 - **Placement:** world generation places 1 to 3 sealed evils in hidden sites.
-- **Triggers (as built):** an evil wakes when a people settles on or next to its site, when someone takes an ancient artifact that was its seal, or when "The Seals Weaken" is drawn in the late era.
-- **Once awake:** the evil has a threat of 1 that rises by 1 each round (up to 8). Each round it batters the least-defended settlement within 2 hexes: it knocks down a wall, or razes the settlement if it has none.
+- **Triggers (as built):** an evil wakes when a people settles on or next to its site (but never from a god's first settlement), when someone takes an ancient artifact that was its seal, or when "The Seals Weaken" is drawn in the late era.
+- **Once awake:** the evil stirs for the rest of the round it wakes, then from the next round has a threat that rises by 1 each round (up to 8). Each round it batters the least-defended settlement within 2 hexes: it knocks down a wall, or razes the settlement if it has none.
 - **Fighting it together:** gods who attack the same evil in a round add their attack rolls together, and it doesn't count as a clash. The evil defends with a d6 + 2 + its threat. If the gods win, it is sealed again and every god who fought gains 3 Divine Power. If they lose, the strike still wounds it, lowering its threat by half the attackers' total strength.
 - **Free riders:** a god who holds back keeps its actions for its own plans, but the evil may raze its towns next, and only the gods who fought score.
 - **Would-be gods:** see Empty thrones in section 3.
 - **Monsters and beast lairs:** monster hordes, undead hosts, demon hordes and beast lairs batter settlements until a god drives them out (defense d6 + 2). A lair strikes about every other round (on a 4+ on a d6) at the weakest settlement within 2 hexes, and wild lairs from an unclaimed Nature rise 2 to 3 hexes from a town, not right beside one.
+- **Planar rifts (as built):** the Planar Rift event opens a rift that stays open. Each round, on a 4+, something comes through within 2 hexes: a demon horde, a new people's tribes that belong to no god, or a lost relic lying in ruins for the first settlers. While Infernal is unclaimed, a demon horde comes through every round. Any god can attack a rift to close it (defense d6 + 3), and every god in the winning strike gains 3 Divine Power. An Infernal or Arcana god with a settlement next to a rift binds it instead: nothing comes through, and the god gains 1 Divine Power a round.
 - **Council of the Gods (not built yet):** a pop-up where every god must agree on a response when an evil wakes (fight it, seal it, appease it or give it territory) and secretly commits actions or power to it.
 - **Solo play:** AI gods fight any evil or would-be god within 4 hexes of their lands, and Light and Twilight gods commit twice.
 
