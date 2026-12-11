@@ -1321,7 +1321,7 @@ function mortalsAct(g, out, rng) {
       const b = rng.pick(c.settlement.buildings);
       const kind = b === 'camp' && rng.die(6) <= 2 ? 'tyrant' : BUILDINGS[b].legend;
       const lname = rng.pick(LEGEND_NAMES);
-      const life = LEGEND_ROUNDS + (trait(g, pid, 'longlived') ? 2 : 0);
+      const life = LEGEND_ROUNDS; // Long-lived stretches only the legends a god raises: Time ran away when it stretched these too
       g.legends.push({ name: lname, kind, god: pid, hex: c.i, born: g.round, dies: g.round + life, alive: true, unbidden: true });
       out(`Unbidden, a ${kind} rises from the ${BUILDINGS[b].name.toLowerCase()} of ${c.settlement.name}: ${lname} of the ${peopleOf(g, c.settlement)}, for ${life} rounds. ${LEGEND_TEXT[kind]}`, 'mortal');
     }

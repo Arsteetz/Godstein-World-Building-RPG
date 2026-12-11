@@ -315,7 +315,7 @@ export const LEGEND_NAMES = ['Aldric', 'Sefa', 'Morn', 'Ilya', 'Tamsin', 'Garrow
 // domains and traits make a people more likely to raise a building; legend is the kind of legend that may rise from it unbidden.
 export const BUILDINGS = {
   castle: { name: 'Castle', glyph: '♜', text: '+2 defense to its settlement.', legend: 'builder',
-    domains: ['War', 'Forge', 'Order', 'Twilight', 'Time', 'Earth', 'Frost', 'Draconic'], traits: ['masons', 'mountainfolk'] },
+    domains: ['War', 'Forge', 'Order', 'Twilight', 'Earth', 'Frost', 'Draconic'], traits: ['masons', 'mountainfolk'] },
   temple: { name: 'Temple', glyph: '⌂', text: '+1 Divine Power. No cult takes root within 2 hexes of it in its god\'s settlements.', legend: 'prophet',
     domains: ['Spirit', 'Light', 'Life', 'Death', 'Prophecy', 'Peace', 'Grave', 'Moon', 'Astral'], traits: ['devout', 'ancestral'] },
   school: { name: 'Magic School', glyph: '✧', text: 'Making an artifact here costs 1 action less. Archmagi rise from it.', legend: 'archmage',
