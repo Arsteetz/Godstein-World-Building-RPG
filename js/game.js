@@ -13,7 +13,7 @@ const STATE_MIN = 3; // settlements needed to found a state
 const RITE_ROLL = 4; // an ascension rite is answered on this or more (d6)
 export const ART_FULL = 2; // artifacts past this many are worth 1 Divine Power each, not 2
 // Base Divine Power per thing a god holds (scores() adds domain, trait and artifact bonuses). The wiki reads these too.
-export const POWER = { settlement: 1, state: 3, artifact: 2, landmark: 1, wonder: 2, legend: 3, deadLegend: 1, evil: 3, throne: 3, faithPer: 5 };
+export const POWER = { settlement: 1, state: 3, artifact: 2, landmark: 1, wonder: 2, legend: 3, deadLegend: 1, evil: 3, faithPer: 5 }; // a claimed domain scores nothing itself: only what its passive and action earn
 // Hegemony: a share of all settlements (more with few gods, and at least MIN), or of the land in your states.
 export const HEGEMONY = { settlements: 0.3, perGod: 1.5, min: 6, land: 0.25 };
 export const hegemonyShare = (g) => Math.max(HEGEMONY.settlements, HEGEMONY.perGod / g.players.length);
@@ -2310,7 +2310,7 @@ export function scores(g) {
     const artPower = has(g, pid, 'Draconic') ? artifacts * POWER.artifact : Math.min(artifacts, ART_FULL) * POWER.artifact + Math.max(0, artifacts - ART_FULL);
     const relics = liveArts(g, pid).reduce((t, a) => t + (a.cursed ? 2 : 1) * ((a.type === 'jewel' ? 1 : 0) + (a.type === 'regalia' && w.cells[a.hex].settlement.capital ? 1 : 0)), 0);
     const power = settlements * POWER.settlement + states.length * stateValue + artPower + relics + arts.filter((a) => a.effect === 'crown' && !a.dormant).length + marks
-      + held * POWER.wonder + gold + patronage + legendPower + blessed + navel + evils * POWER.evil + thrones * POWER.throne + bonus.trade + bonus.domain + bonus.faith + bonus.favor + ambition;
+      + held * POWER.wonder + gold + patronage + legendPower + blessed + navel + evils * POWER.evil + bonus.trade + bonus.domain + bonus.faith + bonus.favor + ambition;
     return { id: pid, settlements, states: states.length, territory, share: territory / land, artifacts, landmarks, wonders: held, legends, evils, thrones, followers, ...bonus, power };
   });
 }

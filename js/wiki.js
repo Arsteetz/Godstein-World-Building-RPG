@@ -48,7 +48,6 @@ export function wikiSections() {
         `${POWER.wonder} for each wonder you hold (a settlement on it or next to it)`,
         `${POWER.legend} for each legend you raised (${POWER.deadLegend} for a dead one while Grave is unclaimed)`,
         `${POWER.evil} for each ancient evil you helped defeat`,
-        `${POWER.throne} for each throne claimed beyond your first 2 domains`,
         `1 for every ${POWER.faithPer} hexes where your peoples live, and 1 for each temple in your settlements`,
         `${AMBITION_POWER} for each Ambition step reached`,
         'Plus trade from pacts and markets, and the bonuses domains, traits and artifacts give',
