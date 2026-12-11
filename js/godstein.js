@@ -189,7 +189,7 @@ const ALIGNMENTS = ['Lawful Good', 'Neutral Good', 'Chaotic Good', 'Lawful Neutr
 const GOD_TERRAINS = ['plains', 'island', 'swamp', 'mountain', 'forest'];
 
 // Okabe-Ito palette: stays distinct for colour-blind players. Each god also gets a letter on the map.
-const GOD_COLORS = ['#E69F00', '#56B4E9', '#CC79A7', '#F0E442', '#D55E00', '#FFFFFF'];
+const GOD_COLORS = ['#E69F00', '#56B4E9', '#CC79A7', '#F0E442', '#D55E00', '#FFFFFF', '#009E73', '#BBCC33', '#B79FDD', '#A6761D'];
 
 const BIOMES = {
   deep: { name: 'Deep ocean', color: '#5f8aa6', terrain: 'island', defense: 0, water: true },
@@ -356,7 +356,7 @@ const PACT_KEEPERS = ['Order', 'Peace'];
 const PACT_BREAKERS = { Trickery: 5, Infernal: 5, Chaos: 4 };
 
 const AI_GOD_NAMES = ['Vaelith', 'Orsk', 'Mirrade', 'Tolvan', 'Seshet', 'Kauros', 'Ilmara', 'Brann', 'Zephine', 'Hadrel', 'Nyxa', 'Corvane'];
-const AI_EPITHETS = ['the Unseen', 'the Old', 'of the Long Road', 'the Bright-Eyed', 'Who Waits', 'the Many-Handed', 'of Salt and Ash', 'the Quiet'];
+const AI_EPITHETS = ['the Unseen', 'the Old', 'of the Long Road', 'the Bright-Eyed', 'Who Waits', 'the Many-Handed', 'of Salt and Ash', 'the Quiet', 'the Deep', 'of the First Fire', 'the Patient', 'the Hungry'];
 
 return { DOMAINS, DOMAIN_INFO, NATURAL_DOMAINS, UNCLAIMED_EFFECTS, DOMAIN_POWERS, PEOPLE_TRAITS, PEOPLE_TRAIT_COUNT, RACES, ARTIFACT_EFFECTS, choicesFor, ALIGNMENTS, GOD_TERRAINS, GOD_COLORS, BIOMES, RELIEF, WONDERS, AMBITION_POWER, AMBITIONS, WONDER_TEXT, ANCIENT_ARTIFACTS, ANCIENT_EVILS, ACTIONS, MAX_DOMAINS, LEGEND_ROUNDS, LEGEND_KINDS, EVENTS, EVENT_DECKS, AI_STRATEGY, FRIENDLY_PAIRS, RIVAL_PAIRS, PACT_KEEPERS, PACT_BREAKERS, AI_GOD_NAMES, AI_EPITHETS };
 })();
@@ -573,7 +573,7 @@ const rngOf = (g) => makeRng(g.rng); // callers write back g.rng = rng.state() s
 
 // ais: number of AI gods added after the human players (solo mode, PD section 8).
 function newGame({ names, ais = 0, rounds = 8, diplomacyMin = 5, planningMin = 3, skipTimers = false, seed }) {
-  if (names.length + ais < 1 || names.length + ais > 6) throw new Error('Godstein needs 1 to 6 gods.');
+  if (names.length + ais < 1 || names.length + ais > 10) throw new Error('Godstein needs 1 to 10 gods.');
   names = [...names, ...Array(ais).fill('AI')];
   const g = {
     version: 1, rng: hashString(seed || String(Date.now())), stage: 'draft', draftIndex: 0,
@@ -585,7 +585,10 @@ function newGame({ names, ais = 0, rounds = 8, diplomacyMin = 5, planningMin = 3
   };
   const rng = rngOf(g);
   const deck = rng.shuffle(DOMAINS);
-  for (const p of g.players) p.hand = deck.splice(0, 3);
+  // 20 cards: up to 6 gods draw 3 and keep 2. With 7 or more each is dealt 2 to keep, so there is no discard pool and no swap.
+  const big = g.players.length > 6;
+  for (const p of g.players) p.hand = deck.splice(0, big ? 2 : 3);
+  if (big) { for (const p of g.players) p.domains = [...p.hand]; g.stage = 'sheet'; }
   g.mapSeeds = [1, 2, 3].map(() => `${rng.int(1e6)}`);
   g.rng = rng.state();
   return g;
@@ -2780,15 +2783,15 @@ function renderLobby() {
       <h2>New game</h2>
       <label>Mode <select id="mode"><option value="solo" ${solo ? 'selected' : ''}>Solo: you against AI gods</option><option value="group" ${mode === 'group' ? 'selected' : ''}>Group: pass one device around</option><option value="ai" ${aiOnly ? 'selected' : ''}>AI Player Mode: run test games</option></select></label>
       ${aiOnly ? `<p class="hint">Only AI gods play. Run many games at once, then see who wins, what gets used and what does nothing, so you can spot rules to change.</p>
-        <div class="row"><label>AI gods <select name="gods">${[3, 4, 5, 6].map((k) => `<option ${k === 4 ? 'selected' : ''}>${k}</option>`).join('')}</select></label>
+        <div class="row"><label>AI gods <select name="gods">${[3, 4, 5, 6, 7, 8, 9, 10].map((k) => `<option ${k === 4 ? 'selected' : ''}>${k}</option>`).join('')}</select></label>
         <label>Games <input name="games" type="number" min="1" max="500" value="20" required></label>
         <label>Rounds (0 = endless) <input name="rounds" type="number" min="0" max="60" value="8" required></label></div>
         <label>Seed (optional: the same seed replays the same games) <input name="seed" maxlength="40" autocomplete="off"></label>
         <button class="primary">Run the games</button>`
       : solo ? `<div class="row"><label>Your name <input name="p0" required maxlength="24" value="${esc(app.dataset.p0 || '')}" autocomplete="off"></label>
-        <label>AI gods <select id="ais">${[2, 3, 4, 5].map((k) => `<option ${k === ais ? 'selected' : ''}>${k}</option>`).join('')}</select></label></div>
+        <label>AI gods <select id="ais">${[2, 3, 4, 5, 6, 7, 8, 9].map((k) => `<option ${k === ais ? 'selected' : ''}>${k}</option>`).join('')}</select></label></div>
         <p class="hint">Each AI god draws its domains in secret and plays a strategy set by them. The game settles every roll and clash for you.</p>`
-      : `<label>Players <select id="count">${[3, 4, 5, 6].map((k) => `<option ${k === n ? 'selected' : ''}>${k}</option>`).join('')}</select></label>
+      : `<label>Players <select id="count">${[3, 4, 5, 6, 7, 8, 9, 10].map((k) => `<option ${k === n ? 'selected' : ''}>${k}</option>`).join('')}</select></label>
       <fieldset class="names"><legend>Player names</legend>
         ${[...Array(n)].map((_, k) => `<label>Player ${k + 1} <input name="p${k}" required maxlength="24" value="${esc(app.dataset[`p${k}`] || '')}" autocomplete="off"></label>`).join('')}
       </fieldset>`}
