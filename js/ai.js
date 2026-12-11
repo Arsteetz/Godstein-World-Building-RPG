@@ -143,7 +143,9 @@ const home = (p) => AI_STRATEGY[p.domains[0]].terrain;
 const nearWater = (w, c) => isLand(c) && (c.river || neighbors(w, c.i).some((n) => w.cells[n].water === 'ocean'));
 const favored = (w, p, c) => BIOMES[c.biome].terrain === home(p) || (home(p) === 'mountain' && c.relief !== 'lowland') || (home(p) === 'island' && nearWater(w, c));
 
+// A god with a Claim on an early win is the leader, whatever its Divine Power.
 export function leader(g) {
+  if (g.claims?.length) return g.claims[0].id;
   const s = G.scores(g).sort((a, b) => b.power - a.power);
   if (s.length < 2) return null;
   const [top, next] = s;
@@ -365,7 +367,7 @@ export function planTurn(g, pid) {
   if (g.round >= 2 && rng.die(4) === 1) tryIntent(x, 'inspire');
   if (g.round >= 2 && x.own.length >= 2 && !g.legends.some((l) => l.alive && l.god === pid && !l.unbidden) && rng.die(6) <= 2) tryIntent(x, 'legend');
   const lead = leader(g);
-  if (lead !== null && lead !== pid) tryIntent(x, 'attackLeader');
+  if (lead !== null && lead !== pid && tryIntent(x, 'attackLeader') && g.claims?.length) tryIntent(x, 'attackLeader');
   while (used() < spend) {
     const d = slots[used()] || p.domains[0];
     if (![...plan(x, d), ...FALLBACK].some((name) => tryIntent(x, name, d))) break;

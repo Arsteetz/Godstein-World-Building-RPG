@@ -228,6 +228,20 @@ export const relicType = (name) => {
 export const CURSE_TEXT = 'Cursed: its type power counts twice, but its god loses 1 Devotion each round unless a temple stands in its settlement.';
 export const CURSE_CHANCE = 4; // one ancient relic in this many is cursed
 
+// Ways to win. Every path but Divine Power is an early win: claimed at the end of one round, won if it still holds at
+// the end of the next (game.js claimPaths). Faith, Wonders of the world and Apotheosis come with their systems.
+export const VICTORIES = {
+  hegemony: { name: 'Hegemony', suits: 'War, Darkness, Travel', claim: 'it holds 30% of all settlements, or its states cover a quarter of the land',
+    text: 'Hold 30% of all settlements in the world, independents included (at least 6, and a bigger share with fewer than 5 gods: 1.5 divided by the number of gods), or a quarter of the land in your states.',
+    win: 'holds Hegemony for a full round: the world bends to one god!' },
+  concord: { name: 'Concord', suits: 'Order, Peace, Commerce', claim: 'it rules 2 states, is bound by pacts to half the gods, and no god has attacked it in 3 rounds',
+    text: 'Rule 2 states, hold pacts with at least half the other gods, and suffer no attack on your lands by a god for 3 rounds.',
+    win: 'keeps the Concord for a full round: the gods choose its law and its peace!' },
+  legend: { name: 'Divine Power', suits: 'Everyone', claim: 'it has reached the Divine Power that ends an endless age',
+    text: 'In an endless age, reach the Divine Power target and keep it for a round. In a game with a set length, the most Divine Power after the last round wins.',
+    win: 'holds the Divine Power target for a full round and becomes the god above all gods!' },
+};
+
 // Choices for a god's domains: shared entries plus those of the given domains.
 export const choicesFor = (table, domains) => Object.keys(table).filter((k) => !table[k].domain || domains.includes(table[k].domain));
 

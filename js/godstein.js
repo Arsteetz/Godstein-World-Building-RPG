@@ -279,6 +279,20 @@ const relicType = (name) => {
 const CURSE_TEXT = 'Cursed: its type power counts twice, but its god loses 1 Devotion each round unless a temple stands in its settlement.';
 const CURSE_CHANCE = 4; // one ancient relic in this many is cursed
 
+// Ways to win. Every path but Divine Power is an early win: claimed at the end of one round, won if it still holds at
+// the end of the next (game.js claimPaths). Faith, Wonders of the world and Apotheosis come with their systems.
+const VICTORIES = {
+  hegemony: { name: 'Hegemony', suits: 'War, Darkness, Travel', claim: 'it holds 30% of all settlements, or its states cover a quarter of the land',
+    text: 'Hold 30% of all settlements in the world, independents included (at least 6, and a bigger share with fewer than 5 gods: 1.5 divided by the number of gods), or a quarter of the land in your states.',
+    win: 'holds Hegemony for a full round: the world bends to one god!' },
+  concord: { name: 'Concord', suits: 'Order, Peace, Commerce', claim: 'it rules 2 states, is bound by pacts to half the gods, and no god has attacked it in 3 rounds',
+    text: 'Rule 2 states, hold pacts with at least half the other gods, and suffer no attack on your lands by a god for 3 rounds.',
+    win: 'keeps the Concord for a full round: the gods choose its law and its peace!' },
+  legend: { name: 'Divine Power', suits: 'Everyone', claim: 'it has reached the Divine Power that ends an endless age',
+    text: 'In an endless age, reach the Divine Power target and keep it for a round. In a game with a set length, the most Divine Power after the last round wins.',
+    win: 'holds the Divine Power target for a full round and becomes the god above all gods!' },
+};
+
 // Choices for a god's domains: shared entries plus those of the given domains.
 const choicesFor = (table, domains) => Object.keys(table).filter((k) => !table[k].domain || domains.includes(table[k].domain));
 
@@ -533,7 +547,7 @@ const PACT_BREAKERS = { Trickery: 5, Infernal: 5, Chaos: 4, Blood: 5 };
 const AI_GOD_NAMES = ['Vaelith', 'Orsk', 'Mirrade', 'Tolvan', 'Seshet', 'Kauros', 'Ilmara', 'Brann', 'Zephine', 'Hadrel', 'Nyxa', 'Corvane'];
 const AI_EPITHETS = ['the Unseen', 'the Old', 'of the Long Road', 'the Bright-Eyed', 'Who Waits', 'the Many-Handed', 'of Salt and Ash', 'the Quiet', 'the Deep', 'of the First Fire', 'the Patient', 'the Hungry'];
 
-return { DOMAINS, DOMAIN_INFO, NATURAL_DOMAINS, UNCLAIMED_EFFECTS, DOMAIN_POWERS, PEOPLE_TRAITS, PEOPLE_TRAIT_COUNT, RACE_TRAITS, ALL_TRAITS, raceTrait, RACES, ARTIFACT_EFFECTS, RELIC_TYPES, relicType, CURSE_TEXT, CURSE_CHANCE, choicesFor, ALIGNMENTS, GOD_COLORS, BIOMES, RELIEF, WONDERS, AMBITION_POWER, AMBITIONS, WONDER_TEXT, ANCIENT_ARTIFACTS, ANCIENT_EVILS, ACTIONS, MAX_DOMAINS, LEGEND_ROUNDS, LEGEND_KINDS, LEGEND_NAMES, BUILDINGS, MAX_BUILDINGS, DEVOTION, DEEDS, CULT_ROUNDS, PEACEFUL, EVENTS, EVENT_DECKS, AI_STRATEGY, FRIENDLY_PAIRS, RIVAL_PAIRS, PACT_KEEPERS, PACT_BREAKERS, AI_GOD_NAMES, AI_EPITHETS };
+return { DOMAINS, DOMAIN_INFO, NATURAL_DOMAINS, UNCLAIMED_EFFECTS, DOMAIN_POWERS, PEOPLE_TRAITS, PEOPLE_TRAIT_COUNT, RACE_TRAITS, ALL_TRAITS, raceTrait, RACES, ARTIFACT_EFFECTS, RELIC_TYPES, relicType, CURSE_TEXT, CURSE_CHANCE, VICTORIES, choicesFor, ALIGNMENTS, GOD_COLORS, BIOMES, RELIEF, WONDERS, AMBITION_POWER, AMBITIONS, WONDER_TEXT, ANCIENT_ARTIFACTS, ANCIENT_EVILS, ACTIONS, MAX_DOMAINS, LEGEND_ROUNDS, LEGEND_KINDS, LEGEND_NAMES, BUILDINGS, MAX_BUILDINGS, DEVOTION, DEEDS, CULT_ROUNDS, PEACEFUL, EVENTS, EVENT_DECKS, AI_STRATEGY, FRIENDLY_PAIRS, RIVAL_PAIRS, PACT_KEEPERS, PACT_BREAKERS, AI_GOD_NAMES, AI_EPITHETS };
 })();
 M.world = (() => {
 // Seeded hex world generation. Pointy-top hexes in "odd-r" offset layout: odd rows shift right half a hex.
@@ -733,7 +747,7 @@ M.game = (() => {
 // Game rules: setup, orders, simultaneous resolution, events and scoring. No DOM here.
 const { makeRng, hashString } = M.rng;
 const { DOMAINS, NATURAL_DOMAINS, GOD_COLORS, BIOMES, RELIEF, ACTIONS, LEGEND_KINDS, EVENTS, EVENT_DECKS, MAX_DOMAINS, LEGEND_ROUNDS, ARTIFACT_EFFECTS, AMBITIONS, AMBITION_POWER,
-  BUILDINGS, MAX_BUILDINGS, CULT_ROUNDS, PEACEFUL, LEGEND_NAMES, DEVOTION, DEEDS, RELIC_TYPES, CURSE_CHANCE, relicType, raceTrait } = M.data;
+  BUILDINGS, MAX_BUILDINGS, CULT_ROUNDS, PEACEFUL, LEGEND_NAMES, DEVOTION, DEEDS, VICTORIES, RELIC_TYPES, CURSE_CHANCE, relicType, raceTrait } = M.data;
 const { generateWorld, neighbors, distance, isLand, hexLabel } = M.world;
 
 const MAX_ACTIONS = 3;
@@ -746,7 +760,11 @@ const RITE_ROLL = 4; // an ascension rite is answered on this or more (d6)
 const ART_FULL = 2; // artifacts past this many are worth 1 Divine Power each, not 2
 // Base Divine Power per thing a god holds (scores() adds domain, trait and artifact bonuses). The wiki reads these too.
 const POWER = { settlement: 1, state: 3, artifact: 2, landmark: 1, wonder: 2, legend: 3, deadLegend: 1, evil: 3, throne: 3, faithPer: 5 };
-const DOMINANCE = 0.25; // share of the land in your states that wins at once
+// Hegemony: a share of all settlements (more with few gods, and at least MIN), or of the land in your states.
+const HEGEMONY = { settlements: 0.3, perGod: 1.5, min: 6, land: 0.25 };
+const hegemonyShare = (g) => Math.max(HEGEMONY.settlements, HEGEMONY.perGod / g.players.length);
+const CONCORD = { states: 2, quiet: 3 }; // plus pacts with half the other gods
+const concordPacts = (g) => Math.max(1, Math.ceil((g.players.length - 1) / 2));
 const FOREST = ['forest', 'taiga', 'jungle', 'swamp'];
 const WOODS = ['forest', 'taiga', 'jungle']; // what burns
 const COLD = ['tundra', 'taiga'];
@@ -853,7 +871,7 @@ function chooseMap(g, seed) {
 }
 
 // rounds 0 = endless: the age runs until a god wins or the table ends it. Its eras last 3 rounds each, then stay late.
-const ENDLESS_TARGET = 60;
+const ENDLESS_TARGET = 120;
 const eraLength = (g) => (g.rounds ? g.rounds / 3 : 3);
 const era = (g, round = g.round) => (round <= Math.ceil(eraLength(g)) ? 'early' : round <= Math.ceil(2 * eraLength(g)) ? 'middle' : 'late');
 const years = (round) => `${(round - 1) * YEARS_PER_ROUND}–${round * YEARS_PER_ROUND}`;
@@ -1153,6 +1171,7 @@ const resolveRound = playing((g) => {
   }
   for (const [hex, list] of beasts) fightBeast(g, hex, list, out, rng);
   endOfRound(g, out, rng);
+  stakeClaims(g, out);
   g.rng = rng.state();
   g.orders = {};
   g.clashes = [];
@@ -1496,11 +1515,16 @@ const AMBITION_MEASURE = {
   Travel: (g, pid) => { const own = ownCells(g, pid); return Math.max(0, ...own.flatMap((a) => own.map((b) => distance(g.world, a.i, b.i)))); },
 };
 
+// Long games (15+ rounds, or endless) add a 4th and 5th step at 1.5 and 2 times the 3rd.
+const longGame = (g) => !g.rounds || g.rounds >= 15;
+const ambitionSteps = (g, steps) => (longGame(g) ? [...steps, Math.ceil(steps[2] * 1.5), steps[2] * 2] : steps);
+
 // Where a god stands on each of its Ambitions: the count now, the steps reached (kept once reached) and the next target.
 function ambitions(g, pid) {
   const p = g.players[pid];
   return p.domains.map((d) => {
-    const a = AMBITIONS[d];
+    const a = { ...AMBITIONS[d] };
+    a.steps = ambitionSteps(g, a.steps);
     const now = AMBITION_MEASURE[d](g, pid);
     const reached = Math.max(p.ambitions?.[d] || 0, a.steps.filter((t) => now >= t).length);
     return { domain: d, ...a, now, reached, next: a.steps[reached] ?? null };
@@ -1512,7 +1536,7 @@ function checkAmbitions(g, out) {
     const was = p.ambitions[a.domain] || 0;
     if (a.reached <= was) continue;
     p.ambitions[a.domain] = a.reached;
-    out(`${godName(g, p.id)} reaches step ${a.reached} of 3 of the ${a.domain} Ambition, ${a.name} (${a.text.toLowerCase()}: ${a.steps[a.reached - 1]}). +${(a.reached - was) * AMBITION_POWER} Divine Power.`, 'ambition');
+    out(`${godName(g, p.id)} reaches step ${a.reached} of ${a.steps.length} of the ${a.domain} Ambition, ${a.name} (${a.text.toLowerCase()}: ${a.steps[a.reached - 1]}). +${(a.reached - was) * AMBITION_POWER} Divine Power.`, 'ambition');
   }
 }
 
@@ -2740,13 +2764,39 @@ function endAge(g) {
 const TIEBREAKS = [['settlements', 'settlements'], ['thrones', 'thrones'], ['ambition', 'Ambition steps']];
 const rank = (a, b) => b.power - a.power || TIEBREAKS.reduce((d, [k]) => d || b[k] - a[k], 0);
 
-// Dominance ends the game early; faith, legacy and power are compared at the end.
+// Early wins. A god that meets a path at the end of a round claims it for all to see; if it still meets it at the end
+// of the next round, it wins. The table (and every AI god) has that round to stop it.
+function claimPaths(g, s = scores(g)) {
+  const w = g.world;
+  const towns = w.cells.filter((c) => c.settlement).length;
+  return s.flatMap((x) => {
+    const paths = [];
+    if ((x.settlements >= HEGEMONY.min && x.settlements >= towns * hegemonyShare(g)) || x.share >= HEGEMONY.land) paths.push('hegemony');
+    if (g.round >= CONCORD.quiet && x.states >= CONCORD.states && pactCount(g, x.id) >= concordPacts(g)
+      && !(g.grudges || []).some((r) => r.on === x.id && r.by !== x.id && r.round > g.round - CONCORD.quiet)) paths.push('concord');
+    if (!g.rounds && x.power >= ENDLESS_TARGET) paths.push('legend');
+    return paths.map((path) => ({ id: x.id, path }));
+  });
+}
+
+function stakeClaims(g, out) {
+  const old = g.claims || [];
+  g.claims = claimPaths(g).map((c) => old.find((o) => o.id === c.id && o.path === c.path) || { ...c, round: g.round });
+  for (const c of g.claims) {
+    const v = VICTORIES[c.path];
+    if (c.round === g.round) out(`${godName(g, c.id)} claims ${v.name}: ${v.claim}. If it still holds at the end of next round, ${godName(g, c.id)} wins.`, 'claim');
+    else out(`${godName(g, c.id)} has held ${v.name} for a full round!`, 'claim');
+  }
+  for (const o of old.filter((o) => !g.claims.some((c) => c.id === o.id && c.path === o.path))) out(`${godName(g, o.id)}'s claim to ${VICTORIES[o.path].name} is broken.`, 'claim');
+}
+
 function checkVictory(g) {
   const s = scores(g);
-  const dom = s.filter((x) => x.share >= DOMINANCE).sort((a, b) => b.share - a.share || rank(a, b))[0];
-  if (dom) return { id: dom.id, path: 'dominance', text: `${godName(g, dom.id)} rules a quarter of the land: victory by dominance!` };
+  if (!g.ended) {
+    const held = (g.claims || []).filter((c) => c.round < g.round).map((c) => ({ ...c, ...s[c.id] })).sort(rank)[0];
+    if (held) return { id: held.id, path: held.path, text: `${godName(g, held.id)} ${VICTORIES[held.path].win}` };
+  }
   const [best, next] = s.slice().sort(rank);
-  if (!g.rounds && best.power >= ENDLESS_TARGET) return { id: best.id, path: 'legend', text: `${godName(g, best.id)} reaches ${best.power} Divine Power and becomes the god above all gods!` };
   if (!g.ended && (!g.rounds || g.round < g.rounds)) return null;
   if (next && !rank(best, next)) {
     const tied = s.filter((x) => !rank(best, x)).map((x) => godName(g, x.id));
@@ -2756,7 +2806,7 @@ function checkVictory(g) {
   return { id: best.id, path: 'divine power', text: `${godName(g, best.id)} ends the Age of Gods with the most Divine Power (${best.power}${by}).` };
 }
 
-return { MAX_ACTIONS, MAX_HEXES, YEARS_PER_ROUND, ART_FULL, POWER, DOMINANCE, newGame, migrate, keepDomains, finishKeep, resolveSwap, finishDraft, heldNatural, previewWorld, mapPicker, chooseMap, ENDLESS_TARGET, era, years, godName, has, trait, coastal, isBeast, hasArt, wonderHolder, riteDomains, actionCost, maxHexes, maxActions, ordersFor, budget, actionsFor, checkOrder, addOrder, findClashes, rollOff, hasPact, makePact, breakPact, resolveRound, AMBITION_MEASURE, ambitions, previewOrder, LEGEND_TEXT, legendName, defense, fullMoon, hasBuilding, buildingWeights, devotion, deedWeights, rollEvent, nextPhase, scores, endAge, checkVictory };
+return { MAX_ACTIONS, MAX_HEXES, YEARS_PER_ROUND, ART_FULL, POWER, HEGEMONY, hegemonyShare, CONCORD, concordPacts, newGame, migrate, keepDomains, finishKeep, resolveSwap, finishDraft, heldNatural, previewWorld, mapPicker, chooseMap, ENDLESS_TARGET, era, years, godName, has, trait, coastal, isBeast, hasArt, wonderHolder, riteDomains, actionCost, maxHexes, maxActions, ordersFor, budget, actionsFor, checkOrder, addOrder, findClashes, rollOff, hasPact, makePact, breakPact, resolveRound, AMBITION_MEASURE, longGame, ambitionSteps, ambitions, previewOrder, LEGEND_TEXT, legendName, defense, fullMoon, hasBuilding, buildingWeights, devotion, deedWeights, rollEvent, nextPhase, scores, endAge, claimPaths, checkVictory };
 })();
 M.ai = (() => {
 // AI gods for solo play (PD section 8): hidden domains, a 2+1 action split from the domain priority table,
@@ -2904,7 +2954,9 @@ const home = (p) => AI_STRATEGY[p.domains[0]].terrain;
 const nearWater = (w, c) => isLand(c) && (c.river || neighbors(w, c.i).some((n) => w.cells[n].water === 'ocean'));
 const favored = (w, p, c) => BIOMES[c.biome].terrain === home(p) || (home(p) === 'mountain' && c.relief !== 'lowland') || (home(p) === 'island' && nearWater(w, c));
 
+// A god with a Claim on an early win is the leader, whatever its Divine Power.
 function leader(g) {
+  if (g.claims?.length) return g.claims[0].id;
   const s = G.scores(g).sort((a, b) => b.power - a.power);
   if (s.length < 2) return null;
   const [top, next] = s;
@@ -3126,7 +3178,7 @@ function planTurn(g, pid) {
   if (g.round >= 2 && rng.die(4) === 1) tryIntent(x, 'inspire');
   if (g.round >= 2 && x.own.length >= 2 && !g.legends.some((l) => l.alive && l.god === pid && !l.unbidden) && rng.die(6) <= 2) tryIntent(x, 'legend');
   const lead = leader(g);
-  if (lead !== null && lead !== pid) tryIntent(x, 'attackLeader');
+  if (lead !== null && lead !== pid && tryIntent(x, 'attackLeader') && g.claims?.length) tryIntent(x, 'attackLeader');
   while (used() < spend) {
     const d = slots[used()] || p.domains[0];
     if (![...plan(x, d), ...FALLBACK].some((name) => tryIntent(x, name, d))) break;
@@ -3504,10 +3556,10 @@ return { FEATURE, MARK, visibleFeature, renderMap, swatch, FEATURE_NOTE, MAP_KEY
 })();
 M.wiki = (() => {
 // The in-game wiki: every rule a player can look up, built from the rules tables so it changes when they do.
-const { DOMAINS, DOMAIN_INFO, DOMAIN_POWERS, UNCLAIMED_EFFECTS, NATURAL_DOMAINS, PEOPLE_TRAITS, PEOPLE_TRAIT_COUNT, RACES, ARTIFACT_EFFECTS, ANCIENT_ARTIFACTS, RELIC_TYPES, CURSE_TEXT, CURSE_CHANCE,
+const { DOMAINS, DOMAIN_INFO, DOMAIN_POWERS, UNCLAIMED_EFFECTS, NATURAL_DOMAINS, PEOPLE_TRAITS, PEOPLE_TRAIT_COUNT, RACES, ARTIFACT_EFFECTS, ANCIENT_ARTIFACTS, VICTORIES, RELIC_TYPES, CURSE_TEXT, CURSE_CHANCE,
   ANCIENT_EVILS, AMBITIONS, AMBITION_POWER, ACTIONS, MAX_DOMAINS, LEGEND_KINDS, LEGEND_ROUNDS, EVENTS, EVENT_DECKS, WONDERS, WONDER_TEXT, BIOMES, RELIEF,
   BUILDINGS, MAX_BUILDINGS, CULT_ROUNDS, RACE_TRAITS, DEEDS, DEVOTION } = M.data;
-const { MAX_ACTIONS, MAX_HEXES, YEARS_PER_ROUND, ENDLESS_TARGET, LEGEND_TEXT, POWER, ART_FULL, DOMINANCE } = M.game;
+const { MAX_ACTIONS, MAX_HEXES, YEARS_PER_ROUND, ENDLESS_TARGET, LEGEND_TEXT, POWER, ART_FULL } = M.game;
 const { swatch, FEATURE, FEATURE_NOTE } = M.map;
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch]);
@@ -3540,9 +3592,11 @@ function wikiSections() {
       entry('Domains and thrones', p(`Each god holds 2 domains from the draft and may claim more empty thrones, up to ${MAX_DOMAINS} in all. Every domain no god holds is unclaimed, and its absence changes the world.`)),
     ] },
     { id: 'win', title: 'Win conditions', entries: [
-      entry('Dominance', p(`A god whose states cover ${Math.round(DOMINANCE * 100)}% of the land wins at once.`)),
-      entry('Most Divine Power', p('When the last round ends, the god with the most Divine Power wins.')),
-      entry('Endless age', p(`With no round limit, the age runs until a god wins by dominance, reaches ${ENDLESS_TARGET} Divine Power, or the table ends it after any round (the most Divine Power wins).`)),
+      entry('Claims', p('Every early win works the same way. A god that meets its condition at the end of a round claims it, and every god is told. If the god still meets it at the end of the next round, it wins. That gives the table one round to stop it, and every AI god turns on a claimant.')),
+      ...['hegemony', 'concord'].map((k) => entry(VICTORIES[k].name, p(`${VICTORIES[k].text} An early win, by Claim. Suits ${VICTORIES[k].suits}.`))),
+      entry('Most Divine Power', p('When the last round ends, the god with the most Divine Power wins. A tie goes to the god with more settlements, then more thrones, then more Ambition steps; if all are equal, the gods share the age.')),
+      entry('Endless age', p(`With no round limit, the age runs until a god wins early, claims ${ENDLESS_TARGET} Divine Power and still has it a round later, or the table ends it after any round (the most Divine Power wins).`)),
+      entry('Long games', p('In games of 15 rounds or more, and in an endless age, every Ambition has a 4th and 5th step, at 1.5 and 2 times its 3rd.')),
       entry('Earning Divine Power', `<ul>${[
         `${POWER.settlement} for each settlement`,
         `${POWER.state} for each state`,
@@ -3657,7 +3711,7 @@ function toMarkdown(g) {
       `- **Domain powers:** ${p.domains.map((d) => `${d}: ${DOMAIN_POWERS[d].passive}`).join(' ')}`,
       `- **Chosen people:** ${p.people?.name || p.followers || 'unknown'}${p.people?.race ? ` (${p.people.race})` : ''}${RACE_TRAITS[raceTrait(p.people?.race)] ? `. Racial trait: ${RACE_TRAITS[raceTrait(p.people.race)].name} (${RACE_TRAITS[raceTrait(p.people.race)].text})` : ''}${p.traits?.length ? `. Traits: ${p.traits.map((t) => `${PEOPLE_TRAITS[t].name} (${PEOPLE_TRAITS[t].text})`).join('; ')}` : ''}`,
       `- **Signature artifact:** ${p.artifact || `${p.godName}'s relic`}${RELIC_TYPES[p.artifactType] ? `, ${RELIC_TYPES[p.artifactType].name.toLowerCase()}` : ''}${ARTIFACT_EFFECTS[p.artifactEffect] ? ` (${ARTIFACT_EFFECTS[p.artifactEffect].name}: ${ARTIFACT_EFFECTS[p.artifactEffect].text})` : ''}`,
-      `- **Ambitions:** ${ambitions(g, p.id).map((a) => `${a.domain}, ${a.name} (${a.text.toLowerCase()}: ${a.steps.join(', ')}): ${a.reached} of 3 steps`).join('; ')}`,
+      `- **Ambitions:** ${ambitions(g, p.id).map((a) => `${a.domain}, ${a.name} (${a.text.toLowerCase()}: ${a.steps.join(', ')}): ${a.reached} of ${a.steps.length} steps`).join('; ')}`,
       `- **Divine Power:** ${s.power} (${s.settlements} settlements, ${s.states} states, ${s.artifacts} artifacts, ${s.wonders} wonders, ${s.legends} legends, ${s.evils} evils fought down, ${s.thrones} thrones claimed, ${s.ambition} from Ambitions, ${s.trade + s.domain + s.faith + s.favor} from trade, domains, faith and favor)`);
     if (p.lore) L.push('', p.lore);
     L.push('');
@@ -3727,7 +3781,7 @@ M.main = (() => {
 // The web player UI: lobby, domain draft, map vote, round loop and export. Hot-seat: one device is passed around.
 const G = M.game;
 const AI = M.ai;
-const { RELIC_TYPES, BUILDINGS, DEVOTION, AMBITIONS, AMBITION_POWER, ALIGNMENTS, ACTIONS, BIOMES, RELIEF, UNCLAIMED_EFFECTS, LEGEND_KINDS, DOMAIN_INFO, DOMAIN_POWERS, PEOPLE_TRAITS, PEOPLE_TRAIT_COUNT,
+const { RELIC_TYPES, VICTORIES, BUILDINGS, DEVOTION, AMBITIONS, AMBITION_POWER, ALIGNMENTS, ACTIONS, BIOMES, RELIEF, UNCLAIMED_EFFECTS, LEGEND_KINDS, DOMAIN_INFO, DOMAIN_POWERS, PEOPLE_TRAITS, PEOPLE_TRAIT_COUNT,
   ARTIFACT_EFFECTS, RACES, choicesFor, RACE_TRAITS, ALL_TRAITS, raceTrait } = M.data;
 const { renderMap, describeHex, hexFacts, MAP_KEY } = M.map;
 const { hexLabel } = M.world;
@@ -4155,7 +4209,7 @@ function renderPlay() {
       ${planning ? '' : `<div class="below">${scoreboard()}${chronicle()}</div>`}</section>
     <aside class="side">
       <header class="card tight roundbar"><h1 class="sr-only">Godstein, round ${g.round}</h1><div><strong>Round ${g.round}${g.rounds ? ` of ${g.rounds}` : ' (endless)'}</strong> · Years ${G.years(g.round)} · ${era[0].toUpperCase() + era.slice(1)} era · ${G.fullMoon(g) ? '<span aria-hidden="true">●</span> Full moon' : '<span aria-hidden="true">○</span> New moon'}
-        <span id="timer" class="timer" aria-live="off"></span></div>${phaseTracker()}</header>
+        <span id="timer" class="timer" aria-live="off"></span></div>${(g.claims || []).map((c) => `<p class="claim"><strong>${esc(g.players[c.id].godName)} claims ${esc(VICTORIES[c.path].name)}</strong>: ${esc(VICTORIES[c.path].claim)}. ${c.round === g.round ? 'Unless it is broken by the end of next round' : 'Unless it is broken by the end of this round'}, ${esc(g.players[c.id].godName)} wins.</p>`).join('')}${phaseTracker()}</header>
       <section class="card phase" id="phase">${phasePanel()}</section>
       <section class="card tight" id="hexinfo" aria-live="polite">${ui.selected === null ? '<p class="hint">Point at a hex to see what is there; click to select it.</p>' : hexCard(ui.selected)}</section>
       ${menu(`<button id="newgame" class="ghost">${g.watch ? 'Back to test results' : ui.confirmNew ? 'Really abandon this game?' : 'New game'}</button>`)}
@@ -4208,7 +4262,7 @@ function phasePanel() {
       return `<h2>What happened</h2><ul class="results">${(g.lastResults || []).map((t) => `<li>${esc(t)}</li>`).join('') || '<li>The gods rested.</li>'}</ul>
         <p class="row"><button class="primary" data-next>${g.rounds && g.round >= g.rounds ? 'End the Age of Gods' : `Begin round ${g.round + 1}`}</button>
         ${g.rounds ? '' : `<button id="endage">${ui.confirmEnd ? 'Really end it? The most Divine Power wins' : 'End the Age of Gods now'}</button>`}</p>
-        ${g.rounds ? '' : `<p class="hint">Endless age: it goes on until a god rules a quarter of the land, reaches ${G.ENDLESS_TARGET} Divine Power, or you end it.</p>`}`;
+        ${g.rounds ? '' : `<p class="hint">Endless age: it goes on until a god wins early, holds ${G.ENDLESS_TARGET} Divine Power for a round, or you end it.</p>`}`;
   }
   return '';
 }
@@ -4245,7 +4299,7 @@ function planningPanel() {
   const traits = allTraits.map((t) => ALL_TRAITS[t]?.name).filter(Boolean);
   return `<h2>${chip(p)} ${esc(p.godName)}: plan in secret</h2>
     <p class="hint">${esc(p.name)} · Domains: <strong>${p.domains.map(esc).join(' & ')}</strong>${p.chosen ? ` · Chosen people: ${esc(g.world.peoples.find((x) => x.id === p.chosen)?.name)}` : ''}${traits.length ? ` (${traits.map(esc).join(', ')})` : ''}</p>
-    <section class="ambitions" aria-label="Your Ambitions"><h3>Your Ambitions</h3><ul>${G.ambitions(g, pid).map((a) => `<li><strong>${esc(a.domain)}: ${esc(a.name)}.</strong> ${esc(a.text)}: <strong>${a.now}</strong>${a.next !== null ? ` of ${a.next} for the next step` : ', every step reached'}. <span class="hint">Steps ${a.steps.join(' / ')}, reached ${a.reached} of 3, +${AMBITION_POWER} Divine Power each.</span></li>`).join('')}</ul></section>
+    <section class="ambitions" aria-label="Your Ambitions"><h3>Your Ambitions</h3><ul>${G.ambitions(g, pid).map((a) => `<li><strong>${esc(a.domain)}: ${esc(a.name)}.</strong> ${esc(a.text)}: <strong>${a.now}</strong>${a.next !== null ? ` of ${a.next} for the next step` : ', every step reached'}. <span class="hint">Steps ${a.steps.join(' / ')}, reached ${a.reached} of ${a.steps.length}, +${AMBITION_POWER} Divine Power each.</span></li>`).join('')}</ul></section>
     <details><summary>Your powers</summary><ul class="powers">${p.domains.map((d) => `<li><strong>${esc(d)}.</strong> ${esc(DOMAIN_POWERS[d].passive)} <em>${esc(ACTIONS[DOMAIN_POWERS[d].action].name)}:</em> ${esc(ACTIONS[DOMAIN_POWERS[d].action].help)}</li>`).join('')}
       ${allTraits.map((t) => `<li><strong>${esc(ALL_TRAITS[t].name)}.</strong> ${esc(ALL_TRAITS[t].text)}</li>`).join('')}</ul></details>
     ${p.secrets.length ? `<details open><summary>Your secrets</summary><ul>${p.secrets.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></details>` : ''}
@@ -4346,7 +4400,7 @@ function scoreboard() {
   return `<section class="card tight"><h3>Divine Power</h3><table class="scores"><thead><tr><th scope="col">God</th><th scope="col">Power</th><th scope="col">Settl.</th><th scope="col">States</th><th scope="col" title="Divine Power from Ambition steps">Amb.</th><th scope="col" title="Devotion, 0 to 10: how the god's peoples feel about it">Dev.</th><th scope="col">Legacy</th><th scope="col">Land</th></tr></thead><tbody>
     ${g.players.map((p) => { const x = s[p.id]; const legacy = `${x.artifacts} artifacts, ${x.legends} legends, ${x.wonders} wonders, ${x.evils} evils fought down, ${x.thrones} thrones claimed; bonus power: Ambitions ${x.ambition}, trade ${x.trade}, domains ${x.domain}, faith ${x.faith}, favor ${x.favor}`;
       return `<tr><th scope="row">${chip(p)} ${esc(p.godName)}</th><td><span class="bar" style="--c:${p.color};--w:${(x.power / top) * 100}%">${x.power}</span></td><td>${x.settlements}</td><td>${x.states}</td><td>${x.ambition}</td><td>${devotionText(p)}</td><td title="${esc(legacy)}">${x.artifacts + x.legends + x.wonders + x.evils + x.thrones}</td><td>${Math.round(x.share * 100)}%</td></tr>`; }).join('')}
-    </tbody></table><p class="hint">A god whose states hold 25% of the land wins by dominance. Legacy counts artifacts, legends, wonders, evils fought down and thrones claimed (point at it for the full breakdown). Devotion of 8 or more (Fervent) gives a god's peoples 2 deeds a round; 3 or less (Restless) brings trouble; at 0 a town forsakes its god.</p></section>`;
+    </tbody></table><p class="hint">Early wins (Hegemony, Concord) are claimed for a round first: see the wiki. Legacy counts artifacts, legends, wonders, evils fought down and thrones claimed (point at it for the full breakdown). Devotion of 8 or more (Fervent) gives a god's peoples 2 deeds a round; 3 or less (Restless) brings trouble; at 0 a town forsakes its god.</p></section>`;
 }
 
 function chronicle() {

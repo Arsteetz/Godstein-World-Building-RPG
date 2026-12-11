@@ -52,7 +52,7 @@ These are draft base rules to build on. All numbers are first guesses to tune in
 | 0. Setup | Domain draft, swap pool and god sheets (about 30 minutes) | Pantheon, unclaimed domains, hidden thrones |
 | 1. World generation | The web player generates 3 candidate worlds; the Nature god picks one, or the players vote | Starting map, peoples and hidden ancient sites |
 | 2. Age of Gods | 8 to 10 rounds, or no limit in endless mode; each round is 50 in-world years | World history, states, artifacts, legends |
-| 3. End and scoring | After the last round, or at once when a god wins by dominance | A winner and a setting export |
+| 3. End and scoring | After the last round, or when a god's Claim to an early win holds for a round | A winner and a setting export |
 | Optional: campaign mode | D&D 5e in 1:1 time, with monthly god actions | Play inside the world the players built |
 
 ### Pacing and victory
@@ -63,19 +63,22 @@ A full game runs 4 to 6 hours and is played to a finish in one sitting.
 - **Rounds:** the lobby offers 8, 9 or 10 rounds, or no limit (endless). AI Player Mode takes any number from 0 (endless) to 60. If Time is unclaimed, the age runs 0 to 2 rounds longer than chosen (rolled after the draft; not in endless games). Each round takes 20 to 30 minutes in a group game.
 - **Timers:** group games time diplomacy (5 minutes by default) and planning (3 minutes by default); the lobby can change both or skip timers. Solo games have no timers.
 - **Eras:** the rounds split into early, middle and late thirds. Each era has its own event deck, and the stakes rise as the game goes on.
-- **End:** the game ends after the last round, or at once if a god wins by dominance. Endless games end as described below.
-- **Endless mode:** choose "No limit (endless)" under Rounds in the lobby. The Age of Gods goes on until a god rules a quarter of the land (dominance) or reaches **60 Divine Power**, or until a player clicks "End the Age of Gods now" after any round (it asks to confirm), in which case the god with the most Divine Power wins. Eras last 3 rounds each, and the game stays in the late era after round 6. An unclaimed Time doesn't roll the number of rounds. Autosave and save files carry a long game across sittings, which suits long solo worlds and growing a setting over several sessions.
+- **End:** the game ends after the last round, or when a god wins early by holding a Claim for a full round (see Victory). Endless games end as described below.
+- **Endless mode:** choose "No limit (endless)" under Rounds in the lobby. The Age of Gods goes on until a god wins early or claims **120 Divine Power** and still has it a round later, or until a player clicks "End the Age of Gods now" after any round (it asks to confirm), in which case the god with the most Divine Power wins. Eras last 3 rounds each, and the game stays in the late era after round 6. An unclaimed Time doesn't roll the number of rounds. Autosave and save files carry a long game across sittings, which suits long solo worlds and growing a setting over several sessions.
 
 ### Victory
 
-- **Dominance (built):** a god whose states cover a quarter of the world's land wins at once.
-- **Divine Power (built):** otherwise, the god with the most Divine Power after the last round wins.
-- **The god above all gods (endless mode only):** the first god to reach 60 Divine Power wins.
+- **Claims (built):** every early win works the same way. A god that meets its condition at the end of a round claims it, the claim is announced and shown under the round header, and if the god still meets it at the end of the next round, it wins. Every AI god treats a claimant as the leader and attacks it (twice if it can). If two claims hold at once, the higher Divine Power wins.
+- **Hegemony (built, replaces dominance):** hold 30% of all settlements in the world, independents included (at least 6, and 1.5 ÷ the number of gods when that is higher, so 50% with 3 gods), or a quarter of the land in your states. Suits War, Darkness and Travel.
+- **Concord (built):** rule 2 states, hold pacts with at least half the other gods (rounded up, at least 1), and suffer no attack on your lands by a god for 3 rounds. Suits Order, Peace and Commerce.
+- **Divine Power (built):** otherwise, the god with the most Divine Power after the last round wins. A tie goes to more settlements, then more thrones, then more Ambition steps; if all are equal, the gods share the age.
+- **The god above all gods (endless mode only):** claim 120 Divine Power and still have it at the end of the next round. (It was 60, but with Mortal Agency every endless game ended by round 9.)
+- **In AI test games (6 gods):** early wins end about 5% of 10-round games and 12% of 20-round games, and about half of all claims are broken. Endless games last 15 to 18 rounds.
 - **Faith, legacy and secret goals (not built yet):** followers already count toward Divine Power through faith, and artifacts, wonders and legends through their points. Separate win paths for them, and secret goals, are still to design. Ambitions (below) are public goals for each god based on its domains.
 
 ### Ambitions (as built)
 
-Each domain a god holds gives it an Ambition: one thing to grow, in 3 steps. A god scores **3 Divine Power for each step** it reaches, checked at the end of every round, and keeps a step once reached even if it later loses ground. A claimed third domain brings its Ambition too. Ambitions are open: they tell each player, and their rivals, what that god is playing for.
+Each domain a god holds gives it an Ambition: one thing to grow, in 3 steps (5 in games of 15 rounds or more and in endless games, the 4th and 5th at 1.5 and 2 times the 3rd). A god scores **3 Divine Power for each step** it reaches, checked at the end of every round, and keeps a step once reached even if it later loses ground. A claimed third domain brings its Ambition too. Ambitions are open: they tell each player, and their rivals, what that god is playing for.
 
 **Each round, in short:** read the omen and the threats on the map, check how far each Ambition has come, talk, then spend 3 actions on what moves an Ambition or protects it. On the planning screen, every order shows what it would bring if it works, for example "If it works: +2 Divine Power now · Commerce Ambition 4 → 5 (next step at 5), a step reached".
 
@@ -598,7 +601,7 @@ Campaign mode is optional and isn't part of the core game. After a game ends, th
 
 ## 12. Open questions
 
-- **Endless mode:** whether 60 Divine Power is the right target, whether the late-era deck should escalate in very long games, and whether ending the age in a group game should take a vote instead of one player's click.
+- **Endless mode:** whether 120 Divine Power is the right target, whether the late-era deck should escalate in very long games, and whether ending the age in a group game should take a vote instead of one player's click.
 - **Ties:** a tiebreaker for equal Divine Power at the end (for example, most settlements, then most thrones).
 - **Victory paths:** whether faith, legacy and per-god secret goals become separate ways to win, and their thresholds.
 - **Long games:** in 20-round AI games, Life and Order fall behind the other domains, and most gods finish every Ambition step, so Ambitions stop separating them. Options include more steps in long or endless games, or step targets that scale with the number of rounds.
@@ -607,6 +610,6 @@ Campaign mode is optional and isn't part of the core game. After a game ends, th
 - **Events:** a fuller event table for each era, and what reversed tarot cards would do if the tarot system replaces it.
 - **Council of the Gods:** how the vote and secret commitments work in the web player.
 - **Networked multiplayer:** the architecture comparison in section 9, plus fog of war and AI gods filling seats in a group game.
-- **AI-only test games:** dominance never ends an AI game, and part of each domain's win rate comes from how the AI picks its moves, so balance numbers from AI Player Mode need checking against human playtests.
+- **AI-only test games:** early wins end only a few AI games, and part of each domain's win rate comes from how the AI picks its moves, so balance numbers from AI Player Mode need checking against human playtests.
 - **Campaign mode:** how god results turn into 5e rules (cleric domains, divine intervention, artifacts and wonders in play), and how the Divine Council's voting and rule changes work.
 - **Hidden claims:** whether secret territory claims that all land on the same area need a rule beyond clashes.

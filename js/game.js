@@ -1,7 +1,7 @@
 // Game rules: setup, orders, simultaneous resolution, events and scoring. No DOM here.
 import { makeRng, hashString } from './rng.js';
 import { DOMAINS, NATURAL_DOMAINS, GOD_COLORS, BIOMES, RELIEF, ACTIONS, LEGEND_KINDS, EVENTS, EVENT_DECKS, MAX_DOMAINS, LEGEND_ROUNDS, ARTIFACT_EFFECTS, AMBITIONS, AMBITION_POWER,
-  BUILDINGS, MAX_BUILDINGS, CULT_ROUNDS, PEACEFUL, LEGEND_NAMES, DEVOTION, DEEDS, RELIC_TYPES, CURSE_CHANCE, relicType, raceTrait } from './data.js';
+  BUILDINGS, MAX_BUILDINGS, CULT_ROUNDS, PEACEFUL, LEGEND_NAMES, DEVOTION, DEEDS, VICTORIES, RELIC_TYPES, CURSE_CHANCE, relicType, raceTrait } from './data.js';
 import { generateWorld, neighbors, distance, isLand, hexLabel } from './world.js';
 
 export const MAX_ACTIONS = 3;
@@ -14,7 +14,11 @@ const RITE_ROLL = 4; // an ascension rite is answered on this or more (d6)
 export const ART_FULL = 2; // artifacts past this many are worth 1 Divine Power each, not 2
 // Base Divine Power per thing a god holds (scores() adds domain, trait and artifact bonuses). The wiki reads these too.
 export const POWER = { settlement: 1, state: 3, artifact: 2, landmark: 1, wonder: 2, legend: 3, deadLegend: 1, evil: 3, throne: 3, faithPer: 5 };
-export const DOMINANCE = 0.25; // share of the land in your states that wins at once
+// Hegemony: a share of all settlements (more with few gods, and at least MIN), or of the land in your states.
+export const HEGEMONY = { settlements: 0.3, perGod: 1.5, min: 6, land: 0.25 };
+export const hegemonyShare = (g) => Math.max(HEGEMONY.settlements, HEGEMONY.perGod / g.players.length);
+export const CONCORD = { states: 2, quiet: 3 }; // plus pacts with half the other gods
+export const concordPacts = (g) => Math.max(1, Math.ceil((g.players.length - 1) / 2));
 const FOREST = ['forest', 'taiga', 'jungle', 'swamp'];
 const WOODS = ['forest', 'taiga', 'jungle']; // what burns
 const COLD = ['tundra', 'taiga'];
@@ -121,7 +125,7 @@ export function chooseMap(g, seed) {
 }
 
 // rounds 0 = endless: the age runs until a god wins or the table ends it. Its eras last 3 rounds each, then stay late.
-export const ENDLESS_TARGET = 60;
+export const ENDLESS_TARGET = 120;
 const eraLength = (g) => (g.rounds ? g.rounds / 3 : 3);
 export const era = (g, round = g.round) => (round <= Math.ceil(eraLength(g)) ? 'early' : round <= Math.ceil(2 * eraLength(g)) ? 'middle' : 'late');
 export const years = (round) => `${(round - 1) * YEARS_PER_ROUND}–${round * YEARS_PER_ROUND}`;
@@ -421,6 +425,7 @@ export const resolveRound = playing((g) => {
   }
   for (const [hex, list] of beasts) fightBeast(g, hex, list, out, rng);
   endOfRound(g, out, rng);
+  stakeClaims(g, out);
   g.rng = rng.state();
   g.orders = {};
   g.clashes = [];
@@ -764,11 +769,16 @@ export const AMBITION_MEASURE = {
   Travel: (g, pid) => { const own = ownCells(g, pid); return Math.max(0, ...own.flatMap((a) => own.map((b) => distance(g.world, a.i, b.i)))); },
 };
 
+// Long games (15+ rounds, or endless) add a 4th and 5th step at 1.5 and 2 times the 3rd.
+export const longGame = (g) => !g.rounds || g.rounds >= 15;
+export const ambitionSteps = (g, steps) => (longGame(g) ? [...steps, Math.ceil(steps[2] * 1.5), steps[2] * 2] : steps);
+
 // Where a god stands on each of its Ambitions: the count now, the steps reached (kept once reached) and the next target.
 export function ambitions(g, pid) {
   const p = g.players[pid];
   return p.domains.map((d) => {
-    const a = AMBITIONS[d];
+    const a = { ...AMBITIONS[d] };
+    a.steps = ambitionSteps(g, a.steps);
     const now = AMBITION_MEASURE[d](g, pid);
     const reached = Math.max(p.ambitions?.[d] || 0, a.steps.filter((t) => now >= t).length);
     return { domain: d, ...a, now, reached, next: a.steps[reached] ?? null };
@@ -780,7 +790,7 @@ function checkAmbitions(g, out) {
     const was = p.ambitions[a.domain] || 0;
     if (a.reached <= was) continue;
     p.ambitions[a.domain] = a.reached;
-    out(`${godName(g, p.id)} reaches step ${a.reached} of 3 of the ${a.domain} Ambition, ${a.name} (${a.text.toLowerCase()}: ${a.steps[a.reached - 1]}). +${(a.reached - was) * AMBITION_POWER} Divine Power.`, 'ambition');
+    out(`${godName(g, p.id)} reaches step ${a.reached} of ${a.steps.length} of the ${a.domain} Ambition, ${a.name} (${a.text.toLowerCase()}: ${a.steps[a.reached - 1]}). +${(a.reached - was) * AMBITION_POWER} Divine Power.`, 'ambition');
   }
 }
 
@@ -2008,13 +2018,39 @@ export function endAge(g) {
 const TIEBREAKS = [['settlements', 'settlements'], ['thrones', 'thrones'], ['ambition', 'Ambition steps']];
 const rank = (a, b) => b.power - a.power || TIEBREAKS.reduce((d, [k]) => d || b[k] - a[k], 0);
 
-// Dominance ends the game early; faith, legacy and power are compared at the end.
+// Early wins. A god that meets a path at the end of a round claims it for all to see; if it still meets it at the end
+// of the next round, it wins. The table (and every AI god) has that round to stop it.
+export function claimPaths(g, s = scores(g)) {
+  const w = g.world;
+  const towns = w.cells.filter((c) => c.settlement).length;
+  return s.flatMap((x) => {
+    const paths = [];
+    if ((x.settlements >= HEGEMONY.min && x.settlements >= towns * hegemonyShare(g)) || x.share >= HEGEMONY.land) paths.push('hegemony');
+    if (g.round >= CONCORD.quiet && x.states >= CONCORD.states && pactCount(g, x.id) >= concordPacts(g)
+      && !(g.grudges || []).some((r) => r.on === x.id && r.by !== x.id && r.round > g.round - CONCORD.quiet)) paths.push('concord');
+    if (!g.rounds && x.power >= ENDLESS_TARGET) paths.push('legend');
+    return paths.map((path) => ({ id: x.id, path }));
+  });
+}
+
+function stakeClaims(g, out) {
+  const old = g.claims || [];
+  g.claims = claimPaths(g).map((c) => old.find((o) => o.id === c.id && o.path === c.path) || { ...c, round: g.round });
+  for (const c of g.claims) {
+    const v = VICTORIES[c.path];
+    if (c.round === g.round) out(`${godName(g, c.id)} claims ${v.name}: ${v.claim}. If it still holds at the end of next round, ${godName(g, c.id)} wins.`, 'claim');
+    else out(`${godName(g, c.id)} has held ${v.name} for a full round!`, 'claim');
+  }
+  for (const o of old.filter((o) => !g.claims.some((c) => c.id === o.id && c.path === o.path))) out(`${godName(g, o.id)}'s claim to ${VICTORIES[o.path].name} is broken.`, 'claim');
+}
+
 export function checkVictory(g) {
   const s = scores(g);
-  const dom = s.filter((x) => x.share >= DOMINANCE).sort((a, b) => b.share - a.share || rank(a, b))[0];
-  if (dom) return { id: dom.id, path: 'dominance', text: `${godName(g, dom.id)} rules a quarter of the land: victory by dominance!` };
+  if (!g.ended) {
+    const held = (g.claims || []).filter((c) => c.round < g.round).map((c) => ({ ...c, ...s[c.id] })).sort(rank)[0];
+    if (held) return { id: held.id, path: held.path, text: `${godName(g, held.id)} ${VICTORIES[held.path].win}` };
+  }
   const [best, next] = s.slice().sort(rank);
-  if (!g.rounds && best.power >= ENDLESS_TARGET) return { id: best.id, path: 'legend', text: `${godName(g, best.id)} reaches ${best.power} Divine Power and becomes the god above all gods!` };
   if (!g.ended && (!g.rounds || g.round < g.rounds)) return null;
   if (next && !rank(best, next)) {
     const tied = s.filter((x) => !rank(best, x)).map((x) => godName(g, x.id));
