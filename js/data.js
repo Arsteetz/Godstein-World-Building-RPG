@@ -253,6 +253,9 @@ export const VICTORIES = {
   faith: { name: 'Faith', suits: 'Life, Spirit, Nature, Moon', claim: 'its peoples live on 15% of the land, it holds 3 temples, and its Devotion is 8 or more',
     text: 'Have your peoples (settlements and tribes) on 15% of the land, hold 3 temples, and keep Devotion at 8 or more.',
     win: 'keeps the Faith for a full round: the peoples of the world sing one god\'s name!' },
+  wonders: { name: 'Wonders of the world', suits: 'Knowledge, Arcana, Travel', claim: 'it holds 4 wonders at once',
+    text: 'Hold 4 wonders at once (a settlement on or next to each).',
+    win: 'holds 4 wonders for a full round: the marvels of the world are its own!' },
   legend: { name: 'Divine Power', suits: 'Everyone', claim: 'it has reached the Divine Power that ends an endless age',
     text: 'In an endless age, reach the Divine Power target and keep it for a round. In a game with a set length, the most Divine Power after the last round wins.',
     win: 'holds the Divine Power target for a full round and becomes the god above all gods!' },
@@ -292,7 +295,9 @@ export const RELIEF = {
 
 export const WONDERS = ['Weather Stone', 'Fountain of Youth', 'Healing Gardens', 'Dream Grove', 'Arcane Well',
   'World Tree', 'Mountain at the Center of the World', 'River of the Dead', 'Bridge of Judgment', 'Hidden Kingdom',
-  'Navel of the World', 'Hall of the Fallen', 'Fields of the Blessed', 'Well of Wisdom'];
+  'Navel of the World', 'Hall of the Fallen', 'Fields of the Blessed', 'Well of Wisdom',
+  'Garden of Golden Fruit', 'Drowned City', 'Palace Under the Sea', 'City of Gold', 'Lake of the Moon\'s Birth',
+  'Gate of the Rising Sun', 'Ring of Standing Stones', 'Halls of the Hollow Earth', 'Mill of Plenty'];
 // A map gets this many wonders, plus 1 for every 2 gods, drawn from WONDERS. Each stands on its own kind of site (world.js).
 export const WONDER_BASE = 5;
 // Ambitions: each domain's goal in 3 steps. A god scores AMBITION_POWER for every step it reaches, and keeps a step once reached.
@@ -347,6 +352,15 @@ export const WONDER_TEXT = {
   'Hall of the Fallen': 'Your attacks on hexes within 3 get +1, and you gain 1 Divine Power whenever you lose a settlement within 3 hexes.',
   'Fields of the Blessed': 'Your legends that died within 3 hexes are worth 1 more Divine Power.',
   'Well of Wisdom': 'Each round you learn where one hidden thing lies.',
+  'Garden of Golden Fruit': 'Every 3 rounds it bears a golden fruit, a regalia relic, while none of its fruit is left. A guardian serpent lairs beside it.',
+  'Drowned City': 'The first god to hold it raises an ancient relic from the deep. A cataclysm never sinks your settlements within 3 hexes.',
+  'Palace Under the Sea': 'Storms spare all your coastal settlements, and once a game the palace gives its holder a jewel relic.',
+  'City of Gold': 'Worth 4 Divine Power instead of 2, but every god gets +1 to attacks on settlements within 1 hex of it.',
+  'Lake of the Moon\'s Birth': 'Within 3 hexes, every round counts as a full moon for your attacks.',
+  'Gate of the Rising Sun': 'Each round it reveals hidden things within 3 hexes to everyone, and your attacks on evils, monsters, rifts and would-be gods within 3 hexes get +2.',
+  'Ring of Standing Stones': 'Its hex and the hexes around it are ley lines, and your landmarks within 3 hexes are worth 1 more Divine Power.',
+  'Halls of the Hollow Earth': 'You may settle mountains within 3 hexes, and your settlements on mountains or hills within 3 hexes get +1 defense.',
+  'Mill of Plenty': '+1 Divine Power each round. If two gods have settlements beside it, it grinds salt instead: both lose a wall each round.',
 };
 // Where each wonder's idea comes from. The game uses only the generic names, with no gods or figures from living faiths.
 export const WONDER_LORE = {
@@ -359,6 +373,15 @@ export const WONDER_LORE = {
   'Hall of the Fallen': 'Valhalla (Norse)',
   'Fields of the Blessed': 'Elysium and the Fortunate Isles (Greek)',
   'Well of Wisdom': 'Mímisbrunnr (Norse), the Well of Segais (Irish)',
+  'Garden of Golden Fruit': 'the Garden of the Hesperides (Greek)',
+  'Drowned City': 'Atlantis (Greek), Ys (Breton), Kitezh (Russian)',
+  'Palace Under the Sea': 'Ryūgū-jō (Japanese)',
+  'City of Gold': 'El Dorado (Muisca), Paititi (Inca), the Seven Cities of Gold',
+  'Lake of the Moon\'s Birth': 'the sun and moon rising from Lake Titicaca (Inca)',
+  'Gate of the Rising Sun': 'Fusang (Chinese), the Benben mound (Egyptian)',
+  'Ring of Standing Stones': 'stone circles in British and Breton folklore',
+  'Halls of the Hollow Earth': 'Agartha (19th-century legend)',
+  'Mill of Plenty': 'the Sampo (Finnish), Grótti (Norse)',
 };
 
 export const ANCIENT_ARTIFACTS = ['the Shattered Crown', 'the Ninth Key', 'a Starmetal Blade', 'the Drowned Bell', 'the Mirror of Ages',

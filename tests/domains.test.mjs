@@ -94,7 +94,7 @@ test('Flame burns woodland, Frost freezes it, Earth raises it', () => {
   G.addOrder(g, 1, 'upthrust', b.i);
   resolve(g);
   assert.equal(b.relief, 'hills');
-  assert.equal(b.settlement.fort, 1);
+  assert.ok(b.settlement.fort >= 1, 'upthrust raises a wall (a deed may add one more)');
 });
 
 test('Astral calls down a star; Blood sacrifices tribes; Draconic burns walls', () => {

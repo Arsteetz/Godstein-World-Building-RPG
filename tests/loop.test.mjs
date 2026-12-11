@@ -35,7 +35,7 @@ test('a first settlement never wakes an evil, and a woken evil strikes only from
 });
 
 test('a razed home carries the signature artifact to the god\'s nearest settlement', () => {
-  const g = setup('relic');
+  const g = setup('relic', [['Twilight', 'Peace']]); // Twilight held: no dusk raid razes the home before the evil does
   const [a, b] = flat(g);
   G.addOrder(g, 0, 'settle', a.i, 'Home');
   resolve(g);

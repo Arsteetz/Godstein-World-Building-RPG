@@ -72,6 +72,7 @@ A full game runs 4 to 6 hours and is played to a finish in one sitting.
 - **Hegemony (built, replaces dominance):** hold 30% of all settlements in the world, independents included (at least 6, and 1.5 ÷ the number of gods when that is higher, so 50% with 3 gods), or a quarter of the land in your states. Suits War, Darkness and Travel.
 - **Concord (built):** rule 2 states, hold pacts with at least half the other gods (rounded up, at least 1), and suffer no attack on your lands by a god for 3 rounds. Suits Order, Peace and Commerce.
 - **Faith (built):** have your peoples (settlements and tribes) on 15% of the land (10% ended most 20-round test games), hold 3 temples, and keep Devotion at 8 or more. Suits Life, Spirit, Nature and Moon.
+- **Wonders of the world (built):** hold 4 wonders at once. Suits Knowledge, Arcana and Travel.
 - **Divine Power (built):** otherwise, the god with the most Divine Power after the last round wins. A tie goes to more settlements, then more thrones, then more Ambition steps; if all are equal, the gods share the age.
 - **The god above all gods (endless mode only):** claim 120 Divine Power and still have it at the end of the next round. (It was 60, but with Mortal Agency every endless game ended by round 9.)
 - **In AI test games (6 gods):** early wins end about 5% of 10-round games and 12% of 20-round games, and about half of all claims are broken. Endless games last 15 to 18 rounds.
@@ -342,7 +343,7 @@ If Death is unclaimed, The Dead Walk joins every deck. If Astral is unclaimed, P
 
 ### Wonders
 
-**Wonder list:** 14 wonders: the 5 starters (Weather Stone, Fountain of Youth, Healing Gardens, Dream Grove, Arcane Well) and 9 drawn from world myth. A map gets 5 wonders plus 1 for every 2 gods (8 with 6 gods), drawn at random, and each myth wonder stands only on its own kind of site. The game uses generic names only, and the wiki says where each idea comes from. A wonder is hidden until a people settles on it (or next to it, with Knowledge or Loremasters) or a god reveals it, and it works for, and is worth 2 Divine Power to, the god with a settlement on it or next to it, so wonders are worth fighting over.
+**Wonder list:** 23 wonders: the 5 starters (Weather Stone, Fountain of Youth, Healing Gardens, Dream Grove, Arcane Well) and 18 drawn from world myth. A map gets 5 wonders plus 1 for every 2 gods (8 with 6 gods), drawn at random, and each myth wonder stands only on its own kind of site. The game uses generic names only, and the wiki says where each idea comes from. A wonder is hidden until a people settles on it (or next to it, with Knowledge or Loremasters) or a god reveals it, and it works for, and is worth 2 Divine Power to, the god with a settlement on it or next to it, so wonders are worth fighting over.
 
 | Wonder | Effect for the god holding it |
 | --- | --- |
@@ -360,6 +361,15 @@ If Death is unclaimed, The Dead Walk joins every deck. If Astral is unclaimed, P
 | Hall of the Fallen (site: hills; from Valhalla (Norse)) | Its attacks on hexes within 3 get +1, and it gains 1 Divine Power whenever it loses a settlement within 3 hexes. |
 | Fields of the Blessed (site: grassland or savanna; from Elysium, the Fortunate Isles) | Its legends that died within 3 hexes are worth 1 more Divine Power. |
 | Well of Wisdom (site: beside a lake; from Mímisbrunnr, the Well of Segais) | Each round it learns where one hidden thing lies. |
+| Garden of Golden Fruit (site: grassland; from the Garden of the Hesperides) | Every 3 rounds it bears a golden apple (a regalia relic with the Crown effect) while none of its fruit is left. A guardian serpent lairs beside it from the start. |
+| Drowned City (site: coast; from Atlantis, Ys, Kitezh) | The first god to hold it raises an ancient relic. A cataclysm never sinks the holder's settlements within 3 hexes. |
+| Palace Under the Sea (site: beside a reef; from Ryūgū-jō) | Storms spare all the holder's coastal settlements; once a game it gives a jewel relic. |
+| City of Gold (site: jungle; from El Dorado, Paititi) | Worth 4 Divine Power instead of 2, but every god gets +1 to attacks on settlements within 1 hex of it. |
+| Lake of the Moon's Birth (site: beside a lake; from Lake Titicaca (Inca)) | Within 3 hexes, every round counts as a full moon for the holder's attacks. |
+| Gate of the Rising Sun (site: east coast; from Fusang, the Benben mound) | Reveals hidden things within 3 hexes to all each round; the holder's attacks on evils, monsters, rifts and would-be gods within 3 hexes get +2. |
+| Ring of Standing Stones (site: grassland or tundra; from British and Breton stone circles) | Its hex and the hexes around it are ley lines; the holder's landmarks within 3 hexes are worth 1 more Divine Power. |
+| Halls of the Hollow Earth (site: mountains; from Agartha) | The holder may settle mountains within 3 hexes, and its settlements on mountains or hills there get +1 defense. |
+| Mill of Plenty (site: river; from the Sampo, Grótti) | +1 Divine Power a round; if two gods have settlements beside it, it grinds salt and both lose a wall a round. |
 
 Knowledge about a wonder can be split between gods: one god learns where it is and another learns what it does, which creates bargaining.
 
