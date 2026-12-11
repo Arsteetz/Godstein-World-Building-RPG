@@ -4,7 +4,7 @@ Dec 11, 2026 · @Andrew
 
 ## What changed since the Dec 10 draft
 
-This version brings the definition in line with the first playable web player (pull requests 1 to 7) and adds the domain reference in section 3.
+This version brings the definition in line with the first playable web player (pull requests 1 to 8) and adds the domain reference in section 3.
 
 - **Web player built:** a browser-only, hot-seat player that opens straight from a file, with autosave, save files and a setting export (sections 9 and 2).
 - **Solo mode built:** one player against 2 to 5 AI gods, with no timers (section 8).
@@ -13,7 +13,7 @@ This version brings the definition in line with the first playable web player (p
 - **God creation in 3 steps:** keep 2 of 3 cards, a secret swap from the pool of discards (shared picks are lost to the world as hidden thrones), then the chosen-people and artifact builders (section 3).
 - **Domains do things:** every domain has a passive, a unique action and an unclaimed effect; the full list is in section 3.
 - **Legends, artifacts, evils and thrones have rules:** legends act each round, every artifact has one effect, gods can attack an awakened evil together, and empty thrones can be claimed three ways (sections 3, 5, 6 and 7).
-- **Endless mode (built in pull request 8, awaiting merge):** a game with no round limit, plus playtest fixes to lairs, civil war and domain actions (sections 2, 4 and 7).
+- **Endless mode:** a game with no round limit, plus playtest fixes to lairs, civil war and domain actions (sections 2, 4 and 7).
 - **Resolved questions moved out:** initiative, the end of the Braunstein, how players choose domains, the domain list and how chosen peoples work. Their answers now live in the sections they belong to.
 
 ## 1. Overview
@@ -51,7 +51,7 @@ These are draft base rules to build on. All numbers are first guesses to tune in
 | --- | --- | --- |
 | 0. Setup | Domain draft, swap pool and god sheets (about 30 minutes) | Pantheon, unclaimed domains, hidden thrones |
 | 1. World generation | The web player generates 3 candidate worlds; the Nature god picks one, or the players vote | Starting map, peoples and hidden ancient sites |
-| 2. Age of Gods | 8 to 10 rounds, or no limit in endless mode (pull request 8); each round is 50 in-world years | World history, states, artifacts, legends |
+| 2. Age of Gods | 8 to 10 rounds, or no limit in endless mode; each round is 50 in-world years | World history, states, artifacts, legends |
 | 3. End and scoring | After the last round, or at once when a god wins by dominance | A winner and a setting export |
 | Optional: campaign mode | D&D 5e in 1:1 time, with monthly god actions | Play inside the world the players built |
 
@@ -64,7 +64,7 @@ A full game runs 4 to 6 hours and is played to a finish in one sitting.
 - **Timers:** group games time diplomacy (5 minutes by default) and planning (3 minutes by default); the lobby can change both or skip timers. Solo games have no timers.
 - **Eras:** the rounds split into early, middle and late thirds. Each era has its own event deck, and the stakes rise as the game goes on.
 - **End:** the game ends after the last round, or at once if a god wins by dominance. Endless games end as described below.
-- **Endless mode (pull request 8, awaiting merge):** choose "No limit (endless)" under Rounds in the lobby. The Age of Gods goes on until a god rules a quarter of the land (dominance) or reaches **60 Divine Power**, or until a player clicks "End the Age of Gods now" after any round (it asks to confirm), in which case the god with the most Divine Power wins. Eras last 3 rounds each, and the game stays in the late era after round 6. An unclaimed Time doesn't roll the number of rounds. Autosave and save files carry a long game across sittings, which suits long solo worlds and growing a setting over several sessions.
+- **Endless mode:** choose "No limit (endless)" under Rounds in the lobby. The Age of Gods goes on until a god rules a quarter of the land (dominance) or reaches **60 Divine Power**, or until a player clicks "End the Age of Gods now" after any round (it asks to confirm), in which case the god with the most Divine Power wins. Eras last 3 rounds each, and the game stays in the late era after round 6. An unclaimed Time doesn't roll the number of rounds. Autosave and save files carry a long game across sittings, which suits long solo worlds and growing a setting over several sessions.
 
 ### Victory
 
@@ -115,7 +115,7 @@ Each round covers **50 in-world years (400 to 500 years of history in a full gam
 | Raise a legend | 2 | A hero, builder, prophet or tyrant for 3 rounds (section 5). |
 | Claim the throne | 1 | Take a known empty throne on or next to one of your settlements (section 3). |
 | Ascension rite | 3 | Your whole turn, in a settlement holding one of your artifacts or living legends: claim an unclaimed domain (section 3). |
-| Domain action | 1 | Each held domain adds its own action (section 3). Pull request 8: the same domain action can't be ordered twice on one hex in a round (a War warhost can). |
+| Domain action | 1 | Each held domain adds its own action (section 3). The same domain action can't be ordered twice on one hex in a round (a War warhost can). |
 | Something creative | 1 | Anything else, written out. The table rules on what it does. |
 
 **Combat:** an attack rolls a d6 (a d10 for a Chaos god), adds its strength (1 per attack, a War warhost counts 2), +1 if one of the attacker's settlements is next to the target, and every bonus that applies. The defender rolls a d6 and adds its defense: biome, relief, walls, +1 on a river, and its bonuses. The attacker wins on a higher total, takes the settlement, knocks its walls to 0, captures its artifacts, and kills any legend there. Attacking a god you hold a pact with breaks the pact.
@@ -179,7 +179,7 @@ Each domain has a **passive**, a **unique action** (1 action, only for a god who
 | ❦ Knowledge | Lore, secrets and discovery | Your settlements uncover wonders, ruins and thrones within 1 hex. | **Seek lore:** learn in secret where the 2 nearest hidden wonders, thrones or evils lie, and explore ruins in the hex. | Secrets stay buried: prophets fall silent. |
 | ❀ Life | Birth, growth and healing | Your peoples spread every round, and plague never razes your settlements. | **Bloom:** your people fill every free land hex around your settlement, and it gains a wall. | Peoples grow slowly: spawning a people costs 1 extra action. |
 | ☀ Light | Sun, truth and revelation | +2 to attacks on evils, monsters, would-be gods and gods of Darkness, Death or Infernal. | **Dawn:** reveal every hidden wonder, ruin, throne and evil within 3 hexes, to everyone. | The world lies in shadow: settlements of Darkness, Death and Infernal gods get +1 defense. |
-| ❧ Nature | Wild lands, beasts and the shape of the world | You pick the world. Your settlements in forest, taiga, jungle and swamp get +1 defense; settling jungle costs no extra. | **Loose the beasts:** a beast lair rises on empty land and batters settlements that aren't yours (see lairs in section 7). | Terrain is wild: a beast lair appears in the wilds each round (2 to 3 hexes from the nearest town, with pull request 8). |
+| ❧ Nature | Wild lands, beasts and the shape of the world | You pick the world. Your settlements in forest, taiga, jungle and swamp get +1 defense; settling jungle costs no extra. | **Loose the beasts:** a beast lair rises on empty land and batters settlements that aren't yours (see lairs in section 7). | Terrain is wild: a beast lair appears in the wilds each round (2 to 3 hexes from the nearest town). |
 | ⚜ Order | Law, oaths and pacts | Each of your states is worth 2 more Divine Power. | **Proclaim the law:** a state claims all land within 2 hexes of your settlement. | No law binds the gods: even gods sworn to keep pacts may break them (on a 6). |
 | ☮ Peace | Harmony, treaties and rest | Your settlements get +1 defense for each pact you hold (up to +2). | **Broker a peace:** swear a pact at once with the god of a settlement; you both gain 1 Divine Power. | Every round starts with a border clash: two gods' nearest settlements skirmish, and the loser loses a wall (or 1 Divine Power). |
 | ◉ Prophecy | Omens, fate and foresight | You learn what next round's event is and where it strikes. | **Ward against fate:** the next harm from an event, evil, beast or storm to your settlement is turned aside. | Fate runs unchecked: each round has a 1 in 3 chance of a second event. |
@@ -271,7 +271,7 @@ The web player generates a new world on a hex grid for every game. The same seed
 | Middle | Plague, Eruption, Civil War, A Godlike Being, Monster Invasion, A Prophet Speaks, Planar Rift, A New People Arises |
 | Late | Cataclysm, The Seals Weaken, A Godlike Being, Civil War, Eruption, Plague, Monster Invasion |
 
-If Death is unclaimed, The Dead Walk joins every deck. Monster hordes and undead hosts make a lair that batters settlements until it is driven out (section 7). Civil War splits the largest state; with pull request 8, only a state of 4 or more settlements can split.
+If Death is unclaimed, The Dead Walk joins every deck. Monster hordes and undead hosts make a lair that batters settlements until it is driven out (section 7). Civil War splits the largest state, if it has 4 or more settlements.
 
 ### Wonders
 
@@ -290,7 +290,7 @@ Chosen peoples exist as tribes or as states, and the web player draws state bord
 - **Tribes:** a people starts as settlements and scattered tribes with no borders.
 - **Founding a state:** a god spends an action in one of its settlements to unite every settlement of its within reach (3 hexes, chained) into a state. The state claims the land around each member settlement, gets a capital, and is worth 3 Divine Power.
 - **Growth:** new settlements within 2 hexes of a state join it. Order can claim more land with Proclaim the law.
-- **Civil war:** the Civil War event splits the largest state in two, and the breakaway half becomes independent. With pull request 8, a state needs 4 or more settlements to split.
+- **Civil war:** the Civil War event splits the largest state in two, and the breakaway half becomes independent. A state needs 4 or more settlements to split.
 - **Collapse:** a state that loses its capital breaks back into tribes.
 - **Not built yet:** merging two states, and civil wars caused by a state growing too large or followers divided between rival gods.
 - **Independent states:** settlements with no god stay neutral; gods can conquer them or win them over.
@@ -330,7 +330,7 @@ Ancient evils are threats older than the gods that make the gods choose between 
 - **Fighting it together:** gods who attack the same evil in a round add their attack rolls together, and it doesn't count as a clash. The evil defends with a d6 + 2 + its threat. If the gods win, it is sealed again and every god who fought gains 3 Divine Power. If they lose, the strike still wounds it, lowering its threat by half the attackers' total strength.
 - **Free riders:** a god who holds back keeps its actions for its own plans, but the evil may raze its towns next, and only the gods who fought score.
 - **Would-be gods:** see Empty thrones in section 3.
-- **Monsters and beast lairs:** monster hordes, undead hosts, demon hordes and beast lairs batter settlements until a god drives them out (defense d6 + 2). As merged, a lair strikes the weakest settlement next to it every round. With pull request 8, it strikes about every other round (on a 4+) at the weakest settlement within 2 hexes, and wild lairs from an unclaimed Nature rise 2 to 3 hexes from a town instead of right beside one.
+- **Monsters and beast lairs:** monster hordes, undead hosts, demon hordes and beast lairs batter settlements until a god drives them out (defense d6 + 2). A lair strikes about every other round (on a 4+ on a d6) at the weakest settlement within 2 hexes, and wild lairs from an unclaimed Nature rise 2 to 3 hexes from a town, not right beside one.
 - **Council of the Gods (not built yet):** a pop-up where every god must agree on a response when an evil wakes (fight it, seal it, appease it or give it territory) and secretly commits actions or power to it.
 - **Solo play:** AI gods fight any evil or would-be god within 4 hexes of their lands, and Light and Twilight gods commit twice.
 
@@ -372,7 +372,7 @@ The game is browser-only: there is nothing to install, and it plays in any moder
 
 **Screens:**
 
-- **Lobby:** group or solo, players, AI gods, rounds (8, 9, 10, or no limit with pull request 8) and timers.
+- **Lobby:** group or solo, players, AI gods, rounds (8, 9, 10 or no limit) and timers.
 - **Draft:** keep 2, the swap pool, then the god sheet with the people and artifact builders.
 - **Map choice:** 3 candidate worlds, with a reroll.
 - **Main game:** the map, your god and powers, the round's event, diplomacy, planning and results.
