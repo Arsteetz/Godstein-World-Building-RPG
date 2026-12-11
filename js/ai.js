@@ -3,7 +3,7 @@
 import { makeRng } from './rng.js';
 import * as G from './game.js';
 import { RELIC_TYPES, AI_STRATEGY, FRIENDLY_PAIRS, RIVAL_PAIRS, PACT_KEEPERS, PACT_BREAKERS, AI_GOD_NAMES, AI_EPITHETS, ALIGNMENTS, BIOMES, ACTIONS,
-  DOMAIN_POWERS, RACES, PEOPLE_TRAITS, ARTIFACT_EFFECTS, PEOPLE_TRAIT_COUNT, MAX_DOMAINS, MAX_BUILDINGS, choicesFor } from './data.js';
+  DOMAIN_POWERS, RACES, PEOPLE_TRAITS, ARTIFACT_EFFECTS, PEOPLE_TRAIT_COUNT, MAX_DOMAINS, maxBuildings, choicesFor } from './data.js';
 import { neighbors, distance, isLand } from './world.js';
 
 const FALLBACK = ['settle', 'fortify', 'state', 'landmark'];
@@ -144,12 +144,17 @@ const nearWater = (w, c) => isLand(c) && (c.river || neighbors(w, c.i).some((n) 
 const favored = (w, p, c) => BIOMES[c.biome].terrain === home(p) || (home(p) === 'mountain' && c.relief !== 'lowland') || (home(p) === 'island' && nearWater(w, c));
 
 // A god with a Claim on an early win is the leader, whatever its Divine Power.
+// Scores don't change while the gods plan, so the leader is worked out once a phase, not once a god.
+const leaders = new WeakMap();
 export function leader(g) {
   if (g.claims?.length) return g.claims[0].id;
+  const key = `${g.round}:${g.phase}`, hit = leaders.get(g);
+  if (g.phase === 'planning' && hit?.key === key) return hit.id;
   const s = G.scores(g).sort((a, b) => b.power - a.power);
-  if (s.length < 2) return null;
   const [top, next] = s;
-  return top.power >= 4 && top.power - next.power >= 3 && top.power >= next.power * 1.5 ? top.id : null;
+  const id = next && top.power >= 4 && top.power - next.power >= 3 && top.power >= next.power * 1.5 ? top.id : null;
+  leaders.set(g, { key, id });
+  return id;
 }
 
 function context(g, pid, rng) {
@@ -242,7 +247,7 @@ const INTENTS = {
   // Blesses the building its people lean toward most, in an older town with room.
   inspire: (x) => {
     const best = (c) => Object.entries(G.buildingWeights(x.g, x.pid, c)).sort((a, b) => b[1] - a[1])[0];
-    return { type: 'inspire', cands: x.own.filter((c) => (c.settlement.buildings || []).length < MAX_BUILDINGS && c.settlement.founded <= x.g.round - 1),
+    return { type: 'inspire', cands: x.own.filter((c) => (c.settlement.buildings || []).length < maxBuildings(c.settlement) && c.settlement.founded <= x.g.round - 1),
       goal: (c) => best(c)[1] - (c.settlement.buildings || []).length * 2, detail: (c) => best(c)[0] };
   },
   attackMonster: (x) => attack(x, x.own.length ? x.w.cells.filter((c) => G.isBeast(c) && x.dist(c.i) <= 6) : []),
