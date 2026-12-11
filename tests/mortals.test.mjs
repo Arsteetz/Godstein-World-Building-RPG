@@ -80,6 +80,8 @@ test('an archmage wards its home, founds a magic school and leaves a staff', () 
   assert.match(out, /archmage, Quill, rises/);
   assert.match(out, /founds a magic school/);
   assert.ok(home.settlement.buildings.includes('school'));
+  const quill = g.legends.find((l) => l.name === 'Quill');
+  quill.born = quill.dies - 1; // too short a span to ascend as a demigod
   for (let k = 0; k < 4; k++) resolve(g);
   assert.ok(g.artifacts.some((a) => a.name === 'the Staff of Quill' && a.hex === home.i));
 });

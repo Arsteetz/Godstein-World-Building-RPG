@@ -104,6 +104,7 @@ test('gods attacking the same awake evil fight together, and a failed strike wou
 
 test('legends act every round, and artifacts carry their effect', () => {
   const g = setup('legend');
+  g.unclaimed = []; // no Twilight raids or Psychic madness to cut the legend short
   const land = flat(g);
   const home = town(g, 0, land[0], 0);
   const monster = neighbors(g.world, home.i).map((n) => g.world.cells[n]).find((c) => isLand(c) && !c.settlement);
@@ -121,6 +122,7 @@ test('legends act every round, and artifacts carry their effect', () => {
 
 test('a legend raised among tribes makes its home in the nearest settlement and lives out its rounds', () => {
   const g = setup('legend-tribe');
+  g.unclaimed = []; // no Twilight raids or Psychic madness to cut the legend short
   const land = flat(g);
   const home = town(g, 0, land[0], 0);
   g.players[0].chosen = 'humans-north';

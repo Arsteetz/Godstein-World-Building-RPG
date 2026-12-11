@@ -73,6 +73,7 @@ A full game runs 4 to 6 hours and is played to a finish in one sitting.
 - **Concord (built):** rule 2 states, hold pacts with at least half the other gods (rounded up, at least 1), and suffer no attack on your lands by a god for 3 rounds. Suits Order, Peace and Commerce.
 - **Faith (built):** have your peoples (settlements and tribes) on 15% of the land (10% ended most 20-round test games), hold 3 temples, and keep Devotion at 8 or more. Suits Life, Spirit, Nature and Moon.
 - **Wonders of the world (built):** hold 4 wonders at once. Suits Knowledge, Arcana and Travel.
+- **Apotheosis (built):** be the patron of 3 lesser powers at once, or of a demigod risen from one of your own legends (see Lesser powers). Suits Spirit, Light, Grave and Draconic.
 - **Divine Power (built):** otherwise, the god with the most Divine Power after the last round wins. A tie goes to more settlements, then more thrones, then more Ambition steps; if all are equal, the gods share the age.
 - **The god above all gods (endless mode only):** claim 120 Divine Power and still have it at the end of the next round. (It was 60, but with Mortal Agency every endless game ended by round 9.)
 - **In AI test games (6 gods):** early wins end about 5% of 10-round games and 12% of 20-round games, and about half of all claims are broken. Endless games last 15 to 18 rounds.
@@ -343,7 +344,7 @@ If Death is unclaimed, The Dead Walk joins every deck. If Astral is unclaimed, P
 
 ### Wonders
 
-**Wonder list:** 23 wonders: the 5 starters (Weather Stone, Fountain of Youth, Healing Gardens, Dream Grove, Arcane Well) and 18 drawn from world myth. A map gets 5 wonders plus 1 for every 2 gods (8 with 6 gods), drawn at random, and each myth wonder stands only on its own kind of site. The game uses generic names only, and the wiki says where each idea comes from. A wonder is hidden until a people settles on it (or next to it, with Knowledge or Loremasters) or a god reveals it, and it works for, and is worth 2 Divine Power to, the god with a settlement on it or next to it, so wonders are worth fighting over.
+**Wonder list:** 33 wonders: the 5 starters (Weather Stone, Fountain of Youth, Healing Gardens, Dream Grove, Arcane Well) and 28 drawn from world myth. A map gets 5 wonders plus 1 for every 2 gods (8 with 6 gods), drawn at random, and each myth wonder stands only on its own kind of site. The game uses generic names only, and the wiki says where each idea comes from. A wonder is hidden until a people settles on it (or next to it, with Knowledge or Loremasters) or a god reveals it, and it works for, and is worth 2 Divine Power to, the god with a settlement on it or next to it, so wonders are worth fighting over.
 
 | Wonder | Effect for the god holding it |
 | --- | --- |
@@ -370,6 +371,16 @@ If Death is unclaimed, The Dead Walk joins every deck. If Astral is unclaimed, P
 | Ring of Standing Stones (site: grassland or tundra; from British and Breton stone circles) | Its hex and the hexes around it are ley lines; the holder's landmarks within 3 hexes are worth 1 more Divine Power. |
 | Halls of the Hollow Earth (site: mountains; from Agartha) | The holder may settle mountains within 3 hexes, and its settlements on mountains or hills there get +1 defense. |
 | Mill of Plenty (site: river; from the Sampo, Grótti) | +1 Divine Power a round; if two gods have settlements beside it, it grinds salt and both lose a wall a round. |
+| Isle of Apples (site: a coast with water on 3 sides; from Avalon, Emain Ablach) | The holder's legends within 3 hexes don't die when their home falls: they sleep and wake in the holder's nearest settlement. |
+| Gate of the Underworld (site: beside a chasm; from Irkalla, Xibalba, Yomi) | A legend of the holder's that dies within 3 hexes comes back once, for 2 more rounds. On a 6 each round, an undead host lairs beside it. |
+| Land Beyond the North Wind (site: tundra; from Hyperborea) | The holder's peoples spread every round from all its settlements in tundra and taiga. |
+| Oracle's Cleft (site: hills; from Delphi) | Once per era, an event that would strike within 2 hexes of the holder's settlements is turned to a hex up to 4 away, clear of them; the holder is told where. |
+| Forge Beneath the Mountain (site: beside a volcano; from the smith-god's forge) | Each artifact the holder makes within 3 hexes comes with a twin that has another effect. |
+| Labyrinth (site: hills; from the Cretan labyrinth) | Attacks on the holder's settlements within 1 hex fail unless they have strength 2. When it changes hands, the beast inside wakes and lairs beside it. |
+| Cauldron of Rebirth (site: any land; from the Welsh cauldron of rebirth, the Dagda's cauldron) | Once every 3 rounds, a settlement of the holder's razed within 3 hexes rises again as the holder's, with no walls. |
+| Isle of the Immortals (site: a sea island, ocean on 4 sides; from Mount Penglai, Hy-Brasil) | Every 3 rounds an immortal sage comes to the holder, as an unbidden archmage. |
+| Paradise of Rain (site: jungle; from Tlālōcān) | Plague and the walking dead spare the holder's settlements within 3 hexes, and their peoples spread every round. |
+| Place of Emergence (site: hills; from Aztlán) | A people the holder spawns within 3 hexes founds a settlement at once. |
 
 Knowledge about a wonder can be split between gods: one god learns where it is and another learns what it does, which creates bargaining.
 
@@ -542,7 +553,7 @@ Ancient evils are threats older than the gods that make the gods choose between 
 - **Council of the Gods (not built yet):** a pop-up where every god must agree on a response when an evil wakes (fight it, seal it, appease it or give it territory) and secretly commits actions or power to it.
 - **Solo play:** AI gods fight any evil or would-be god within 4 hexes of their lands, and Light and Twilight gods commit twice.
 
-### Lesser powers (as built, part A)
+### Lesser powers (as built)
 
 Neutral beings that every god can court. World generation places 1 for every 3 gods, each on a fitting site. Any god with a settlement within 3 hexes can **Court a power** (1 action): +1 favour, up to 5. The god with the most favour, 3 or more, becomes its **patron** and gets 2 Divine Power and the power's boon every round. A rival takes it over only by outbidding the patron. Peace, Spirit and Order AI gods court every round, others now and then, and they favour kinds that suit their domains.
 
@@ -555,8 +566,13 @@ Neutral beings that every god can court. World generation places 1 for every 3 g
 | Dragon lord | Beside a volcano, or a cold peak | The patron's settlements within 3 hexes that hold an artifact get +1 defense |
 | Trickster spirit | A river crossing | +2 to the patron's clash roll-offs |
 | Ancestor host | Beside ruins | The patron's dead legends are worth 1 more Divine Power each |
+| Demigod hero | Where a legend ascended, or the event struck | Each round fights the nearest evil, monster or would-be god within 4 hexes for the patron, like a hero |
 
-**Still to build (part B):** demands, neglect and wrath, slaying a power, the Demigod Is Born event, legends that ascend to demigods, and the Apotheosis victory.
+- **Demands:** each round a power asks for one thing, shown on its hover card: tribute (any court pays it), a temple within 3 hexes, an artifact held within 3 hexes, an attack on a named god (last round or this one), or peace (no attack on any god last round or this one). A court that meets the demand is worth 2 favour instead of 1. AI gods prefer powers whose demand they meet.
+- **Wrath:** a power nobody courts for 3 rounds turns wrathful. It counts as a beast, batters the weakest settlement within 2 hexes on a 4+, and in the late era may reach for an empty throne on a 6, becoming a would-be god. Any court calms it.
+- **Slaying:** any god may attack a lesser power (defense d6 + 4; gods attacking together add up, with no clash). Each slayer gains 4 Divine Power and the hardest striker takes its heart as a relic (a crown). Every other god with favour loses 1 Devotion, and powers of the same kind drop the slayers' favour to 0.
+- **Demigods:** the middle-era event A Demigod Is Born adds a demigod hero with no patron. A legend its god raised that lives out a full span of 3 rounds or more ascends as a demigod on a 6 instead of dying, with its god as patron (favour 3). Unbidden legends don't ascend.
+- **Apotheosis victory:** be the patron of 3 lesser powers at once, or the patron of a demigod risen from one of your own legends. Claimed and won like the other early wins. In AI test games it ends about 1 game in 12 at 10 rounds and 1 in 5 at 20.
 
 ## 8. Solo play and AI gods
 

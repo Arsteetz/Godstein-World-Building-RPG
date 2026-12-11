@@ -242,7 +242,15 @@ export const PRAYERS = {
 };
 
 // Lesser powers (PD section 7): neutral beings that every god can court. 1 for every 3 gods; the patron (most favour, 3+) gets the boon.
-export const POWER_FAVOR = { max: 5, patron: 3, power: 2 };
+export const POWER_FAVOR = { max: 5, patron: 3, power: 2, demand: 2, neglect: 3, defense: 4, slay: 4, apotheosis: 3, ascend: 6 };
+// What a power asks of its suitors each round. Meeting it makes a court worth POWER_FAVOR.demand favour instead of 1 (game.js demandMet).
+export const POWER_DEMANDS = {
+  tribute: { name: 'Tribute', text: 'Any court pays it.' },
+  temple: { name: 'A temple nearby', text: 'The suitor holds a temple within 3 hexes of the power.' },
+  artifact: { name: 'An artifact shown', text: 'The suitor holds an artifact in a settlement within 3 hexes of the power.' },
+  foe: { name: 'A foe attacked', text: 'The suitor attacked the named god\'s lands last round or this one.' },
+  peace: { name: 'Peace', text: 'The suitor attacked no god last round or this one.' },
+};
 export const LESSER_POWERS = {
   river: { name: 'River spirit', title: 'the River Mother', site: 'A river source or lake shore', domains: ['Moon', 'Life', 'Nature'],
     boon: 'Its patron\'s river settlements within 4 hexes get +1 defense.' },
@@ -258,10 +266,13 @@ export const LESSER_POWERS = {
     boon: 'Its patron gets +2 on clash roll-offs.' },
   ancestors: { name: 'Ancestor host', title: 'the Ancestor Host', site: 'Beside ruins', domains: ['Grave', 'Death', 'Spirit'],
     boon: 'Its patron\'s dead legends are worth 1 more Divine Power each.' },
+  // Never placed at world generation: born by event, or ascended from a legend (game.js).
+  demigod: { name: 'Demigod hero', title: 'the demigod', site: 'Where a legend ascended, or the event A Demigod Is Born struck', domains: ['Light', 'War', 'Spirit'],
+    boon: 'Each round it fights the nearest evil, monster or would-be god within 4 hexes for its patron, like a hero.' },
 };
 
 // Ways to win. Every path but Divine Power is an early win: claimed at the end of one round, won if it still holds at
-// the end of the next (game.js claimPaths). Faith, Wonders of the world and Apotheosis come with their systems.
+// the end of the next (game.js claimPaths).
 export const VICTORIES = {
   hegemony: { name: 'Hegemony', suits: 'War, Darkness, Travel', claim: 'it holds 30% of all settlements, or its states cover a quarter of the land',
     text: 'Hold 30% of all settlements in the world, independents included (at least 6, and a bigger share with fewer than 5 gods: 1.5 divided by the number of gods), or a quarter of the land in your states.',
@@ -275,6 +286,9 @@ export const VICTORIES = {
   wonders: { name: 'Wonders of the world', suits: 'Knowledge, Arcana, Travel', claim: 'it holds 4 wonders at once',
     text: 'Hold 4 wonders at once (a settlement on or next to each).',
     win: 'holds 4 wonders for a full round: the marvels of the world are its own!' },
+  apotheosis: { name: 'Apotheosis', suits: 'Spirit, Light, Grave, Draconic', claim: 'it is patron of 3 lesser powers, or of a demigod risen from its own legend',
+    text: 'Be the patron of 3 lesser powers at once, or the patron of a demigod that ascended from one of your own legends.',
+    win: 'holds Apotheosis for a full round: the lesser powers kneel, and its name is sung among the gods\' own!' },
   legend: { name: 'Divine Power', suits: 'Everyone', claim: 'it has reached the Divine Power that ends an endless age',
     text: 'In an endless age, reach the Divine Power target and keep it for a round. In a game with a set length, the most Divine Power after the last round wins.',
     win: 'holds the Divine Power target for a full round and becomes the god above all gods!' },
@@ -316,7 +330,9 @@ export const WONDERS = ['Weather Stone', 'Fountain of Youth', 'Healing Gardens',
   'World Tree', 'Mountain at the Center of the World', 'River of the Dead', 'Bridge of Judgment', 'Hidden Kingdom',
   'Navel of the World', 'Hall of the Fallen', 'Fields of the Blessed', 'Well of Wisdom',
   'Garden of Golden Fruit', 'Drowned City', 'Palace Under the Sea', 'City of Gold', 'Lake of the Moon\'s Birth',
-  'Gate of the Rising Sun', 'Ring of Standing Stones', 'Halls of the Hollow Earth', 'Mill of Plenty'];
+  'Gate of the Rising Sun', 'Ring of Standing Stones', 'Halls of the Hollow Earth', 'Mill of Plenty',
+  'Isle of Apples', 'Gate of the Underworld', 'Land Beyond the North Wind', 'Oracle\'s Cleft', 'Forge Beneath the Mountain',
+  'Labyrinth', 'Cauldron of Rebirth', 'Isle of the Immortals', 'Paradise of Rain', 'Place of Emergence'];
 // A map gets this many wonders, plus 1 for every 2 gods, drawn from WONDERS. Each stands on its own kind of site (world.js).
 export const WONDER_BASE = 5;
 // Ambitions: each domain's goal in 3 steps. A god scores AMBITION_POWER for every step it reaches, and keeps a step once reached.
@@ -380,6 +396,16 @@ export const WONDER_TEXT = {
   'Ring of Standing Stones': 'Its hex and the hexes around it are ley lines, and your landmarks within 3 hexes are worth 1 more Divine Power.',
   'Halls of the Hollow Earth': 'You may settle mountains within 3 hexes, and your settlements on mountains or hills within 3 hexes get +1 defense.',
   'Mill of Plenty': '+1 Divine Power each round. If two gods have settlements beside it, it grinds salt instead: both lose a wall each round.',
+  'Isle of Apples': 'Your legends within 3 hexes don\'t die when their home falls: they sleep on the isle and wake in your nearest settlement.',
+  'Gate of the Underworld': 'A legend of yours that dies within 3 hexes comes back once, for 2 more rounds. Now and then the dead walk out of it: an undead host lairs beside it.',
+  'Land Beyond the North Wind': 'Your peoples spread every round from all your settlements in tundra and taiga.',
+  'Oracle\'s Cleft': 'Once per era, when next round\'s event would strike within 2 hexes of your settlements, the oracle turns it to a hex up to 4 away, clear of them. You learn where it went.',
+  'Forge Beneath the Mountain': 'Each artifact you make within 3 hexes comes with a twin: a second artifact with another effect.',
+  'Labyrinth': 'Attacks on your settlements within 1 hex fail unless they have strength 2 or more. A beast sleeps inside and wakes when the labyrinth changes hands.',
+  'Cauldron of Rebirth': 'Once every 3 rounds, a settlement of yours razed within 3 hexes rises again as yours, with no walls.',
+  'Isle of the Immortals': 'Every 3 rounds, an immortal sage comes to its holder unbidden, as an archmage.',
+  'Paradise of Rain': 'Plague and the walking dead spare your settlements within 3 hexes, and their peoples spread every round.',
+  'Place of Emergence': 'A people you spawn within 3 hexes founds a settlement at once where it emerges.',
 };
 // Where each wonder's idea comes from. The game uses only the generic names, with no gods or figures from living faiths.
 export const WONDER_LORE = {
@@ -401,6 +427,16 @@ export const WONDER_LORE = {
   'Ring of Standing Stones': 'stone circles in British and Breton folklore',
   'Halls of the Hollow Earth': 'Agartha (19th-century legend)',
   'Mill of Plenty': 'the Sampo (Finnish), Grótti (Norse)',
+  'Isle of Apples': 'Avalon (Arthurian), Emain Ablach (Irish)',
+  'Gate of the Underworld': 'Irkalla (Babylonian), Xibalba (Maya), Yomi (Japanese)',
+  'Land Beyond the North Wind': 'Hyperborea (Greek)',
+  'Oracle\'s Cleft': 'the oracle at Delphi (Greek)',
+  'Forge Beneath the Mountain': 'the smith-god\'s forge under a volcano (Greek and Roman)',
+  'Labyrinth': 'the Cretan labyrinth (Greek)',
+  'Cauldron of Rebirth': 'the cauldron of rebirth (Welsh), the Dagda\'s cauldron (Irish)',
+  'Isle of the Immortals': 'Mount Penglai (Chinese), Hy-Brasil (Irish)',
+  'Paradise of Rain': 'Tlālōcān (Aztec)',
+  'Place of Emergence': 'Aztlán, the homeland the Mexica came from',
 };
 
 export const ANCIENT_ARTIFACTS = ['the Shattered Crown', 'the Ninth Key', 'a Starmetal Blade', 'the Drowned Bell', 'the Mirror of Ages',
@@ -529,11 +565,12 @@ export const EVENTS = {
   evil: { name: 'The Seals Weaken', text: 'A sealed ancient evil wakes.' },
   cataclysm: { name: 'Cataclysm', text: 'The land breaks. A hex sinks beneath the waves.' },
   undead: { name: 'The Dead Walk', text: 'Undead rise here and act like a monster horde.' },
+  demigod: { name: 'A Demigod Is Born', text: 'A child of gods and mortals comes of age: a new lesser power, a demigod hero, that any god may court.' },
 };
 
 export const EVENT_DECKS = {
   early: ['flood', 'monsters', 'prophet', 'newrace', 'quake', 'harvest', 'rift'],
-  middle: ['plague', 'eruption', 'civilwar', 'godlike', 'monsters', 'prophet', 'rift', 'newrace'],
+  middle: ['plague', 'eruption', 'civilwar', 'godlike', 'monsters', 'prophet', 'rift', 'newrace', 'demigod'],
   late: ['cataclysm', 'evil', 'godlike', 'civilwar', 'eruption', 'plague', 'monsters'],
 };
 
