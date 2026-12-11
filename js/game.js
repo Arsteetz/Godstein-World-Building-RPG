@@ -600,9 +600,10 @@ function resolveOrder(g, o, out, rng) {
       const mine = w.peoples.filter((x) => x.god === o.pid).map((x) => x.id);
       const tribes = neighbors(w, o.hex).map((i) => w.cells[i]).filter((c) => !c.settlement && mine.includes(c.people)).slice(0, 2);
       for (const c of tribes) c.people = null;
-      p.favor += tribes.length;
+      const gain = tribes.length >= 2 ? 1 : 0;
+      p.favor += gain;
       tally(g, o.pid, 'blood', tribes.length);
-      out(tribes.length ? `${name}'s people spill blood at ${s.name}: ${tribes.length} tribe${tribes.length > 1 ? 's are' : ' is'} sacrificed (+${tribes.length} Divine Power).` : `${name}'s blood rite at ${s.name} finds no tribes to give.`);
+      out(tribes.length ? `${name}'s people spill blood at ${s.name}: ${tribes.length} tribe${tribes.length > 1 ? 's are' : ' is'} sacrificed${gain ? ' (+1 Divine Power)' : ''}.` : `${name}'s blood rite at ${s.name} finds no tribes to give.`);
       break;
     }
     case 'dragonfire': {
@@ -849,7 +850,7 @@ export function defense(g, hex) {
   const holds = g.artifacts.some((a) => a.hex === hex && a.god === q && !a.lost);
   if (holds) d += (has(g, q, 'Draconic') ? 1 : 0) + (trait(g, q, 'dragonblooded') ? 1 : 0);
   if (g.artifacts.some((a) => a.hex === hex && a.god === q && a.effect === 'egg' && !a.dormant && a.round <= g.round - 3)) d += 3;
-  if (has(g, q, 'Frost') && COLD.includes(c.biome)) d += 2;
+  if (has(g, q, 'Frost') && COLD.includes(c.biome)) d++;
   if (trait(g, q, 'delvers') && c.relief !== 'lowland') d++;
   if (trait(g, q, 'winterfolk') && (COLD.includes(c.biome) || c.relief !== 'lowland')) d++;
   if (trait(g, q, 'kinfolk') && neighbors(w, hex).some((n) => w.cells[n].settlement?.god === q)) d++;
@@ -1619,6 +1620,7 @@ export function scores(g) {
       + (has(g, pid, 'Earth') ? Math.floor(high / 4) : 0)
       + (has(g, pid, 'Chaos') ? Math.floor(new Set(mine.map((c) => c.biome)).size / 2) : 0) 
       + (has(g, pid, 'Darkness') ? p.tally?.taken || 0 : 0) + (has(g, pid, 'Trickery') ? p.tally?.stolen || 0 : 0)
+      + (has(g, pid, 'Flame') ? Math.floor((p.tally?.burned || 0) / 6) : 0)
       + (has(g, pid, 'Frost') ? Math.floor(mine.filter((c) => COLD.includes(c.biome)).length / 3) : 0)
       + (trait(g, pid, 'devout') ? Math.floor(settlements / 4) : 0) + ley;
     const faith = Math.floor(followers / POWER.faithPer);

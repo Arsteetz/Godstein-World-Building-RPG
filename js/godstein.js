@@ -132,8 +132,8 @@ const DOMAIN_POWERS = {
   Blood: { passive: 'Blood feud: +2 to your attacks on gods who attacked you in the last 2 rounds.', action: 'bloodrite' },
   Draconic: { passive: 'Dragon\'s hoard: artifacts cost you 1 action less, each is worth 2 Divine Power however many you hold, and your settlements holding one get +1 defense.', action: 'dragonfire' },
   Earth: { passive: 'You may settle mountains. +1 Divine Power for every 4 of your settlements on hills or mountains.', action: 'upthrust' },
-  Flame: { passive: '+1 to your attacks on settlements with walls. When you conquer a settlement, every settlement next to it that isn\'t yours loses a wall.', action: 'wildfire' },
-  Frost: { passive: 'Your settlements in tundra or taiga get +2 defense. +1 Divine Power for every 3 of your settlements in tundra or taiga.', action: 'glacier' },
+  Flame: { passive: '+1 Divine Power for every 6 woodland hexes you burn. +1 to your attacks on settlements with walls. When you conquer a settlement, every settlement next to it that isn\'t yours loses a wall.', action: 'wildfire' },
+  Frost: { passive: 'Your settlements in tundra or taiga get +1 defense. +1 Divine Power for every 3 of your settlements in tundra or taiga.', action: 'glacier' },
   Grave: { passive: 'When one of your legends dies, it is laid in a tomb where it lived. The walking dead never harm your settlements on or next to a tomb.', action: 'inter' },
   Moon: { passive: 'Full moon (even rounds): +2 to your attacks. New moon (odd rounds): your peoples spread from every settlement.', action: 'madden' },
   Psychic: { passive: 'At the end of each round, you draw 1 Divine Power from the leading god if they lead you by 5 or more.', action: 'dream' },
@@ -291,7 +291,7 @@ const AMBITIONS = {
   Grave: { name: 'Honored dead', text: 'Raise tombs', steps: [2, 5, 8] },
   Moon: { name: 'Tidewater', text: 'Have hexes by the sea, a lake or a river where your peoples live', steps: [8, 14, 22] },
   Psychic: { name: 'Many minds', text: 'Turn other gods\' tribes or draw Divine Power from them with your mind', steps: [2, 5, 9] },
-  Travel: { name: 'Far horizons', text: 'Spread out: the hexes between your two farthest settlements', steps: [9, 14, 20] },
+  Travel: { name: 'Far horizons', text: 'Spread out: the hexes between your two farthest settlements', steps: [10, 15, 22] },
 };
 
 // A wonder works for the god with a settlement on it or next to it, and scores for that god too.
@@ -342,7 +342,7 @@ const ACTIONS = {
   sanctuary: { domain: 'Twilight', target: 'town', name: 'Grant sanctuary', help: 'Any settlement gains 2 walls and can\'t be taken this round.' },
   warhost: { domain: 'War', target: 'attack', name: 'Muster a warhost', help: 'An attack that counts double.' },
   starfall: { domain: 'Astral', target: 'empty', near: 4, name: 'Call down a star', help: 'A star falls on an empty land hex within 4 hexes of yours: it leaves a fallen star (with a relic for whoever settles it), and settlements next to it that aren\'t yours lose a wall.' },
-  bloodrite: { domain: 'Blood', target: 'own', name: 'Blood rite', help: 'Sacrifice up to 2 tribes of your people next to this settlement: +1 Divine Power each.' },
+  bloodrite: { domain: 'Blood', target: 'own', name: 'Blood rite', help: 'Sacrifice 2 tribes of your people next to this settlement for 1 Divine Power.' },
   dragonfire: { domain: 'Draconic', target: 'rival', near: 2, name: 'Breathe fire', help: 'Costs 2 actions. A settlement within 2 hexes of yours that isn\'t yours loses all its walls; if it had none, it burns to ruin on a 4+.' },
   upthrust: { domain: 'Earth', target: 'land', near: 3, name: 'Raise the land', help: 'A land hex within 3 hexes of yours rises a step (lowland to hills, hills to mountains). Your settlement there gains a wall; anyone else\'s loses one.' },
   wildfire: { domain: 'Flame', target: 'land', near: 3, name: 'Set a wildfire', help: 'This hex and its neighbours burn: forest, taiga and jungle burn to grassland where your people take root, other peoples\' tribes there scatter, and settlements that aren\'t yours lose a wall.' },
@@ -1234,9 +1234,10 @@ function resolveOrder(g, o, out, rng) {
       const mine = w.peoples.filter((x) => x.god === o.pid).map((x) => x.id);
       const tribes = neighbors(w, o.hex).map((i) => w.cells[i]).filter((c) => !c.settlement && mine.includes(c.people)).slice(0, 2);
       for (const c of tribes) c.people = null;
-      p.favor += tribes.length;
+      const gain = tribes.length >= 2 ? 1 : 0;
+      p.favor += gain;
       tally(g, o.pid, 'blood', tribes.length);
-      out(tribes.length ? `${name}'s people spill blood at ${s.name}: ${tribes.length} tribe${tribes.length > 1 ? 's are' : ' is'} sacrificed (+${tribes.length} Divine Power).` : `${name}'s blood rite at ${s.name} finds no tribes to give.`);
+      out(tribes.length ? `${name}'s people spill blood at ${s.name}: ${tribes.length} tribe${tribes.length > 1 ? 's are' : ' is'} sacrificed${gain ? ' (+1 Divine Power)' : ''}.` : `${name}'s blood rite at ${s.name} finds no tribes to give.`);
       break;
     }
     case 'dragonfire': {
@@ -1483,7 +1484,7 @@ function defense(g, hex) {
   const holds = g.artifacts.some((a) => a.hex === hex && a.god === q && !a.lost);
   if (holds) d += (has(g, q, 'Draconic') ? 1 : 0) + (trait(g, q, 'dragonblooded') ? 1 : 0);
   if (g.artifacts.some((a) => a.hex === hex && a.god === q && a.effect === 'egg' && !a.dormant && a.round <= g.round - 3)) d += 3;
-  if (has(g, q, 'Frost') && COLD.includes(c.biome)) d += 2;
+  if (has(g, q, 'Frost') && COLD.includes(c.biome)) d++;
   if (trait(g, q, 'delvers') && c.relief !== 'lowland') d++;
   if (trait(g, q, 'winterfolk') && (COLD.includes(c.biome) || c.relief !== 'lowland')) d++;
   if (trait(g, q, 'kinfolk') && neighbors(w, hex).some((n) => w.cells[n].settlement?.god === q)) d++;
@@ -2253,6 +2254,7 @@ function scores(g) {
       + (has(g, pid, 'Earth') ? Math.floor(high / 4) : 0)
       + (has(g, pid, 'Chaos') ? Math.floor(new Set(mine.map((c) => c.biome)).size / 2) : 0) 
       + (has(g, pid, 'Darkness') ? p.tally?.taken || 0 : 0) + (has(g, pid, 'Trickery') ? p.tally?.stolen || 0 : 0)
+      + (has(g, pid, 'Flame') ? Math.floor((p.tally?.burned || 0) / 6) : 0)
       + (has(g, pid, 'Frost') ? Math.floor(mine.filter((c) => COLD.includes(c.biome)).length / 3) : 0)
       + (trait(g, pid, 'devout') ? Math.floor(settlements / 4) : 0) + ley;
     const faith = Math.floor(followers / POWER.faithPer);
