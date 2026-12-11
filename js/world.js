@@ -4,7 +4,8 @@ import { WONDERS, ANCIENT_ARTIFACTS, ANCIENT_EVILS } from './data.js';
 
 // shortcut: map size per player count is a guess (PD open question), tune after playtests.
 export function mapSize(players) {
-  return { w: 22 + players * 4, h: 14 + players * 2 };
+  // Each side is ×1.22 of the old size, so about 50% more hexes.
+  return { w: Math.round((22 + players * 4) * 1.225), h: Math.round((14 + players * 2) * 1.225) };
 }
 
 export function neighbors(world, i) {
