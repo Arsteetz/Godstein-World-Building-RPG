@@ -250,6 +250,9 @@ export const VICTORIES = {
   concord: { name: 'Concord', suits: 'Order, Peace, Commerce', claim: 'it rules 2 states, is bound by pacts to half the gods, and no god has attacked it in 3 rounds',
     text: 'Rule 2 states, hold pacts with at least half the other gods, and suffer no attack on your lands by a god for 3 rounds.',
     win: 'keeps the Concord for a full round: the gods choose its law and its peace!' },
+  faith: { name: 'Faith', suits: 'Life, Spirit, Nature, Moon', claim: 'its peoples live on 15% of the land, it holds 3 temples, and its Devotion is 8 or more',
+    text: 'Have your peoples (settlements and tribes) on 15% of the land, hold 3 temples, and keep Devotion at 8 or more.',
+    win: 'keeps the Faith for a full round: the peoples of the world sing one god\'s name!' },
   legend: { name: 'Divine Power', suits: 'Everyone', claim: 'it has reached the Divine Power that ends an endless age',
     text: 'In an endless age, reach the Divine Power target and keep it for a round. In a game with a set length, the most Divine Power after the last round wins.',
     win: 'holds the Divine Power target for a full round and becomes the god above all gods!' },
@@ -373,8 +376,8 @@ export const ACTIONS = {
   landmark: { name: 'Create a landmark', help: 'Raise a named landmark in a hex (1 Divine Power).' },
   state: { name: 'Found a state', help: 'Unite 3 or more of your settlements within reach of each other into a state with a border; this hex is its capital.' },
   artifact: { name: 'Make an artifact', help: 'Craft an artifact with one effect in one of your settlements.' },
-  legend: { name: 'Raise a legend', help: 'A hero (fights evils and monsters), builder (walls and new towns), prophet (wins tribes, +1 power a round), archmage (wards its home, reveals secrets, founds a magic school) or tyrant (+2 to nearby attacks, conquers, may rebel) rises among your people for 3 rounds.' },
-  inspire: { target: 'own', name: 'Inspire your people', help: 'Your people raise the building you choose in this settlement (2 at most per settlement): a castle, temple, magic school or war camp.' },
+  legend: { name: 'Raise a legend', help: 'A hero (fights evils and monsters), builder (walls and new towns), prophet (wins tribes, +1 power a round), archmage (wards its home, reveals secrets, founds a magic school) or tyrant (+2 to nearby attacks, conquers, may rebel), sage (wards its home, reveals secrets, +1 power a round), merchant prince (+1 power a round, +2 with a pact) or explorer (reveals far, founds a far town) rises among your people for 3 rounds.' },
+  inspire: { target: 'own', name: 'Inspire your people', help: 'Your people raise the building you choose in this settlement (2 at most, 3 in a capital): a castle, temple, magic school, war camp, library, market hall, harbor (coast only) or barrow.' },
   cult: { target: 'cult', name: 'Answer a cult', help: 'In your own settlement, stamp out a cult. In another god\'s settlement whose cult worships you, call it to rise: the town turns to you on a 3+.' },
   claim: { name: 'Claim the throne', help: 'Take the empty throne in this hex: its domain becomes yours. You need a settlement on or next to it.' },
   ascend: { name: 'Ascension rite', help: 'Spend your whole turn in a settlement holding two of your artifacts or a living legend to reach for an unclaimed domain. The gods above answer on a 4+.' },
@@ -414,7 +417,7 @@ export const ACTIONS = {
 export const MAX_DOMAINS = 3; // a god holds 2, and may claim one empty throne
 export const LEGEND_ROUNDS = 3;
 
-export const LEGEND_KINDS = ['hero', 'builder', 'prophet', 'archmage', 'tyrant'];
+export const LEGEND_KINDS = ['hero', 'builder', 'prophet', 'archmage', 'tyrant', 'sage', 'merchant', 'explorer'];
 export const LEGEND_NAMES = ['Aldric', 'Sefa', 'Morn', 'Ilya', 'Tamsin', 'Garrow', 'Odile', 'Rusk', 'Ysolde', 'Barnabus', 'Quill', 'Hesper', 'Corin', 'Mab', 'Thane', 'Wren',
   'Brisa', 'Caddoc', 'Delphine', 'Edric', 'Fenna', 'Gideon', 'Halvard', 'Isolde', 'Jory', 'Kestrel', 'Lucan', 'Maren', 'Nessa', 'Orrin', 'Perrin', 'Rhoswen'];
 
@@ -429,8 +432,17 @@ export const BUILDINGS = {
     domains: ['Arcana', 'Knowledge', 'Psychic', 'Astral', 'Draconic'], traits: ['spellwrights', 'loremasters'] },
   camp: { name: 'War Camp', glyph: '⚑', text: '+1 to its god\'s attacks within 2 hexes, and its people may start wars on their own.', legend: 'hero',
     domains: ['War', 'Chaos', 'Darkness', 'Infernal', 'Tempest', 'Blood', 'Flame'], traits: ['warlike', 'berserkers'] },
+  library: { name: 'Library', glyph: '❦', text: 'Every 2 rounds its god learns where one hidden thing lies. Sages rise from it.', legend: 'sage',
+    domains: ['Knowledge', 'Prophecy', 'Time'], traits: ['loremasters', 'augurs'] },
+  market: { name: 'Market Hall', glyph: '⚖', text: '+1 Divine Power, and 1 more while its god holds a pact. Merchant princes rise from it.', legend: 'merchant',
+    domains: ['Commerce', 'Travel', 'Peace'], traits: ['merchants', 'wayfarers'] },
+  harbor: { name: 'Harbor', glyph: '⚓', text: 'Coast only. Each round its people spread into a free hex beside it. Explorers rise from it.', legend: 'explorer', coast: true,
+    domains: ['Tempest', 'Moon', 'Travel', 'Commerce'], traits: ['seafarers', 'tideriders', 'stormriders'] },
+  barrow: { name: 'Barrow', glyph: '☗', text: 'Its god\'s dead legends within 2 hexes are worth 1 more Divine Power, and the walking dead spare its settlement. Heroes rise from it.', legend: 'hero',
+    domains: ['Death', 'Grave', 'Blood'], traits: ['tombkeepers', 'ancestral'] },
 };
-export const MAX_BUILDINGS = 2; // per settlement
+export const MAX_BUILDINGS = 2; // per settlement; a capital holds 1 more
+export const maxBuildings = (s) => MAX_BUILDINGS + (s?.capital ? 1 : 0);
 // Devotion (0 to 10): how a god's peoples feel about it. It tilts their deeds toward boons or troubles.
 export const DEVOTION = { start: 5, max: 10, fervent: 8, restless: 3, apostasyReset: 3 };
 
@@ -488,12 +500,12 @@ export const EVENT_DECKS = {
 export const AI_STRATEGY = {
   Arcana: { archetype: 'Seeker', terrain: 'island', people: 'Elves', legend: 'archmage', plan: ['settleMagic', 'artifact', 'power', 'fortify'] },
   Chaos: { archetype: 'Disruptor', terrain: 'swamp', people: 'Goblins', legend: 'tyrant', plan: ['attackNearest', 'power', 'settle', 'shape', 'landmark', 'spawn'] },
-  Commerce: { archetype: 'Trader', terrain: 'island', people: 'Halflings', legend: 'builder', plan: ['settleCoast', 'power', 'state', 'fortify'] },
+  Commerce: { archetype: 'Trader', terrain: 'island', people: 'Halflings', legend: 'merchant', plan: ['settleCoast', 'power', 'state', 'fortify'] },
   Darkness: { archetype: 'Lurker', terrain: 'swamp', people: 'Drow', legend: 'tyrant', plan: ['settleUnder', 'power', 'attackPeople', 'spawn'] },
   Death: { archetype: 'Reaper', terrain: 'swamp', people: 'Shadar-kai', legend: 'tyrant', plan: ['power', 'attackWeakest', 'settleRuins', 'legend'] },
   Forge: { archetype: 'Builder', terrain: 'mountain', people: 'Dwarves', legend: 'builder', plan: ['attackGrudge', 'artifact', 'power', 'fortify', 'settle'] },
   Infernal: { archetype: 'Tempter', terrain: 'mountain', people: 'Tieflings', legend: 'tyrant', plan: ['power', 'attackPeople', 'settle', 'artifact'] },
-  Knowledge: { archetype: 'Scholar', terrain: 'island', people: 'Gnomes', legend: 'prophet', plan: ['settleRuins', 'power', 'settleFar', 'landmark', 'state'] },
+  Knowledge: { archetype: 'Scholar', terrain: 'island', people: 'Gnomes', legend: 'sage', plan: ['settleRuins', 'power', 'settleFar', 'landmark', 'state'] },
   Life: { archetype: 'Grower', terrain: 'plains', people: 'Halflings', legend: 'builder', plan: ['spawn', 'power', 'settle', 'fortify'] },
   Light: { archetype: 'Crusader', terrain: 'plains', people: 'Aasimar', legend: 'hero', plan: ['attackDark', 'attackMonster', 'power', 'legend', 'settle', 'fortify'] },
   Nature: { archetype: 'Warden', terrain: 'forest', people: 'Wood elves', legend: 'hero', plan: ['attackSprawl', 'power', 'shape', 'settle'] },
@@ -515,7 +527,7 @@ export const AI_STRATEGY = {
   Grave: { archetype: 'Mourner', terrain: 'swamp', people: 'Humans', legend: 'hero', plan: ['power', 'legend', 'settleRuins', 'fortify'] },
   Moon: { archetype: 'Huntress', terrain: 'forest', people: 'Moon elves', legend: 'hero', plan: ['power', 'attackWeakest', 'settleCoast', 'fortify'] },
   Psychic: { archetype: 'Dreamer', terrain: 'island', people: 'Kenku', legend: 'prophet', plan: ['power', 'settle', 'fortify', 'landmark'] },
-  Travel: { archetype: 'Wanderer', terrain: 'plains', people: 'Halflings', legend: 'builder', plan: ['power', 'settleFar', 'landmark', 'fortify'] },
+  Travel: { archetype: 'Wanderer', terrain: 'plains', people: 'Halflings', legend: 'explorer', plan: ['power', 'settleFar', 'landmark', 'fortify'] },
 };
 
 // Domain pairs that make AI gods friendly or rivals (order doesn't matter). Everything else is neutral.
