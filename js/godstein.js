@@ -149,7 +149,46 @@ const EVENT_DECKS = {
   late: ['cataclysm', 'evil', 'godlike', 'civilwar', 'eruption', 'plague', 'monsters'],
 };
 
-return { DOMAINS, NATURAL_DOMAINS, UNCLAIMED_EFFECTS, ALIGNMENTS, GOD_TERRAINS, GOD_COLORS, BIOMES, RELIEF, WONDERS, ANCIENT_ARTIFACTS, ANCIENT_EVILS, ACTIONS, LEGEND_KINDS, EVENTS, EVENT_DECKS };
+// ---------- AI gods (PD section 8). Tune freely. ----------
+// plan: intents in priority order (see INTENTS in ai.js); terrain: favored MTG land type; people: chosen-people table.
+const AI_STRATEGY = {
+  Arcana: { archetype: 'Seeker', terrain: 'island', people: 'Elves', plan: ['settleMagic', 'artifact', 'fortify'] },
+  Chaos: { archetype: 'Disruptor', terrain: 'swamp', people: 'Goblins', plan: ['attackNearest', 'settle', 'shape', 'landmark', 'spawn'] },
+  Commerce: { archetype: 'Trader', terrain: 'island', people: 'Halflings', plan: ['settleCoast', 'state', 'fortify'] },
+  Darkness: { archetype: 'Lurker', terrain: 'swamp', people: 'Drow', plan: ['settleUnder', 'attackPeople', 'spawn'] },
+  Death: { archetype: 'Reaper', terrain: 'swamp', people: 'Shadar-kai', plan: ['attackWeakest', 'settleRuins', 'legend'] },
+  Forge: { archetype: 'Builder', terrain: 'mountain', people: 'Dwarves', plan: ['attackGrudge', 'fortify', 'artifact', 'settle'] },
+  Infernal: { archetype: 'Tempter', terrain: 'mountain', people: 'Tieflings', plan: ['attackPeople', 'settle', 'artifact'] },
+  Knowledge: { archetype: 'Scholar', terrain: 'island', people: 'Gnomes', plan: ['settleRuins', 'settleFar', 'landmark', 'state'] },
+  Life: { archetype: 'Grower', terrain: 'plains', people: 'Halflings', plan: ['spawn', 'settle', 'fortify'] },
+  Light: { archetype: 'Crusader', terrain: 'plains', people: 'Aasimar', plan: ['attackDark', 'attackMonster', 'settle', 'fortify'] },
+  Nature: { archetype: 'Warden', terrain: 'forest', people: 'Wood elves', plan: ['attackSprawl', 'shape', 'settle'] },
+  Order: { archetype: 'Lawgiver', terrain: 'plains', people: 'Humans', plan: ['attackBetrayer', 'state', 'fortify', 'settle'] },
+  Peace: { archetype: 'Mediator', terrain: 'plains', people: 'Firbolgs', plan: ['attackAggressor', 'state', 'fortify', 'settle'] },
+  Prophecy: { archetype: 'Seer', terrain: 'mountain', people: 'Kenku', plan: ['fortifyEvent', 'settle', 'landmark'] },
+  Spirit: { archetype: 'Shepherd', terrain: 'forest', people: 'Firbolgs', plan: ['landmark', 'spawn', 'settle'] },
+  Tempest: { archetype: 'Stormcaller', terrain: 'island', people: 'Tritons', plan: ['settleCoast', 'attackCoast', 'fortify'] },
+  Time: { archetype: 'Patient', terrain: 'mountain', people: 'Elves', plan: ['fortify', 'state', 'settle'], late: ['attackWeakest', 'legend', 'artifact'] },
+  Trickery: { archetype: 'Deceiver', terrain: 'swamp', people: 'Kenku', plan: ['attackArtifact', 'settle', 'landmark'] },
+  Twilight: { archetype: 'Guardian', terrain: 'forest', people: 'Satyrs', plan: ['fortifyBorder', 'attackMonster', 'state', 'settle'] },
+  War: { archetype: 'Conqueror', terrain: 'plains', people: 'Orcs', plan: ['attackNearest', 'attackWeakest', 'settle'] },
+};
+
+// Domain pairs that make AI gods friendly or rivals (order doesn't matter). Everything else is neutral.
+const FRIENDLY_PAIRS = [['Life', 'Peace'], ['Life', 'Nature'], ['Life', 'Light'], ['Order', 'Peace'], ['Commerce', 'Peace'], ['Commerce', 'Forge'],
+  ['Knowledge', 'Arcana'], ['Knowledge', 'Prophecy'], ['Forge', 'War'], ['Darkness', 'Trickery'], ['Death', 'Infernal'], ['Nature', 'Tempest'],
+  ['Spirit', 'Life'], ['Twilight', 'Peace'], ['Time', 'Prophecy']];
+const RIVAL_PAIRS = [['Light', 'Darkness'], ['Light', 'Infernal'], ['Light', 'Death'], ['Life', 'Death'], ['Order', 'Chaos'], ['Peace', 'War'],
+  ['Knowledge', 'Trickery'], ['Nature', 'Forge'], ['Spirit', 'Infernal'], ['Twilight', 'Darkness'], ['Commerce', 'Chaos']];
+
+// These gods keep pacts always, or break them on a d6 roll of at least the number.
+const PACT_KEEPERS = ['Order', 'Peace'];
+const PACT_BREAKERS = { Trickery: 5, Infernal: 5, Chaos: 4 };
+
+const AI_GOD_NAMES = ['Vaelith', 'Orsk', 'Mirrade', 'Tolvan', 'Seshet', 'Kauros', 'Ilmara', 'Brann', 'Zephine', 'Hadrel', 'Nyxa', 'Corvane'];
+const AI_EPITHETS = ['the Unseen', 'the Old', 'of the Long Road', 'the Bright-Eyed', 'Who Waits', 'the Many-Handed', 'of Salt and Ash', 'the Quiet'];
+
+return { DOMAINS, NATURAL_DOMAINS, UNCLAIMED_EFFECTS, ALIGNMENTS, GOD_TERRAINS, GOD_COLORS, BIOMES, RELIEF, WONDERS, ANCIENT_ARTIFACTS, ANCIENT_EVILS, ACTIONS, LEGEND_KINDS, EVENTS, EVENT_DECKS, AI_STRATEGY, FRIENDLY_PAIRS, RIVAL_PAIRS, PACT_KEEPERS, PACT_BREAKERS, AI_GOD_NAMES, AI_EPITHETS };
 })();
 M.world = (() => {
 // Seeded hex world generation. Pointy-top hexes in "odd-r" offset layout: odd rows shift right half a hex.
@@ -356,14 +395,16 @@ const YEARS_PER_ROUND = 50;
 
 const rngOf = (g) => makeRng(g.rng); // callers write back g.rng = rng.state() so saves resume the same dice
 
-function newGame({ names, rounds = 8, diplomacyMin = 5, planningMin = 3, seed }) {
-  if (names.length < 1 || names.length > 6) throw new Error('Godstein needs 1 to 6 players.');
+// ais: number of AI gods added after the human players (solo mode, PD section 8).
+function newGame({ names, ais = 0, rounds = 8, diplomacyMin = 5, planningMin = 3, skipTimers = false, seed }) {
+  if (names.length + ais < 1 || names.length + ais > 6) throw new Error('Godstein needs 1 to 6 gods.');
+  names = [...names, ...Array(ais).fill('AI')];
   const g = {
     version: 1, rng: hashString(seed || String(Date.now())), stage: 'draft', draftIndex: 0,
-    rounds, diplomacyMin, planningMin, round: 0, phase: null, event: null,
+    rounds, diplomacyMin, planningMin, skipTimers, solo: ais > 0, pacts: [], grudges: [], round: 0, phase: null, event: null,
     players: names.map((name, id) => ({ id, name, color: GOD_COLORS[id], letter: (name.trim()[0] || String(id + 1)).toUpperCase(),
       hand: [], domains: [], godName: '', alignment: '', followers: '', artifact: '', strong: '', weak: '', lore: '',
-      chosen: null, secrets: [] })),
+      chosen: null, secrets: [], ai: id >= names.length - ais })),
     unclaimed: [], world: null, mapSeeds: [], orders: {}, planIndex: 0, clashes: [], log: [], artifacts: [], states: [], legends: [], evilsDefeated: [],
   };
   const rng = rngOf(g);
@@ -501,6 +542,19 @@ function rollOff(g, clash) {
   clash.winner = rolls.find((r) => r.roll === best).p;
   clash.rolls = rolls;
   return clash;
+}
+
+// ---------- Pacts (solo diplomacy) ----------
+
+const samePact = (x, a, b) => (x.a === a && x.b === b) || (x.a === b && x.b === a);
+const hasPact = (g, a, b) => (g.pacts || []).some((x) => samePact(x, a, b));
+function makePact(g, a, b) {
+  if (!hasPact(g, a, b)) (g.pacts ||= []).push({ a, b, round: g.round });
+  log(g, `${godName(g, a)} and ${godName(g, b)} swear a pact not to attack each other.`, 'note');
+}
+function breakPact(g, a, b) {
+  g.pacts = g.pacts.filter((x) => !samePact(x, a, b));
+  (g.betrayers ||= []).push(a);
 }
 
 // ---------- Resolution ----------
@@ -646,6 +700,10 @@ function resolveAttack(g, a, out, rng) {
   if (!s || s.god === a.pid) { out(`${name}'s armies find nothing to fight at ${hexLabel(w, a.hex)}.`); return; }
   const def = rng.die(6) + defense(g, a.hex);
   const target = s.god === null ? 'independent' : godName(g, s.god) + '\'s';
+  if (s.god !== null) {
+    (g.grudges ||= []).push({ by: a.pid, on: s.god, round: g.round });
+    if (hasPact(g, a.pid, s.god)) { breakPact(g, a.pid, s.god); out(`${name} breaks the pact with ${godName(g, s.god)}!`, 'war'); }
+  }
   if (atk <= def) { out(`${name} attacks ${target} ${s.name} (${atk} vs ${def}) and is repelled.${war}`, 'war'); return; }
   out(`${name} conquers ${target} ${s.name} (${atk} vs ${def}).${war}`, 'war');
   for (const art of g.artifacts.filter((x) => x.hex === a.hex)) { art.god = a.pid; out(`${name} captures ${art.name}.`, 'war'); }
@@ -899,7 +957,249 @@ function checkVictory(g) {
   return { id: best.id, path: 'divine power', text: `${godName(g, best.id)} ends the Age of Gods with the most Divine Power (${best.power}).` };
 }
 
-return { MAX_ACTIONS, MAX_HEXES, YEARS_PER_ROUND, newGame, finishDraft, heldNatural, previewWorld, mapPicker, chooseMap, era, years, godName, actionCost, ordersFor, budget, checkOrder, addOrder, findClashes, rollOff, resolveRound, defense, rollEvent, nextPhase, scores, checkVictory };
+return { MAX_ACTIONS, MAX_HEXES, YEARS_PER_ROUND, newGame, finishDraft, heldNatural, previewWorld, mapPicker, chooseMap, era, years, godName, actionCost, ordersFor, budget, checkOrder, addOrder, findClashes, rollOff, hasPact, makePact, breakPact, resolveRound, defense, rollEvent, nextPhase, scores, checkVictory };
+})();
+M.ai = (() => {
+// AI gods for solo play (PD section 8): hidden domains, a 2+1 action split from the domain priority table,
+// target order (goal, favored terrain, nearest), diplomacy stances, honesty rolls and the anti-runaway rule. No DOM here.
+const { makeRng } = M.rng;
+const G = M.game;
+const { AI_STRATEGY, FRIENDLY_PAIRS, RIVAL_PAIRS, PACT_KEEPERS, PACT_BREAKERS, AI_GOD_NAMES, AI_EPITHETS, ALIGNMENTS, GOD_TERRAINS, BIOMES, LEGEND_KINDS } = M.data;
+const { neighbors, distance, isLand } = M.world;
+
+const FALLBACK = ['settle', 'fortify', 'state', 'landmark'];
+const OFFERS_PACTS = ['Peace', 'Order', 'Commerce', 'Trickery', 'Infernal']; // Trickery and Infernal offer pacts they may not keep
+const TERRAIN_BIOME = { forest: 'forest', plains: 'grassland', swamp: 'swamp', island: 'grassland', mountain: 'hills' };
+const ARTIFACT_NOUNS = ['Crown', 'Blade', 'Chalice', 'Lantern', 'Horn', 'Mirror', 'Spear', 'Tome'];
+const HERO_NAMES = ['Aldric', 'Sefa', 'Morn', 'Ilya', 'Tamsin', 'Garrow', 'Odile', 'Rusk'];
+
+// Each AI god keeps 2 of its 3 dealt cards at random (the first is its primary domain) and fills its god sheet from the table.
+function setupAis(g) {
+  const rng = makeRng(g.rng);
+  const used = new Set(g.players.filter((p) => !p.ai).map((p) => p.letter));
+  const names = rng.shuffle(AI_GOD_NAMES);
+  const epithets = rng.shuffle(AI_EPITHETS);
+  for (const p of g.players.filter((x) => x.ai)) {
+    const keep = rng.shuffle(p.hand).slice(0, 2);
+    const name = names.find((n) => !used.has(n[0])) || names[0];
+    names.splice(names.indexOf(name), 1);
+    used.add(name[0]);
+    const [a, b] = keep.map((d) => AI_STRATEGY[d]);
+    Object.assign(p, {
+      domains: keep, discarded: p.hand.find((d) => !keep.includes(d)), godName: `${name} ${epithets.pop()}`, letter: name[0],
+      alignment: rng.pick(ALIGNMENTS), followers: a.people, artifact: '', strong: a.terrain,
+      weak: rng.pick(GOD_TERRAINS.filter((t) => t !== a.terrain && t !== b.terrain)), lore: `${a.archetype} and ${b.archetype}.`,
+    });
+  }
+  g.rng = rng.state();
+}
+
+// Skips AI turns in the draft (call after changing draftIndex).
+function skipAiDraft(g) {
+  while (g.players[g.draftIndex]?.ai) g.draftIndex++;
+  if (g.draftIndex >= g.players.length) G.finishDraft(g);
+}
+
+// With Nature, an AI god picks the world with the most hexes of its favored terrain.
+function pickMap(g, p) {
+  const fit = (seed) => G.previewWorld(g, seed).cells.filter((c) => isLand(c) && favored(p, c)).length;
+  return g.mapSeeds.reduce((best, s) => (fit(s) > fit(best) ? s : best));
+}
+
+// Call after any phase change: plays AI planning turns, opens diplomacy and settles clashes in solo games.
+function advance(g) {
+  G.nextPhase(g);
+  afterPhase(g);
+}
+
+function afterPhase(g) {
+  if (g.stage !== 'play') return;
+  while (g.phase === 'planning' && g.players[g.planIndex]?.ai) { planTurn(g, g.planIndex); G.nextPhase(g); }
+  if (g.phase === 'diplomacy' && g.solo) startDiplomacy(g);
+  if (g.phase === 'execution' && g.solo) for (const c of g.clashes) G.rollOff(g, c); // the app is the Arbiter
+}
+
+// ---------- Diplomacy ----------
+
+const pairIn = (list, a, b) => list.some(([x, y]) => (x === a && y === b) || (x === b && y === a));
+
+// How god a feels about god b. shortcut: reads b's true domains, so a human's lies don't fool the AI yet.
+function stance(g, a, b) {
+  let s = 0;
+  for (const x of g.players[a].domains) for (const y of g.players[b].domains) s += pairIn(FRIENDLY_PAIRS, x, y) - pairIn(RIVAL_PAIRS, x, y);
+  if ((g.betrayers || []).includes(b)) s--;
+  return s > 0 ? 'friendly' : s < 0 ? 'rival' : 'neutral';
+}
+
+// Reaction roll: 2d6 + stance (+3 friendly, -3 rival) + 1 for Order or Peace; 8 or more accepts.
+function proposePact(g, from, to) {
+  const rng = makeRng(g.rng);
+  const st = stance(g, to, from);
+  const mod = (st === 'friendly' ? 3 : st === 'rival' ? -3 : 0) + (g.players[to].domains.some((d) => PACT_KEEPERS.includes(d)) ? 1 : 0);
+  const roll = rng.die(6) + rng.die(6);
+  g.rng = rng.state();
+  (g.asked ||= []).push(to);
+  const accepted = roll + mod >= 8;
+  if (accepted) G.makePact(g, from, to);
+  return { accepted, roll, mod, stance: st };
+}
+
+function startDiplomacy(g) {
+  g.asked = [];
+  g.offers = [];
+  const ais = g.players.filter((p) => p.ai);
+  const humans = g.players.filter((p) => !p.ai);
+  for (const a of ais) {
+    for (const h of humans) {
+      const liar = a.domains.some((d) => d === 'Trickery' || d === 'Infernal');
+      if (!G.hasPact(g, a.id, h.id) && a.domains.some((d) => OFFERS_PACTS.includes(d)) && (liar || stance(g, a.id, h.id) !== 'rival')) g.offers.push({ from: a.id, to: h.id });
+    }
+  }
+  // AI gods that like each other try for a pact too.
+  for (const a of ais) for (const b of ais) {
+    if (a.id < b.id && !G.hasPact(g, a.id, b.id) && stance(g, a.id, b.id) === 'friendly' && stance(g, b.id, a.id) === 'friendly') proposePact(g, a.id, b.id);
+  }
+  g.asked = [];
+}
+
+// ---------- Planning ----------
+
+const favored = (p, c) => BIOMES[c.biome].terrain === p.strong || (p.strong === 'mountain' && c.relief !== 'lowland') || (p.strong === 'island' && !!c.coastal);
+
+function leader(g) {
+  const s = G.scores(g).sort((a, b) => b.power - a.power);
+  if (s.length < 2) return null;
+  const [top, next] = s;
+  return top.power >= 4 && top.power - next.power >= 3 && top.power >= next.power * 1.5 ? top.id : null;
+}
+
+function context(g, pid, rng) {
+  const w = g.world;
+  const p = g.players[pid];
+  for (const c of w.cells) c.coastal = isLand(c) && (c.river || neighbors(w, c.i).some((n) => w.cells[n].water === 'ocean'));
+  const own = w.cells.filter((c) => c.settlement?.god === pid);
+  if (p.home === undefined) {
+    const others = w.cells.filter((c) => c.settlement || g.players.some((q) => q.home === c.i)).map((c) => c.i);
+    const spot = (c) => (favored(p, c) ? 3 : 0) + Math.min(8, ...others.map((o) => distance(w, o, c.i)));
+    p.home = rng.shuffle(w.cells.filter((c) => isLand(c) && c.relief !== 'mountains')).slice(0, 60).reduce((a, b) => (spot(b) > spot(a) ? b : a)).i;
+  }
+  const anchors = own.length ? own.map((c) => c.i) : [p.home];
+  const breaker = Math.min(7, ...p.domains.map((d) => PACT_BREAKERS[d] || 7));
+  const breaksPacts = !p.domains.some((d) => PACT_KEEPERS.includes(d)) && breaker <= 6 && rng.die(6) >= breaker;
+  const ctx = {
+    g, w, p, pid, rng, own, breaksPacts,
+    dist: (i) => Math.min(...anchors.map((a) => distance(w, a, i))),
+    orderedHexes: () => new Set(G.ordersFor(g, pid).map((o) => o.hex)),
+  };
+  // Settlements this god may attack: not its own, within reach, not guarded by a pact it keeps this round.
+  ctx.targets = own.length ? w.cells.filter((c) => c.settlement && c.settlement.god !== pid && ctx.dist(c.i) <= 6 && G.defense(g, c.i) <= 4
+    && !(c.settlement.god !== null && G.hasPact(g, pid, c.settlement.god) && !breaksPacts)) : [];
+  ctx.of = (gods) => ctx.targets.filter((c) => gods.includes(c.settlement.god));
+  return ctx;
+}
+
+const recent = (g, f) => (g.grudges || []).filter((x) => x.round >= g.round - 2 && f(x));
+
+// Each intent returns { type, cands, goal(cell), detail(cell) }; goal is "serves the domain's goal", higher is better.
+const INTENTS = {
+  settle: (x) => settleIntent(x, () => 0),
+  settleMagic: (x) => settleIntent(x, (c) => ([c, ...neighbors(x.w, c.i).map((n) => x.w.cells[n])].some((y) => y.ley || ['ruins', 'volcano', 'chasm', 'rift'].includes(y.feature?.type)) ? 3 : 0)),
+  settleCoast: (x) => settleIntent(x, (c) => (c.coastal ? 3 : 0)),
+  settleUnder: (x) => settleIntent(x, (c) => (c.relief === 'hills' || c.feature?.type === 'chasm' || neighbors(x.w, c.i).some((n) => x.w.cells[n].relief === 'mountains') ? 3 : 0)),
+  settleRuins: (x) => settleIntent(x, (c) => (c.feature?.type === 'ruins' && !c.feature.explored ? 5 : neighbors(x.w, c.i).some((n) => x.w.cells[n].feature?.type === 'ruins') ? 2 : 0)),
+  settleFar: (x) => settleIntent(x, (c) => Math.min(6, x.dist(c.i))),
+  spawn: (x) => ({
+    type: 'spawn', cands: x.p.chosen === null || (x.p.domains.includes('Life') && x.g.round % 2) ? x.w.cells.filter((c) => isLand(c) && !c.settlement && !c.people && !x.orderedHexes().has(c.i)) : [],
+    goal: (c) => (x.dist(c.i) <= 2 ? 1 : 0), detail: () => (x.p.chosen === null ? x.p.followers : ''),
+  }),
+  fortify: (x) => ({ type: 'fortify', cands: x.own, goal: (c) => (x.targetsNear(c, 2) ? 2 : 0) - c.settlement.fort }),
+  fortifyBorder: (x) => ({ type: 'fortify', cands: x.own, goal: (c) => x.targetsNear(c, 3) * 2 - c.settlement.fort }),
+  fortifyEvent: (x) => ({ type: 'fortify', cands: x.own, goal: (c) => -Math.min(...dangers(x).map((d) => distance(x.w, d, c.i)), 9) - c.settlement.fort }),
+  state: (x) => ({ type: 'state', cands: x.own.filter((c) => c.settlement.state === null), goal: (c) => x.own.filter((o) => o.settlement.state === null && distance(x.w, o.i, c.i) <= 3).length }),
+  artifact: (x) => ({ type: 'artifact', cands: x.own, goal: (c) => G.defense(x.g, c.i), detail: () => `${x.rng.pick(ARTIFACT_NOUNS)} of ${x.p.godName.split(' ')[0]}` }),
+  legend: (x) => ({ type: 'legend', cands: x.own, goal: () => 0, detail: () => `${x.rng.pick(LEGEND_KINDS)}: ${x.rng.pick(HERO_NAMES)}` }),
+  landmark: (x) => ({ type: 'landmark', cands: x.own.flatMap((c) => [c, ...neighbors(x.w, c.i).map((n) => x.w.cells[n])]).filter((c) => !c.landmark && isLand(c)),
+    goal: (c) => (c.settlement ? 1 : 0), detail: () => `Temple of ${x.p.godName.split(' ')[0]}` }),
+  shape: (x) => {
+    const to = x.p.domains.includes('Chaos') ? x.rng.pick(['hills', 'swamp', 'desert', 'forest']) : TERRAIN_BIOME[x.p.strong];
+    return { type: 'shape', cands: x.own.flatMap((c) => [c, ...neighbors(x.w, c.i).map((n) => x.w.cells[n])]).filter((c) => isLand(c) && c.biome !== to && (to !== 'hills' || c.relief === 'lowland')),
+      goal: () => 0, detail: () => to };
+  },
+  attackNearest: (x) => attack(x, x.targets),
+  attackWeakest: (x) => attack(x, x.targets, (c) => -G.defense(x.g, c.i)),
+  attackLeader: (x) => attack(x, x.of([leader(x.g)])),
+  attackDark: (x) => attack(x, x.of(x.g.players.filter((q) => q.domains.some((d) => ['Darkness', 'Infernal', 'Death'].includes(d))).map((q) => q.id))),
+  attackPeople: (x) => attack(x, x.targets.filter((c) => c.settlement.god !== null), (c) => (x.g.players.some((q) => q.chosen === c.settlement.people) ? 2 : 0)),
+  attackSprawl: (x) => {
+    const counts = x.g.players.map((q) => x.w.cells.filter((c) => c.settlement?.god === q.id).length);
+    const big = counts.indexOf(Math.max(...counts));
+    return attack(x, big !== x.pid && counts[big] >= 5 && counts[big] >= counts[x.pid] + 2 ? x.of([big]) : []);
+  },
+  attackGrudge: (x) => attack(x, x.of(recent(x.g, (r) => r.on === x.pid).map((r) => r.by))),
+  attackBetrayer: (x) => attack(x, x.of((x.g.betrayers || []).filter((b) => b !== x.pid))),
+  attackAggressor: (x) => {
+    const n = {};
+    for (const r of recent(x.g, (r) => r.by !== x.pid)) n[r.by] = (n[r.by] || 0) + 1;
+    const worst = Object.entries(n).sort((a, b) => b[1] - a[1])[0];
+    return attack(x, worst && worst[1] >= 2 ? x.of([+worst[0]]) : []);
+  },
+  attackCoast: (x) => attack(x, x.targets.filter((c) => c.coastal)),
+  attackArtifact: (x) => attack(x, x.targets.filter((c) => x.g.artifacts.some((a) => a.hex === c.i))),
+  attackMonster: (x) => attack(x, x.own.length ? x.w.cells.filter((c) => (c.feature?.type === 'monster' || (c.feature?.type === 'evil' && c.feature.awake)) && x.dist(c.i) <= 6) : []),
+};
+
+function settleIntent(x, extra) {
+  const nearFoe = (c) => neighbors(x.w, c.i).some((n) => { const s = x.w.cells[n].settlement; return s && s.god !== x.pid; });
+  const mine = x.orderedHexes();
+  return {
+    type: 'settle',
+    cands: x.w.cells.filter((c) => isLand(c) && !c.settlement && c.relief !== 'mountains' && !mine.has(c.i)),
+    goal: (c) => extra(c) + (x.own.length && x.dist(c.i) >= 2 ? 1 : 0) - (nearFoe(c) ? 2 : 0) - (G.actionCost(x.g, x.pid, 'settle', c.i) - 1) * 2,
+  };
+}
+
+const attack = (x, cands, goal = () => 0) => ({ type: 'attack', cands, goal });
+
+function dangers(x) {
+  const out = x.w.cells.filter((c) => c.feature?.type === 'monster' || (c.feature?.type === 'evil' && c.feature.awake)).map((c) => c.i);
+  if (x.g.event) out.push(x.g.event.hex);
+  return out;
+}
+
+function tryIntent(x, name) {
+  const it = INTENTS[name](x);
+  const fav = (c) => (favored(x.p, c) ? 1 : 0);
+  // Target order: the domain's goal, then the god's favored terrain, then the nearest hex.
+  const pick = it.cands.filter((c) => !G.checkOrder(x.g, x.pid, it.type, c.i))
+    .map((c) => ({ c, k: [it.goal(c), fav(c), -x.dist(c.i)] }))
+    .sort((a, b) => b.k[0] - a.k[0] || b.k[1] - a.k[1] || b.k[2] - a.k[2])[0];
+  if (!pick) return false;
+  return G.addOrder(x.g, x.pid, it.type, pick.c.i, it.detail ? it.detail(pick.c) : '') === null;
+}
+
+function plan(x, domain) {
+  const st = AI_STRATEGY[domain];
+  if (st.late && G.era(x.g) === 'late') return st.late;
+  return domain === 'Chaos' ? x.rng.shuffle(st.plan) : st.plan; // Chaos picks its aim by a random roll each round
+}
+
+// Primary domain picks 2 actions, secondary 1. Anti-runaway: aim one action at a clear leader first.
+function planTurn(g, pid) {
+  const rng = makeRng(g.rng);
+  const x = context(g, pid, rng);
+  x.targetsNear = (c, r) => x.targets.filter((t) => distance(x.w, t.i, c.i) <= r).length;
+  const p = g.players[pid];
+  const slots = [p.domains[0], p.domains[0], p.domains[1]];
+  const lead = leader(g);
+  if (lead !== null && lead !== pid) tryIntent(x, 'attackLeader');
+  for (let used = G.budget(g, pid).actions; used < G.MAX_ACTIONS; used = G.budget(g, pid).actions) {
+    if (![...plan(x, slots[used]), ...FALLBACK].some((name) => tryIntent(x, name))) break;
+  }
+  for (const c of x.w.cells) delete c.coastal;
+  g.rng = rng.state();
+}
+
+return { setupAis, skipAiDraft, pickMap, advance, afterPhase, stance, proposePact, leader, planTurn };
 })();
 M.map = (() => {
 // Renders a world as an SVG string. Pointy-top hexes, odd rows shifted right.
@@ -1074,6 +1374,7 @@ return { toMarkdown, download };
 M.main = (() => {
 // The web player UI: lobby, domain draft, map vote, round loop and export. Hot-seat: one device is passed around.
 const G = M.game;
+const AI = M.ai;
 const { ALIGNMENTS, GOD_TERRAINS, ACTIONS, BIOMES, RELIEF, UNCLAIMED_EFFECTS, LEGEND_KINDS } = M.data;
 const { renderMap, describeHex } = M.map;
 const { hexLabel } = M.world;
@@ -1084,7 +1385,7 @@ const KEY = 'godstein-save-v1';
 const app = document.getElementById('app');
 const live = document.getElementById('live');
 let g = null;
-const ui = { selected: null, cursor: null, curtain: true, timer: null, zoom: 100, previews: {}, msg: '', confirmNew: false };
+const ui = { selected: null, cursor: null, curtain: true, timer: null, zoom: 100, previews: {}, msg: '', dip: '', confirmNew: false };
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch]);
 const god = (id) => esc(G.godName(g, id));
@@ -1111,6 +1412,8 @@ function render() {
 function renderLobby() {
   const saved = loadSaved();
   const n = +(app.dataset.players || 4);
+  const solo = (app.dataset.mode || 'solo') === 'solo';
+  const ais = +(app.dataset.ais || 3);
   app.innerHTML = `
   <section class="card narrow">
     <h1>Godstein</h1>
@@ -1118,26 +1421,33 @@ function renderLobby() {
     ${validSave(saved) ? `<p><button id="resume" class="primary">Resume saved game${saved.round ? ` (round ${saved.round})` : ''}</button></p>` : ''}
     <form id="lobby">
       <h2>New game</h2>
-      <label>Players <select id="count">${[3, 4, 5, 6].map((k) => `<option ${k === n ? 'selected' : ''}>${k}</option>`).join('')}</select></label>
+      <label>Mode <select id="mode"><option value="solo" ${solo ? 'selected' : ''}>Solo: you against AI gods</option><option value="group" ${solo ? '' : 'selected'}>Group: pass one device around</option></select></label>
+      ${solo ? `<div class="row"><label>Your name <input name="p0" required maxlength="24" value="${esc(app.dataset.p0 || '')}" autocomplete="off"></label>
+        <label>AI gods <select id="ais">${[2, 3, 4, 5].map((k) => `<option ${k === ais ? 'selected' : ''}>${k}</option>`).join('')}</select></label></div>
+        <p class="hint">Each AI god draws its domains in secret and plays a strategy set by them. The game settles every roll and clash for you.</p>`
+      : `<label>Players <select id="count">${[3, 4, 5, 6].map((k) => `<option ${k === n ? 'selected' : ''}>${k}</option>`).join('')}</select></label>
       <fieldset><legend>Player names</legend>
         ${[...Array(n)].map((_, k) => `<label>Player ${k + 1} <input name="p${k}" required maxlength="24" value="${esc(app.dataset[`p${k}`] || '')}" autocomplete="off"></label>`).join('')}
-      </fieldset>
+      </fieldset>`}
       <div class="row">
         <label>Rounds <select name="rounds">${[8, 9, 10].map((k) => `<option>${k}</option>`).join('')}</select></label>
         <label>Diplomacy (min) <input name="dip" type="number" min="1" max="30" value="5"></label>
         <label>Planning (min) <input name="plan" type="number" min="1" max="30" value="3"></label>
       </div>
-      <p class="hint">This first version is hot-seat: pass one device around the table. Each player's cards and orders stay hidden behind a "pass the device" screen.</p>
+      <label class="check"><input type="checkbox" name="skip"> Skip timers (for quick testing)</label>
+      ${solo ? '' : '<p class="hint">Hot-seat: pass one device around the table. Each player\'s cards and orders stay hidden behind a "pass the device" screen.</p>'}
       <button class="primary">Start the domain draft</button>
     </form>
     <p class="hint"><label>Load a saved game file <input type="file" id="loadfile" accept=".json,application/json"></label></p>
     ${ui.msg ? `<p class="error" role="alert">${esc(ui.msg)}</p>` : ''}
   </section>`;
-  document.getElementById('count').onchange = (e) => {
+  const keep = (key) => (e) => {
     for (const inp of app.querySelectorAll('input[name^=p]')) app.dataset[inp.name] = inp.value;
-    app.dataset.players = e.target.value;
+    app.dataset[key] = e.target.value;
     renderLobby();
   };
+  document.getElementById('mode').onchange = keep('mode');
+  for (const [id, key] of [['count', 'players'], ['ais', 'ais']]) { const el = document.getElementById(id); if (el) el.onchange = keep(key); }
   document.getElementById('resume')?.addEventListener('click', () => { g = saved; ui.curtain = true; render(); });
   document.getElementById('loadfile').onchange = async (e) => {
     try {
@@ -1149,14 +1459,16 @@ function renderLobby() {
   document.getElementById('lobby').onsubmit = (e) => {
     e.preventDefault();
     const f = new FormData(e.target);
-    const names = [...Array(n)].map((_, k) => f.get(`p${k}`).trim());
-    g = G.newGame({ names, rounds: +f.get('rounds'), diplomacyMin: +f.get('dip'), planningMin: +f.get('plan'), seed: randomSeed() });
+    const names = [...Array(solo ? 1 : n)].map((_, k) => f.get(`p${k}`).trim());
+    g = G.newGame({ names, ais: solo ? ais : 0, rounds: +f.get('rounds'), diplomacyMin: +f.get('dip'), planningMin: +f.get('plan'), skipTimers: !!f.get('skip'), seed: randomSeed() });
+    if (solo) AI.setupAis(g);
     ui.curtain = true; ui.msg = '';
     render();
   };
 }
 
 function curtain(name, what, onGo) {
+  if (g.solo) { ui.curtain = false; return onGo(); } // nobody to hide from
   app.innerHTML = `<section class="card narrow curtain">
     <h2>Pass the device to ${esc(name)}</h2><p>Everyone else, look away. ${what}</p>
     <button class="primary" id="go">I'm ${esc(name)}: show me</button></section>`;
@@ -1199,7 +1511,7 @@ function renderDraft() {
     for (const k of ['godName', 'alignment', 'followers', 'artifact', 'strong', 'weak', 'lore']) p[k] = String(f.get(k)).trim();
     g.draftIndex++;
     ui.curtain = true;
-    if (g.draftIndex >= g.players.length) G.finishDraft(g);
+    AI.skipAiDraft(g);
     render();
   };
 }
@@ -1217,16 +1529,19 @@ function renderMaps() {
     <ul class="unclaimed">${g.unclaimed.map((d) => `<li><strong>${esc(d)}</strong>${UNCLAIMED_EFFECTS[d] ? `: ${esc(UNCLAIMED_EFFECTS[d])}` : ': an empty throne any god may claim.'}</li>`).join('')}</ul>
     ${g.unclaimed.includes('Time') ? `<p><strong>Time is unclaimed:</strong> this Age of Gods lasts ${g.rounds} rounds.</p>` : ''}
     <h3>Choose a world</h3>
-    <p>${picker ? `${esc(picker.name)} holds Nature and picks the map.` : 'No one holds Nature: vote, then click the winner.'}
+    <p>${picker?.ai ? `${esc(picker.godName)} holds Nature and has chosen a world. <button class="primary" id="aipick">See the chosen world</button>`
+      : picker ? `${esc(picker.name)} holds Nature and picks the map.` : g.solo ? 'No god holds Nature: click the world you want.' : 'No one holds Nature: vote, then click the winner.'}
       ${nat.length ? ` Held natural domains (${nat.map(esc).join(', ')}) have pushed the terrain.` : ''}</p>
     <div class="maps">${g.mapSeeds.map((s, k) => `<figure><button class="mapbtn" data-seed="${esc(s)}" aria-label="Choose world ${k + 1}, seed ${esc(s)}">${renderMap(prev(s))}</button>
       <figcaption>World ${k + 1} · seed ${esc(s)}</figcaption></figure>`).join('')}</div>
     <p class="row"><button id="reroll">Roll 3 new worlds</button>
       <label>Or replay a seed <input id="seed" maxlength="40"></label><button id="useseed">Use seed</button></p>
   </section>`;
-  for (const b of app.querySelectorAll('.mapbtn')) b.onclick = () => { G.chooseMap(g, b.dataset.seed); ui.previews = {}; render(); };
+  const choose = (seed) => { G.chooseMap(g, seed); AI.afterPhase(g); ui.previews = {}; render(); };
+  document.getElementById('aipick')?.addEventListener('click', () => choose(AI.pickMap(g, picker)));
+  for (const b of app.querySelectorAll('.mapbtn')) b.onclick = () => { if (!picker?.ai) choose(b.dataset.seed); };
   document.getElementById('reroll').onclick = () => { g.mapSeeds = [1, 2, 3].map(() => randomSeed()); render(); };
-  document.getElementById('useseed').onclick = () => { const s = document.getElementById('seed').value.trim(); if (s) { G.chooseMap(g, s); render(); } };
+  document.getElementById('useseed').onclick = () => { const s = document.getElementById('seed').value.trim(); if (s && !picker?.ai) choose(s); };
 }
 
 // ---------- Main game ----------
@@ -1263,7 +1578,7 @@ function bindMap(onSelect) {
 function renderPlay() {
   const planning = g.phase === 'planning';
   const pid = g.planIndex;
-  if (planning && ui.curtain) return curtain(g.players[pid].name, 'Plan your orders in secret.', () => { startTimer(g.planningMin); render(); });
+  if (planning && ui.curtain) return curtain(g.players[pid].name, 'Plan your orders in secret.', () => { if (!g.skipTimers) startTimer(g.planningMin); render(); });
   const marked = planning ? new Set(G.ordersFor(g, pid).map((o) => o.hex)) : new Set();
   const era = G.era(g);
   app.innerHTML = `<div class="game">
@@ -1299,8 +1614,9 @@ function phasePanel() {
         <button class="primary" data-next>Begin diplomacy</button>`;
     }
     case 'diplomacy':
+      if (g.solo) return soloDiplomacy();
       return `<h2>Diplomacy</h2><p>Talk openly. Take private side talks to the Betrayal Garden. Promises aren't binding.</p>
-        <p><button id="starttimer">Start ${g.diplomacyMin}-minute timer</button></p>
+        ${g.skipTimers ? '' : `<p><button id="starttimer">Start ${g.diplomacyMin}-minute timer</button></p>`}
         <button class="primary" data-next>End diplomacy: start planning</button>`;
     case 'planning': return planningPanel();
     case 'execution': {
@@ -1318,6 +1634,24 @@ function phasePanel() {
         <button class="primary" data-next>${g.round >= g.rounds ? 'End the Age of Gods' : `Begin round ${g.round + 1}`}</button>`;
   }
   return '';
+}
+
+function soloDiplomacy() {
+  const me = g.players.find((p) => !p.ai).id;
+  const mood = { friendly: 'seems friendly', neutral: 'is wary of you', rival: 'is hostile' };
+  const row = (a) => {
+    const offer = (g.offers || []).some((o) => o.from === a.id);
+    const act = G.hasPact(g, me, a.id) ? '<em>pact sworn</em>'
+      : offer ? `<button data-accept="${a.id}">Accept their pact offer</button>`
+      : (g.asked || []).includes(a.id) ? '<span class="hint">refused this round</span>'
+      : `<button data-pact="${a.id}">Propose a pact</button>`;
+    return `<li>${chip(a)} <strong>${god(a.id)}</strong> ${mood[AI.stance(g, a.id, me)]}. ${act}</li>`;
+  };
+  return `<h2>Diplomacy</h2><p>The AI gods' domains are hidden. Their mood toward you is the only clue.</p>
+    <ul class="pacts">${g.players.filter((p) => p.ai).map(row).join('')}</ul>
+    ${ui.dip ? `<p role="status">${esc(ui.dip)}</p>` : ''}
+    <p class="hint">In a pact, neither god attacks the other. Some gods always keep their word; some break it when it suits them. Breaking one yourself makes enemies.</p>
+    <button class="primary" data-next>End diplomacy: start planning</button>`;
 }
 
 function planningPanel() {
@@ -1344,18 +1678,33 @@ function planningPanel() {
       <p class="error" id="err" role="alert"></p>
       <button>Add order</button>
     </form>`}
-    <p class="row"><button class="primary" data-next>Submit orders${pid < g.players.length - 1 ? ` and pass to ${esc(g.players[pid + 1].name)}` : ''}</button></p>`;
+    <p class="row"><button class="primary" data-next>Submit orders${pid < g.players.length - 1 && !g.players[pid + 1].ai ? ` and pass to ${esc(g.players[pid + 1].name)}` : ''}</button>
+      ${g.solo && !orders.length ? '<button id="autoplan" title="Uses the same rules as the AI gods, from your domains">Let the AI plan for me</button>' : ''}</p>`;
 }
 
 function bindPhase() {
   for (const b of app.querySelectorAll('[data-next]')) b.onclick = () => {
     const was = g.phase;
-    G.nextPhase(g);
+    AI.advance(g);
+    ui.dip = '';
     if (was === 'planning') { ui.curtain = true; ui.selected = null; ui.cursor = null; }
     stopTimer();
     render();
   };
   document.getElementById('starttimer')?.addEventListener('click', () => startTimer(g.diplomacyMin));
+  document.getElementById('autoplan')?.addEventListener('click', () => { AI.planTurn(g, g.planIndex); render(); });
+  const me = g.players.find((p) => !p.ai)?.id;
+  for (const b of app.querySelectorAll('[data-pact]')) b.onclick = () => {
+    const r = AI.proposePact(g, me, +b.dataset.pact);
+    ui.dip = `${G.godName(g, +b.dataset.pact)} ${r.accepted ? 'accepts' : 'refuses'} (rolled ${r.roll}${r.mod ? `, ${r.mod > 0 ? '+' : ''}${r.mod}` : ''}; 8 or more accepts).`;
+    render();
+  };
+  for (const b of app.querySelectorAll('[data-accept]')) b.onclick = () => {
+    G.makePact(g, +b.dataset.accept, me);
+    g.offers = g.offers.filter((o) => o.from !== +b.dataset.accept);
+    ui.dip = `You swear a pact with ${G.godName(g, +b.dataset.accept)}.`;
+    render();
+  };
   for (const b of app.querySelectorAll('[data-roll]')) b.onclick = () => { G.rollOff(g, g.clashes[+b.dataset.roll]); render(); };
   for (const b of app.querySelectorAll('[data-win]')) b.onclick = () => { const [k, w] = b.dataset.win.split(':'); g.clashes[+k].winner = w === 'all' ? 'all' : +w; render(); };
   for (const b of app.querySelectorAll('[data-del]')) b.onclick = () => { G.ordersFor(g, g.planIndex).splice(+b.dataset.del, 1); render(); };
