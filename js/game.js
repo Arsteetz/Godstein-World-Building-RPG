@@ -10,7 +10,10 @@ const MAX_BANKED = 3; // Time gods save unspent actions up to this many
 const MAX_THREAT = 8;
 const STATE_MIN = 3; // settlements needed to found a state
 const RITE_ROLL = 4; // an ascension rite is answered on this or more (d6)
-const ART_FULL = 2; // artifacts past this many are worth 1 Divine Power each, not 2
+export const ART_FULL = 2; // artifacts past this many are worth 1 Divine Power each, not 2
+// Base Divine Power per thing a god holds (scores() adds domain, trait and artifact bonuses). The wiki reads these too.
+export const POWER = { settlement: 1, state: 3, artifact: 2, landmark: 1, wonder: 2, legend: 3, deadLegend: 1, evil: 3, throne: 3, faithPer: 5 };
+export const DOMINANCE = 0.25; // share of the land in your states that wins at once
 const FOREST = ['forest', 'taiga', 'jungle', 'swamp'];
 const WOODS = ['forest', 'taiga', 'jungle']; // what burns
 const COLD = ['tundra', 'taiga'];
@@ -1593,16 +1596,16 @@ export function scores(g) {
     const artifacts = arts.length;
     const landmarks = w.cells.filter((c) => c.landmark?.god === pid).length;
     const held = wonders(g).filter((c) => wonderHolder(g, c) === pid).length;
-    const legendPower = g.legends.filter((l) => l.god === pid).reduce((t, l) => t + (l.alive || !unclaimed(g, 'Grave') ? 3 : 1), 0);
+    const legendPower = g.legends.filter((l) => l.god === pid).reduce((t, l) => t + (l.alive || !unclaimed(g, 'Grave') ? POWER.legend : POWER.deadLegend), 0);
     const legends = g.legends.filter((l) => l.god === pid).length;
     const evils = g.evilsDefeated.filter((e) => e.god === pid).length;
     const thrones = Math.max(0, p.domains.length - 2);
     const followers = w.cells.filter((c) => c.settlement?.god === pid || (c.people && w.peoples.find((x) => x.id === c.people)?.god === pid)).length;
     const pacts = pactCount(g, pid);
-    const landmarkValue = unclaimed(g, 'Spirit') ? 0 : 1 + (trait(g, pid, 'ancestral') ? 1 : 0);
+    const landmarkValue = unclaimed(g, 'Spirit') ? 0 : POWER.landmark + (trait(g, pid, 'ancestral') ? 1 : 0);
     const marks = w.cells.filter((c) => c.landmark?.god === pid).reduce((t, c) => t + landmarkValue + (c.landmark.tomb && artNear(g, pid, 'urn', c.i, 3) ? 1 : 0), 0);
     const high = mine.filter((c) => c.relief !== 'lowland').length;
-    const stateValue = 3 + (has(g, pid, 'Order') ? 2 : 0) + (trait(g, pid, 'lawbound') ? 2 : 0) + (hasArt(g, pid, 'lawcode') ? 1 : 0);
+    const stateValue = POWER.state + (has(g, pid, 'Order') ? 2 : 0) + (trait(g, pid, 'lawbound') ? 2 : 0) + (hasArt(g, pid, 'lawcode') ? 1 : 0);
     const markets = noTrade ? 0 : mine.filter((c) => c.settlement.market).reduce((s, c) => s + Math.min(3, 1 + w.cells.filter((x) => x.settlement && x.i !== c.i && distance(w, x.i, c.i) <= 2).length), 0);
     const trade = noTrade ? 0 : pacts * (1 + (trait(g, pid, 'merchants') ? 1 : 0) + (hasArt(g, pid, 'scales') ? 1 : 0));
     const ley = has(g, pid, 'Arcana') || trait(g, pid, 'spellwrights') || hasArt(g, pid, 'orb') ? mine.filter((c) => c.ley).length : 0;
@@ -1618,13 +1621,13 @@ export function scores(g) {
       + (has(g, pid, 'Darkness') ? p.tally?.taken || 0 : 0) + (has(g, pid, 'Trickery') ? p.tally?.stolen || 0 : 0)
       + (has(g, pid, 'Frost') ? Math.floor(mine.filter((c) => COLD.includes(c.biome)).length / 3) : 0)
       + (trait(g, pid, 'devout') ? Math.floor(settlements / 4) : 0) + ley;
-    const faith = Math.floor(followers / 5);
+    const faith = Math.floor(followers / POWER.faithPer);
     const ambition = Object.values(p.ambitions || {}).reduce((s, n) => s + n, 0) * AMBITION_POWER;
     const bonus = { trade: trade + markets, domain, faith, favor: p.favor || 0, ambition };
     // shortcut: draft point values from PD section 2 and first-guess bonuses; balance after playtests.
-    const artPower = has(g, pid, 'Draconic') ? artifacts * 2 : Math.min(artifacts, ART_FULL) * 2 + Math.max(0, artifacts - ART_FULL);
-    const power = settlements + states.length * stateValue + artPower + arts.filter((a) => a.effect === 'crown' && !a.dormant).length + marks
-      + held * 2 + legendPower + evils * 3 + thrones * 3 + bonus.trade + bonus.domain + bonus.faith + bonus.favor + ambition;
+    const artPower = has(g, pid, 'Draconic') ? artifacts * POWER.artifact : Math.min(artifacts, ART_FULL) * POWER.artifact + Math.max(0, artifacts - ART_FULL);
+    const power = settlements * POWER.settlement + states.length * stateValue + artPower + arts.filter((a) => a.effect === 'crown' && !a.dormant).length + marks
+      + held * POWER.wonder + legendPower + evils * POWER.evil + thrones * POWER.throne + bonus.trade + bonus.domain + bonus.faith + bonus.favor + ambition;
     return { id: pid, settlements, states: states.length, territory, share: territory / land, artifacts, landmarks, wonders: held, legends, evils, thrones, followers, ...bonus, power };
   });
 }
@@ -1640,7 +1643,7 @@ export function endAge(g) {
 // Dominance ends the game early; faith, legacy and power are compared at the end.
 export function checkVictory(g) {
   const s = scores(g);
-  const dom = s.find((x) => x.share >= 0.25);
+  const dom = s.find((x) => x.share >= DOMINANCE);
   if (dom) return { id: dom.id, path: 'dominance', text: `${godName(g, dom.id)} rules a quarter of the land: victory by dominance!` };
   const best = s.slice().sort((a, b) => b.power - a.power)[0];
   if (!g.rounds && best.power >= ENDLESS_TARGET) return { id: best.id, path: 'legend', text: `${godName(g, best.id)} reaches ${best.power} Divine Power and becomes the god above all gods!` };

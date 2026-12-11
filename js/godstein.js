@@ -645,6 +645,9 @@ const MAX_THREAT = 8;
 const STATE_MIN = 3; // settlements needed to found a state
 const RITE_ROLL = 4; // an ascension rite is answered on this or more (d6)
 const ART_FULL = 2; // artifacts past this many are worth 1 Divine Power each, not 2
+// Base Divine Power per thing a god holds (scores() adds domain, trait and artifact bonuses). The wiki reads these too.
+const POWER = { settlement: 1, state: 3, artifact: 2, landmark: 1, wonder: 2, legend: 3, deadLegend: 1, evil: 3, throne: 3, faithPer: 5 };
+const DOMINANCE = 0.25; // share of the land in your states that wins at once
 const FOREST = ['forest', 'taiga', 'jungle', 'swamp'];
 const WOODS = ['forest', 'taiga', 'jungle']; // what burns
 const COLD = ['tundra', 'taiga'];
@@ -2227,16 +2230,16 @@ function scores(g) {
     const artifacts = arts.length;
     const landmarks = w.cells.filter((c) => c.landmark?.god === pid).length;
     const held = wonders(g).filter((c) => wonderHolder(g, c) === pid).length;
-    const legendPower = g.legends.filter((l) => l.god === pid).reduce((t, l) => t + (l.alive || !unclaimed(g, 'Grave') ? 3 : 1), 0);
+    const legendPower = g.legends.filter((l) => l.god === pid).reduce((t, l) => t + (l.alive || !unclaimed(g, 'Grave') ? POWER.legend : POWER.deadLegend), 0);
     const legends = g.legends.filter((l) => l.god === pid).length;
     const evils = g.evilsDefeated.filter((e) => e.god === pid).length;
     const thrones = Math.max(0, p.domains.length - 2);
     const followers = w.cells.filter((c) => c.settlement?.god === pid || (c.people && w.peoples.find((x) => x.id === c.people)?.god === pid)).length;
     const pacts = pactCount(g, pid);
-    const landmarkValue = unclaimed(g, 'Spirit') ? 0 : 1 + (trait(g, pid, 'ancestral') ? 1 : 0);
+    const landmarkValue = unclaimed(g, 'Spirit') ? 0 : POWER.landmark + (trait(g, pid, 'ancestral') ? 1 : 0);
     const marks = w.cells.filter((c) => c.landmark?.god === pid).reduce((t, c) => t + landmarkValue + (c.landmark.tomb && artNear(g, pid, 'urn', c.i, 3) ? 1 : 0), 0);
     const high = mine.filter((c) => c.relief !== 'lowland').length;
-    const stateValue = 3 + (has(g, pid, 'Order') ? 2 : 0) + (trait(g, pid, 'lawbound') ? 2 : 0) + (hasArt(g, pid, 'lawcode') ? 1 : 0);
+    const stateValue = POWER.state + (has(g, pid, 'Order') ? 2 : 0) + (trait(g, pid, 'lawbound') ? 2 : 0) + (hasArt(g, pid, 'lawcode') ? 1 : 0);
     const markets = noTrade ? 0 : mine.filter((c) => c.settlement.market).reduce((s, c) => s + Math.min(3, 1 + w.cells.filter((x) => x.settlement && x.i !== c.i && distance(w, x.i, c.i) <= 2).length), 0);
     const trade = noTrade ? 0 : pacts * (1 + (trait(g, pid, 'merchants') ? 1 : 0) + (hasArt(g, pid, 'scales') ? 1 : 0));
     const ley = has(g, pid, 'Arcana') || trait(g, pid, 'spellwrights') || hasArt(g, pid, 'orb') ? mine.filter((c) => c.ley).length : 0;
@@ -2252,13 +2255,13 @@ function scores(g) {
       + (has(g, pid, 'Darkness') ? p.tally?.taken || 0 : 0) + (has(g, pid, 'Trickery') ? p.tally?.stolen || 0 : 0)
       + (has(g, pid, 'Frost') ? Math.floor(mine.filter((c) => COLD.includes(c.biome)).length / 3) : 0)
       + (trait(g, pid, 'devout') ? Math.floor(settlements / 4) : 0) + ley;
-    const faith = Math.floor(followers / 5);
+    const faith = Math.floor(followers / POWER.faithPer);
     const ambition = Object.values(p.ambitions || {}).reduce((s, n) => s + n, 0) * AMBITION_POWER;
     const bonus = { trade: trade + markets, domain, faith, favor: p.favor || 0, ambition };
     // shortcut: draft point values from PD section 2 and first-guess bonuses; balance after playtests.
-    const artPower = has(g, pid, 'Draconic') ? artifacts * 2 : Math.min(artifacts, ART_FULL) * 2 + Math.max(0, artifacts - ART_FULL);
-    const power = settlements + states.length * stateValue + artPower + arts.filter((a) => a.effect === 'crown' && !a.dormant).length + marks
-      + held * 2 + legendPower + evils * 3 + thrones * 3 + bonus.trade + bonus.domain + bonus.faith + bonus.favor + ambition;
+    const artPower = has(g, pid, 'Draconic') ? artifacts * POWER.artifact : Math.min(artifacts, ART_FULL) * POWER.artifact + Math.max(0, artifacts - ART_FULL);
+    const power = settlements * POWER.settlement + states.length * stateValue + artPower + arts.filter((a) => a.effect === 'crown' && !a.dormant).length + marks
+      + held * POWER.wonder + legendPower + evils * POWER.evil + thrones * POWER.throne + bonus.trade + bonus.domain + bonus.faith + bonus.favor + ambition;
     return { id: pid, settlements, states: states.length, territory, share: territory / land, artifacts, landmarks, wonders: held, legends, evils, thrones, followers, ...bonus, power };
   });
 }
@@ -2274,7 +2277,7 @@ function endAge(g) {
 // Dominance ends the game early; faith, legacy and power are compared at the end.
 function checkVictory(g) {
   const s = scores(g);
-  const dom = s.find((x) => x.share >= 0.25);
+  const dom = s.find((x) => x.share >= DOMINANCE);
   if (dom) return { id: dom.id, path: 'dominance', text: `${godName(g, dom.id)} rules a quarter of the land: victory by dominance!` };
   const best = s.slice().sort((a, b) => b.power - a.power)[0];
   if (!g.rounds && best.power >= ENDLESS_TARGET) return { id: best.id, path: 'legend', text: `${godName(g, best.id)} reaches ${best.power} Divine Power and becomes the god above all gods!` };
@@ -2282,7 +2285,7 @@ function checkVictory(g) {
   return { id: best.id, path: 'divine power', text: `${godName(g, best.id)} ends the Age of Gods with the most Divine Power (${best.power}).` };
 }
 
-return { MAX_ACTIONS, MAX_HEXES, YEARS_PER_ROUND, newGame, migrate, keepDomains, finishKeep, resolveSwap, finishDraft, heldNatural, previewWorld, mapPicker, chooseMap, ENDLESS_TARGET, era, years, godName, has, trait, coastal, isBeast, hasArt, wonderHolder, riteDomains, actionCost, maxHexes, maxActions, ordersFor, budget, actionsFor, checkOrder, addOrder, findClashes, rollOff, hasPact, makePact, breakPact, resolveRound, AMBITION_MEASURE, ambitions, previewOrder, LEGEND_TEXT, defense, rollEvent, nextPhase, scores, endAge, checkVictory };
+return { MAX_ACTIONS, MAX_HEXES, YEARS_PER_ROUND, ART_FULL, POWER, DOMINANCE, newGame, migrate, keepDomains, finishKeep, resolveSwap, finishDraft, heldNatural, previewWorld, mapPicker, chooseMap, ENDLESS_TARGET, era, years, godName, has, trait, coastal, isBeast, hasArt, wonderHolder, riteDomains, actionCost, maxHexes, maxActions, ordersFor, budget, actionsFor, checkOrder, addOrder, findClashes, rollOff, hasPact, makePact, breakPact, resolveRound, AMBITION_MEASURE, ambitions, previewOrder, LEGEND_TEXT, defense, rollEvent, nextPhase, scores, endAge, checkVictory };
 })();
 M.ai = (() => {
 // AI gods for solo play (PD section 8): hidden domains, a 2+1 action split from the domain priority table,
@@ -2924,7 +2927,119 @@ function describeHex(world, i, opts = {}) {
   return [`${f.sub.replace(' · ', ': ')}.`, f.note && `${f.note}.`, ...f.rows.map((r) => `${r.head}.${r.text ? ` ${r.text}` : ''}`)].filter(Boolean).join(' ');
 }
 
-return { MARK, visibleFeature, renderMap, swatch, MAP_KEY, hexFacts, describeHex };
+return { FEATURE, MARK, visibleFeature, renderMap, swatch, FEATURE_NOTE, MAP_KEY, hexFacts, describeHex };
+})();
+M.wiki = (() => {
+// The in-game wiki: every rule a player can look up, built from the rules tables so it changes when they do.
+const { DOMAINS, DOMAIN_INFO, DOMAIN_POWERS, UNCLAIMED_EFFECTS, NATURAL_DOMAINS, PEOPLE_TRAITS, PEOPLE_TRAIT_COUNT, RACES, ARTIFACT_EFFECTS, ANCIENT_ARTIFACTS,
+  ANCIENT_EVILS, AMBITIONS, AMBITION_POWER, ACTIONS, MAX_DOMAINS, LEGEND_KINDS, LEGEND_ROUNDS, EVENTS, EVENT_DECKS, WONDERS, WONDER_TEXT, BIOMES, RELIEF } = M.data;
+const { MAX_ACTIONS, MAX_HEXES, YEARS_PER_ROUND, ENDLESS_TARGET, LEGEND_TEXT, POWER, ART_FULL, DOMINANCE } = M.game;
+const { swatch, FEATURE, FEATURE_NOTE } = M.map;
+
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch]);
+const cap = (s) => s[0].toUpperCase() + s.slice(1);
+const list = (xs) => xs.length < 2 ? xs.join('') : `${xs.slice(0, -1).join(', ')} and ${xs.at(-1)}`;
+const tag = (d) => (d ? ` <span class="tag">${esc(d)}</span>` : '');
+const feat = (type) => swatch('feature', { type });
+// One entry: { title, body (HTML), tag?, svg? }. Text from the tables is escaped here.
+const entry = (title, body, o = {}) => ({ title, body, ...o });
+const p = (t) => `<p>${esc(t)}</p>`;
+const dl = (rows) => `<dl>${rows.filter(Boolean).map(([k, v]) => `<dt>${esc(k)}</dt><dd>${v}</dd>`).join('')}</dl>`;
+const byDomain = (table, d) => Object.values(table).filter((x) => x.domain === d);
+const actionLine = (a) => `<strong>${esc(a.name)}.</strong> ${esc(a.help)}`;
+const eras = (k) => Object.keys(EVENT_DECKS).filter((e) => EVENT_DECKS[e].includes(k));
+
+// How a round runs. The phase order matches the play screen's tracker.
+const ROUND = [
+  ['Event', 'From round 2, an event from the era\'s deck strikes a hex (ringed in red on the map).'],
+  ['Diplomacy', 'Gods talk, trade promises and swear pacts. Promises aren\'t binding unless a domain says so.'],
+  ['Planning', `Each god secretly orders up to ${MAX_ACTIONS} actions in up to ${MAX_HEXES} hexes. Some actions cost more than 1.`],
+  ['Execution', 'All orders resolve at once. A hex that two gods targeted is a clash, settled by a roll-off or by agreement.'],
+  ['Results', `Read what happened. Each round is ${YEARS_PER_ROUND} years of history.`],
+];
+
+function wikiSections() {
+  const actions = Object.values(ACTIONS);
+  return [
+    { id: 'guide', title: 'How to play', entries: [
+      entry('A round', `<ol>${ROUND.map(([k, v]) => `<li><strong>${k}.</strong> ${esc(v)}</li>`).join('')}</ol>`),
+      entry('Domains and thrones', p(`Each god holds 2 domains from the draft and may claim more empty thrones, up to ${MAX_DOMAINS} in all. Every domain no god holds is unclaimed, and its absence changes the world.`)),
+    ] },
+    { id: 'win', title: 'Win conditions', entries: [
+      entry('Dominance', p(`A god whose states cover ${Math.round(DOMINANCE * 100)}% of the land wins at once.`)),
+      entry('Most Divine Power', p('When the last round ends, the god with the most Divine Power wins.')),
+      entry('Endless age', p(`With no round limit, the age runs until a god wins by dominance, reaches ${ENDLESS_TARGET} Divine Power, or the table ends it after any round (the most Divine Power wins).`)),
+      entry('Earning Divine Power', `<ul>${[
+        `${POWER.settlement} for each settlement`,
+        `${POWER.state} for each state`,
+        `${POWER.artifact} for each artifact, and 1 for each past the first ${ART_FULL}`,
+        `${POWER.landmark} for each landmark`,
+        `${POWER.wonder} for each wonder you hold (a settlement on it or next to it)`,
+        `${POWER.legend} for each legend you raised (${POWER.deadLegend} for a dead one while Grave is unclaimed)`,
+        `${POWER.evil} for each ancient evil you helped defeat`,
+        `${POWER.throne} for each throne claimed beyond your first 2 domains`,
+        `1 for every ${POWER.faithPer} hexes where your peoples live`,
+        `${AMBITION_POWER} for each Ambition step reached`,
+        'Plus trade from pacts and markets, and the bonuses domains, traits and artifacts give',
+      ].map((t) => `<li>${esc(t)}</li>`).join('')}</ul>`),
+    ] },
+    { id: 'actions', title: 'Actions', entries: actions.map((a) => entry(a.name, p(a.help), { tag: a.domain })) },
+    { id: 'domains', title: 'Domains', entries: DOMAINS.map((d) => {
+      const pw = DOMAIN_POWERS[d], am = AMBITIONS[d];
+      return entry(d, `<p class="dline">${esc(DOMAIN_INFO[d][1])}</p>${dl([
+        ['Passive', esc(pw.passive)],
+        ['Action', actionLine(ACTIONS[pw.action])],
+        ['When unclaimed', esc(UNCLAIMED_EFFECTS[d])],
+        ['Ambition', `<strong>${esc(am.name)}.</strong> ${esc(am.text)}: ${am.steps.join(', then ')}. Each step is worth ${AMBITION_POWER} Divine Power.`],
+        byDomain(PEOPLE_TRAITS, d).length && ['People traits', byDomain(PEOPLE_TRAITS, d).map((t) => `<strong>${esc(t.name)}.</strong> ${esc(t.text)}`).join('<br>')],
+        byDomain(ARTIFACT_EFFECTS, d).length && ['Artifact effects', byDomain(ARTIFACT_EFFECTS, d).map((t) => `<strong>${esc(t.name)}.</strong> ${esc(t.text)}`).join('<br>')],
+        NATURAL_DOMAINS.includes(d) && ['World', 'A natural domain: when a god holds it, it shapes the generated world.'],
+      ])}`, { sigil: DOMAIN_INFO[d][0] });
+    }) },
+    { id: 'peoples', title: 'Races and traits', entries: [
+      entry('Races', p(`A chosen people is one of: ${list(RACES)}. It takes ${PEOPLE_TRAIT_COUNT} traits: shared ones, or ones from your domains.`)),
+      ...Object.values(PEOPLE_TRAITS).map((t) => entry(t.name, p(t.text), { tag: t.domain })),
+    ] },
+    { id: 'artifacts', title: 'Artifacts', entries: [
+      entry('Ancient artifacts', p(`Lost in ruins, waiting to be found: ${list(ANCIENT_ARTIFACTS)}.`), { svg: feat('ruins') }),
+      ...Object.values(ARTIFACT_EFFECTS).map((t) => entry(t.name, p(t.text), { tag: t.domain })),
+    ] },
+    { id: 'legends', title: 'Legends', entries: [
+      entry('Raising a legend', p(`${ACTIONS.legend.help} A legend lives ${LEGEND_ROUNDS} rounds.`)),
+      ...LEGEND_KINDS.map((k) => entry(cap(k), p(LEGEND_TEXT[k]))),
+    ] },
+    { id: 'events', title: 'Events', entries: Object.entries(EVENTS).map(([k, e]) => entry(e.name, p(e.text) + `<p class="hint">${eras(k).length ? `${list(eras(k).map(cap))} era${eras(k).length > 1 ? 's' : ''}` : 'Only when a domain is unclaimed'}</p>`)) },
+    { id: 'evils', title: 'Evils and dangers', entries: [
+      entry('Ancient evils', p(`${FEATURE_NOTE.evil}. The sealed evils are ${list(ANCIENT_EVILS)}. Gods who attack the same awakened evil fight it together, and even a failed strike wounds it.`), { svg: feat('evil') }),
+      ...['monster', 'rift', 'volcano', 'chasm'].map((t) => entry(FEATURE[t][2], p(FEATURE_NOTE[t]), { svg: feat(t) })),
+    ] },
+    { id: 'thrones', title: 'Thrones', entries: [
+      entry(FEATURE.throne[2], p(`${FEATURE_NOTE.throne}. A god holds at most ${MAX_DOMAINS} domains; a throne past that gives Divine Power instead.`), { svg: feat('throne') }),
+      entry(ACTIONS.claim.name, p(ACTIONS.claim.help)),
+      entry(ACTIONS.ascend.name, p(ACTIONS.ascend.help)),
+      entry(FEATURE.pretender[2], p(FEATURE_NOTE.pretender), { svg: feat('pretender') }),
+    ] },
+    { id: 'wonders', title: 'Wonders', entries: [
+      entry('Finding wonders', p(FEATURE_NOTE.wonder), { svg: feat('wonder') }),
+      ...WONDERS.map((w) => entry(w, p(WONDER_TEXT[w]))),
+    ] },
+    { id: 'terrain', title: 'Terrain', entries: [
+      ...Object.values(BIOMES).map((b) => entry(b.name, p(`${b.note || (b.water ? 'Water: no settlements.' : '')}${b.defense ? ` Defense +${b.defense}.` : ''}`), { svg: swatch('biome', { color: b.color }) })),
+      ...Object.entries(RELIEF).map(([k, r]) => entry(r.name, p(r.defense ? `Defense +${r.defense}.` : 'No extra defense.'), { svg: k === 'lowland' ? '' : swatch(k) })),
+      ...['ruins', 'reef'].map((t) => entry(FEATURE[t][2], p(FEATURE_NOTE[t]), { svg: feat(t) })),
+    ] },
+  ];
+}
+
+// The wiki's whole body: a table of contents, then one section per topic. Search filters the <article>s.
+function wikiHtml(sections = wikiSections()) {
+  return `<nav aria-label="Wiki contents"><ul class="wikitoc">${sections.map((s) => `<li><a href="#wiki-${s.id}">${esc(s.title)}</a></li>`).join('')}</ul></nav>
+    <div class="wikibody">${sections.map((s) => `<section id="wiki-${s.id}" aria-labelledby="wiki-${s.id}-h"><h2 id="wiki-${s.id}-h">${esc(s.title)}</h2>
+      ${s.entries.map((e) => `<article class="wikientry"><h3>${e.svg ? `<span class="sw" aria-hidden="true">${e.svg}</span> ` : ''}${e.sigil ? `<span class="sigil" aria-hidden="true">${e.sigil}</span> ` : ''}${esc(e.title)}${tag(e.tag)}</h3>${e.body}</article>`).join('')}
+    </section>`).join('')}</div>`;
+}
+
+return { wikiSections, wikiHtml };
 })();
 M.export = (() => {
 // Turns a game into a TTRPG setting a GM can build on (PD section 9, "Setting export").
@@ -3029,6 +3144,7 @@ const { hexLabel } = M.world;
 const { toMarkdown, download } = M.export;
 const { randomSeed } = M.rng;
 const SIM = M.sim;
+const { wikiHtml } = M.wiki;
 
 const KEY = 'godstein-save-v1';
 const app = document.getElementById('app');
@@ -3664,6 +3780,42 @@ function stopTimer() {
   ui.timer = null;
 }
 
+// ---------- Wiki: a modal over any screen, so opening it mid-game keeps the game as it was. ----------
+
+function bindWiki() {
+  const dlg = document.getElementById('wiki'), q = document.getElementById('wikiq'), box = document.getElementById('wikicontent'), count = document.getElementById('wikicount');
+  const filter = () => {
+    const words = q.value.toLowerCase().split(/\s+/).filter(Boolean);
+    let shown = 0;
+    for (const sec of box.querySelectorAll('section')) {
+      let any = false;
+      for (const art of sec.querySelectorAll('article')) {
+        const hit = words.every((w) => art.textContent.toLowerCase().includes(w) || sec.firstElementChild.textContent.toLowerCase().includes(w));
+        art.hidden = !hit; any ||= hit; shown += hit;
+      }
+      sec.hidden = !any;
+    }
+    count.textContent = words.length ? (shown ? `${shown} ${shown === 1 ? 'entry matches' : 'entries match'}.` : 'Nothing matches. Try another word.') : '';
+  };
+  document.getElementById('wikiopen').onclick = () => {
+    box.innerHTML = wikiHtml(); // rebuilt on each open, so it always shows the current rules
+    filter();
+    dlg.showModal();
+    q.focus();
+  };
+  document.getElementById('wikiclose').onclick = () => dlg.close();
+  q.oninput = filter;
+  box.onclick = (e) => {
+    const a = e.target.closest('a[href^="#wiki-"]');
+    if (!a) return;
+    e.preventDefault();
+    if (q.value) { q.value = ''; filter(); }
+    const h = document.getElementById(`${a.getAttribute('href').slice(1)}-h`);
+    h.tabIndex = -1; h.scrollIntoView(); h.focus();
+  };
+}
+
+bindWiki();
 render();
 
 return {  };

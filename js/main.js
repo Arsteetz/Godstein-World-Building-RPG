@@ -8,6 +8,7 @@ import { hexLabel } from './world.js';
 import { toMarkdown, download } from './export.js';
 import { randomSeed } from './rng.js';
 import * as SIM from './sim.js';
+import { wikiHtml } from './wiki.js';
 
 const KEY = 'godstein-save-v1';
 const app = document.getElementById('app');
@@ -643,4 +644,40 @@ function stopTimer() {
   ui.timer = null;
 }
 
+// ---------- Wiki: a modal over any screen, so opening it mid-game keeps the game as it was. ----------
+
+function bindWiki() {
+  const dlg = document.getElementById('wiki'), q = document.getElementById('wikiq'), box = document.getElementById('wikicontent'), count = document.getElementById('wikicount');
+  const filter = () => {
+    const words = q.value.toLowerCase().split(/\s+/).filter(Boolean);
+    let shown = 0;
+    for (const sec of box.querySelectorAll('section')) {
+      let any = false;
+      for (const art of sec.querySelectorAll('article')) {
+        const hit = words.every((w) => art.textContent.toLowerCase().includes(w) || sec.firstElementChild.textContent.toLowerCase().includes(w));
+        art.hidden = !hit; any ||= hit; shown += hit;
+      }
+      sec.hidden = !any;
+    }
+    count.textContent = words.length ? (shown ? `${shown} ${shown === 1 ? 'entry matches' : 'entries match'}.` : 'Nothing matches. Try another word.') : '';
+  };
+  document.getElementById('wikiopen').onclick = () => {
+    box.innerHTML = wikiHtml(); // rebuilt on each open, so it always shows the current rules
+    filter();
+    dlg.showModal();
+    q.focus();
+  };
+  document.getElementById('wikiclose').onclick = () => dlg.close();
+  q.oninput = filter;
+  box.onclick = (e) => {
+    const a = e.target.closest('a[href^="#wiki-"]');
+    if (!a) return;
+    e.preventDefault();
+    if (q.value) { q.value = ''; filter(); }
+    const h = document.getElementById(`${a.getAttribute('href').slice(1)}-h`);
+    h.tabIndex = -1; h.scrollIntoView(); h.focus();
+  };
+}
+
+bindWiki();
 render();
