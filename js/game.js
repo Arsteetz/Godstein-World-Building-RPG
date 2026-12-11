@@ -1,7 +1,7 @@
 // Game rules: setup, orders, simultaneous resolution, events and scoring. No DOM here.
 import { makeRng, hashString } from './rng.js';
 import { DOMAINS, NATURAL_DOMAINS, GOD_COLORS, BIOMES, RELIEF, ACTIONS, LEGEND_KINDS, EVENTS, EVENT_DECKS, MAX_DOMAINS, LEGEND_ROUNDS, ARTIFACT_EFFECTS, AMBITIONS, AMBITION_POWER,
-  BUILDINGS, MAX_BUILDINGS, maxBuildings, CULT_ROUNDS, PEACEFUL, LEGEND_NAMES, DEVOTION, DEEDS, VICTORIES, PRAYER, PRAYERS, LESSER_POWERS, POWER_FAVOR, POWER_DEMANDS, RELIC_TYPES, CURSE_CHANCE, ANCIENT_ARTIFACTS, relicType, raceTrait } from './data.js';
+  BUILDINGS, MAX_BUILDINGS, maxBuildings, CULT_ROUNDS, PEACEFUL, LEGEND_NAMES, DEVOTION, MORTAL_DEEDS, SETTLE_GAP, DEEDS, VICTORIES, PRAYER, PRAYERS, LESSER_POWERS, POWER_FAVOR, POWER_DEMANDS, RELIC_TYPES, CURSE_CHANCE, ANCIENT_ARTIFACTS, relicType, raceTrait } from './data.js';
 import { generateWorld, neighbors, distance, isLand, hexLabel } from './world.js';
 
 export const MAX_ACTIONS = 3;
@@ -218,6 +218,9 @@ export function budget(g, pid) {
 // The actions this god can ever take (its domains' actions included).
 export const actionsFor = (g, pid) => Object.keys(ACTIONS).filter((k) => !ACTIONS[k].domain || has(g, pid, ACTIONS[k].domain));
 
+// Is there a settlement within SETTLE_GAP hexes of this one (itself excluded)?
+const crowded = (g, hex) => g.world.cells.some((c) => c.settlement && c.i !== hex && distance(g.world, c.i, hex) <= SETTLE_GAP);
+
 function attackable(g, pid, cell) {
   const s = cell.settlement;
   return (s && s.god !== pid) || fightable(cell);
@@ -246,6 +249,7 @@ export function checkOrder(g, pid, type, hex) {
       if (cell.feature?.type === 'power') return 'A lesser power dwells here.';
       if (cell.relief === 'mountains' && type === 'settle' && !trait(g, pid, 'mountainfolk') && !trait(g, pid, 'shapechangers') && !has(g, pid, 'Earth') && !wonderNear(g, pid, 'Halls of the Hollow Earth', hex, 3)) return 'Mountains block settling (shape the terrain first).';
       if (type === 'settle' && unclaimed(g, 'Travel') && ownCells(g, pid).length && !nearOwn(g, pid, hex, 4)) return 'Travel is unclaimed: settle within 4 hexes of your own settlements.';
+      if (type === 'settle' && crowded(g, hex)) return `Too close: a god can't found a settlement within ${SETTLE_GAP} hex${SETTLE_GAP > 1 ? 'es' : ''} of another. Only peoples settling on their own may.`;
       break;
     case 'far':
       if (!isLand(cell) || s) return 'Pick a land hex with no settlement.';
@@ -466,6 +470,7 @@ function resolveOrder(g, o, out, rng) {
   const target = ACTIONS[o.type].target;
   if ((['fortify', 'artifact', 'state', 'ascend'].includes(o.type) || ['own', 'ownstate'].includes(target)) && (!s || s.god !== o.pid)) { out(`${name}'s ${ACTIONS[o.type].name.toLowerCase()} at ${at} has nothing to act on.`); return; }
   if (['settle', 'spawn', 'raise', 'waystation'].includes(o.type) && (s || !isLand(cell) || isBeast(cell))) { out(`${name}'s ${ACTIONS[o.type].name.toLowerCase()} at ${at} fails: the hex is taken.`); return; }
+  if (o.type === 'settle' && crowded(g, o.hex)) { out(`${name}'s ${ACTIONS[o.type].name.toLowerCase()} at ${at} fails: another settlement rose too close.`); return; }
   if (['rival', 'godtown', 'relic', 'town'].includes(target) && (!s || s.god === o.pid || (target === 'godtown' && s.god === null))) { out(`${name}'s ${ACTIONS[o.type].name.toLowerCase()} at ${at} finds nothing to act on.`); return; }
   if (SHIELDED.includes(o.type) && trait(g, s.god, 'telepaths')) { out(`${name} reaches for ${s.name}, but its people are mind-shielded.`); return; }
   switch (o.type) {
@@ -1458,6 +1463,9 @@ function pickWeighted(rng, wt) {
   return null;
 }
 
+// How many deeds a god's peoples do this round: more as its realm grows, and 1 more when Fervent.
+export const deedCount = (g, pid, towns) => Math.min(MORTAL_DEEDS.max, 1 + Math.floor(towns / MORTAL_DEEDS.per)) + (devotion(g, pid) >= DEVOTION.fervent ? 1 : 0);
+
 // Each round, after gods, legends and the world have acted: every god's people may raise a building, a legend may rise from one unbidden,
 // a cult may take root (and an old one rise up), and a warlike people may march on a neighbour without being told to.
 function mortalsAct(g, out, rng) {
@@ -1488,7 +1496,7 @@ function mortalsAct(g, out, rng) {
     newCult(g, pid, mine, out, rng);
     mortalWar(g, pid, mine, out, rng);
     apostasy(g, pid, out);
-    for (let k = devotion(g, pid) >= DEVOTION.fervent ? 2 : 1; k > 0; k--) mortalDeed(g, pid, out, rng);
+    for (let k = deedCount(g, pid, mine.length); k > 0; k--) mortalDeed(g, pid, out, rng);
   }
 }
 
@@ -1520,7 +1528,7 @@ function deedPlaces(g, pid, rng) {
   return {
     walls: weakest,
     // A spawned people may settle down any round; the chosen people found a hamlet at most once every 3 rounds.
-    migration: w.cells.find((c) => free(c) && spawned.includes(c.people)) || (g.round - (g.players[pid].hamlet ?? -9) >= 3 ? rng.pick(w.cells.filter((c) => free(c) && !c.people && near(c, 3) && !near(c, 1))) : null),
+    migration: w.cells.find((c) => free(c) && spawned.includes(c.people)) || (g.round - (g.players[pid].hamlet ?? -9) >= 3 ? rng.pick(w.cells.filter((c) => free(c) && !c.people && near(c, 3))) : null),
     boom: mine.some((c) => neighbors(w, c.i).some((n) => isLand(w.cells[n]) && !w.cells[n].people && !w.cells[n].settlement)) ? mine : null,
     pilgrimage: w.cells.find((c) => c.feature?.type === 'wonder' && near(c, 4) && (c.feature.hidden || wonderHolder(g, c) !== pid)),
     expedition: mine.find((c) => w.cells.some((x) => x.feature?.hidden && distance(w, x.i, c.i) <= 3)),
@@ -2280,7 +2288,7 @@ export function scores(g) {
     const trade = noTrade ? 0 : pacts * (1 + (trait(g, pid, 'merchants') ? 1 : 0) + (hasArt(g, pid, 'scales') ? 1 : 0));
     const ley = has(g, pid, 'Arcana') || trait(g, pid, 'spellwrights') || hasArt(g, pid, 'orb') ? mine.filter((c) => c.ley).length : 0;
     const mythic = w.peoples.filter((x) => x.god === pid).map((x) => x.id);
-    const domain = (has(g, pid, 'Commerce') ? Math.floor(mine.filter((c) => c.river || coastal(w, c)).length / 5) : 0)
+    const domain = (has(g, pid, 'Commerce') ? Math.floor(mine.filter((c) => c.river || coastal(w, c)).length / 6) : 0)
       + (has(g, pid, 'Spirit') && !unclaimed(g, 'Spirit') ? Math.floor(landmarks / 2) : 0)
       + (has(g, pid, 'Twilight') ? mine.filter((c) => onBorder(g, pid, c)).length : 0)
       + (has(g, pid, 'Nature') ? Math.floor(w.cells.filter((c) => FOREST.includes(c.biome) && mythic.includes(c.people)).length / 7) : 0)

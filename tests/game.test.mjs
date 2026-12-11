@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as G from '../js/game.js';
-import { isLand, neighbors } from '../js/world.js';
+import { isLand, neighbors, distance } from '../js/world.js';
 import { toMarkdown } from '../js/export.js';
 import { renderMap } from '../js/map.js';
 
@@ -28,7 +28,7 @@ test('a full game runs from draft to export', () => {
       const pid = g.planIndex;
       const mine = g.world.cells.filter((c) => c.settlement?.god === pid);
       if (!mine.length) G.addOrder(g, pid, 'settle', land[pid * 7].i, '');
-      else if (mine.length < 3) for (const n of neighbors(g.world, mine[0].i).filter((i) => land.includes(g.world.cells[i])).slice(0, 2)) G.addOrder(g, pid, 'settle', n, '');
+      else if (mine.length < 3) for (const c of land.filter((c) => distance(g.world, c.i, mine[0].i) === 2).slice(0, 2)) G.addOrder(g, pid, 'settle', c.i, ''); // gods can't settle next door
       else {
         G.addOrder(g, pid, 'fortify', mine[0].i);
         if (mine[0].settlement.state === null) assert.equal(G.addOrder(g, pid, 'state', mine[0].i, ''), null);

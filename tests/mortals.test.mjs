@@ -3,6 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as G from '../js/game.js';
 import { isLand, neighbors, distance } from '../js/world.js';
+import { MORTAL_DEEDS } from '../js/data.js';
 
 function setup(seed, domains) {
   const g = G.newGame({ names: ['Ana', 'Bo', 'Cy'], rounds: 30, seed });
@@ -146,4 +147,18 @@ test('a spawned people settles down into a hamlet of its own', () => {
   assert.match(out, /Goliaths tribes settle down and build/);
   const hamlet = g.world.cells.find((c) => c.settlement?.people === people.id);
   assert.equal(hamlet.settlement.god, 0, 'the hamlet is its god\'s');
+});
+
+test('gods cannot found a settlement next to another, and bigger realms do more deeds', () => {
+  const g = setup('gap');
+  const [home] = flat(g);
+  town(g, 0, home);
+  const next = neighbors(g.world, home.i).find((n) => isLand(g.world.cells[n]) && g.world.cells[n].relief !== 'mountains');
+  assert.match(G.checkOrder(g, 0, 'settle', next), /Too close/);
+  g.players[0].devotion = 5;
+  assert.equal(G.deedCount(g, 0, 1), 1);
+  assert.equal(G.deedCount(g, 0, 10), 3);
+  assert.equal(G.deedCount(g, 0, 40), MORTAL_DEEDS.max);
+  g.players[0].devotion = 9; // Fervent: one more
+  assert.equal(G.deedCount(g, 0, 40), MORTAL_DEEDS.max + 1);
 });

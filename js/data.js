@@ -59,7 +59,7 @@ export const UNCLAIMED_EFFECTS = {
 export const DOMAIN_POWERS = {
   Arcana: { passive: 'Artifacts cost you 1 action less. Your settlements on ley lines get +1 defense. A rift next to your settlement is bound to you: nothing comes through, and it gives you 1 Divine Power a round.', action: 'ley' },
   Chaos: { passive: 'Wild luck: your attacks roll a d10 instead of a d6. +1 Divine Power for every 2 different biomes your settlements stand in.', action: 'upheaval' },
-  Commerce: { passive: '+1 Divine Power for every 5 of your settlements on a coast or river.', action: 'market' },
+  Commerce: { passive: '+1 Divine Power for every 6 of your settlements on a coast or river.', action: 'market' },
   Darkness: { passive: 'Attacks on your settlements roll −1. +2 Divine Power for each settlement you take from another god, by any means.', action: 'corrupt' },
   Death: { passive: '+1 to attacks on unwalled settlements. +1 Divine Power whenever a settlement within 3 hexes of yours is razed or taken from another god.', action: 'raise' },
   Forge: { passive: 'Artifacts cost you 1 action less. Fortifying on hills, mountains or volcanic land adds 2 walls.', action: 'hall' },
@@ -368,7 +368,7 @@ export const AMBITIONS = {
   Grave: { name: 'Honored dead', text: 'Raise tombs', steps: [1, 3, 6] },
   Moon: { name: 'Tidewater', text: 'Have hexes by the sea, a lake or a river where your peoples live', steps: [10, 18, 28] },
   Psychic: { name: 'Many minds', text: 'Turn other gods\' tribes or draw Divine Power from them with your mind', steps: [4, 8, 12] },
-  Travel: { name: 'Far horizons', text: 'Spread out: the hexes between your two farthest settlements', steps: [10, 15, 22] },
+  Travel: { name: 'Far horizons', text: 'Spread out: the hexes between your two farthest settlements', steps: [12, 18, 26] },
 };
 
 // A wonder works for the god with a settlement on it or next to it, and scores for that god too.
@@ -446,7 +446,7 @@ export const ANCIENT_EVILS = ['the Hollow King', 'the Worm Beneath', 'the Pale C
 
 // target: what the hex must hold (checked in game.js checkOrder). domain: only a god holding it may take the action.
 export const ACTIONS = {
-  settle: { name: 'Found a settlement', help: 'Found a settlement of your people on a land hex. Reveals wonders, ruins and thrones there.' },
+  settle: { name: 'Found a settlement', help: 'Found a settlement of your people on a land hex, not next to another settlement. Reveals wonders, ruins and thrones there.' },
   spawn: { name: 'Spawn a people', help: 'Create a new people (race or group) in a land hex.' },
   fortify: { name: 'Fortify a settlement', help: 'Add +1 wall to one of your settlements.' },
   attack: { name: 'Attack', help: 'Send armies at another god\'s settlement, a monster, a planar rift, a would-be god or an awakened evil. Stack attacks for strength; other gods\' attacks on the same evil add up.' },
@@ -524,6 +524,10 @@ export const MAX_BUILDINGS = 2; // per settlement; a capital holds 1 more
 export const maxBuildings = (s) => MAX_BUILDINGS + (s?.capital ? 1 : 0);
 // Devotion (0 to 10): how a god's peoples feel about it. It tilts their deeds toward boons or troubles.
 export const DEVOTION = { start: 5, max: 10, fervent: 8, restless: 3, apostasyReset: 3 };
+// A god's peoples do 1 deed a round, plus 1 for every `per` settlements (at most `max` in all), plus 1 more when Fervent.
+export const MORTAL_DEEDS = { per: 5, max: 3 };
+// A god can't found a settlement within this many hexes of any other settlement. Peoples settling on their own can.
+export const SETTLE_GAP = 1;
 
 // Deeds a god's peoples do on their own, one a round (two when Fervent). Effects live in game.js (mortalDeed).
 // domains and traits make a deed likelier; bad deeds are troubles, likelier when Restless.

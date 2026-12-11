@@ -23,6 +23,8 @@ test('a first settlement never wakes an evil, and a woken evil strikes only from
   const [a] = land;
   const b = land.find((c) => distance(g.world, c.i, a.i) === 4); // far from the Hunger, yet in reach if Travel is unclaimed
   ring(g, a)[0].feature = { type: 'evil', name: 'the Hunger', hidden: true };
+  g.unclaimed = []; // no beast lairs or dusk raids to raze the new town
+  g.players[0].hamlet = 1e9; // no hamlet of its peoples' own next to Home: this test is about the god's first settlement
   G.addOrder(g, 0, 'settle', a.i, 'Home');
   assert.doesNotMatch(resolve(g), /WAKES/);
   const evil = ring(g, b)[0];
