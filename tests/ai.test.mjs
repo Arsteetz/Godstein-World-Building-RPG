@@ -3,6 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as G from '../js/game.js';
 import * as AI from '../js/ai.js';
+import * as SIM from '../js/sim.js';
 
 function soloGame(ais, seed) {
   const g = G.newGame({ names: ['Me'], ais, rounds: 8, skipTimers: true, seed });
@@ -80,4 +81,24 @@ test('pact keepers never attack a pact partner; anti-runaway targets the leader'
   g.orders = {};
   AI.planTurn(g, 1);
   assert.ok(G.ordersFor(g, 1).some((o) => o.type === 'attack' && w.cells[o.hex].settlement?.god === 0), 'without a pact, War/anti-runaway attacks the leader');
+});
+
+test('AI gods make artifacts that do something and unite a second state', () => {
+  const ONCE = ['hourglass', 'compass', 'dice', 'lawcode', 'orb', 'scales', 'sunblade', 'heartwood'];
+  let made = 0, second = 0;
+  for (const seed of ['art-1', 'art-2', 'art-3']) {
+    const run = SIM.startGame({ gods: 6, rounds: 16, seed });
+    const { g } = run;
+    do {
+      if (g.phase !== 'execution') continue;
+      for (const o of Object.values(g.orders).flat().filter((x) => x.type === 'artifact')) {
+        const effect = o.detail.split('|')[0], held = g.artifacts.filter((a) => a.god === o.pid && !a.lost && a.hex !== null);
+        made++;
+        assert.ok(effect !== 'anvil' || g.world.cells[o.hex].settlement.fort < 5, 'no Anvil for a town at full walls');
+        assert.ok(!held.some((a) => a.effect === effect && (a.hex === o.hex || ONCE.includes(effect))), `no second ${effect}`);
+      }
+    } while (SIM.stepGame(run));
+    second += g.players.filter((p) => g.states.filter((s) => s.god === p.id && s.fallen === null).length >= 2).length;
+  }
+  assert.ok(made > 0 && second > 0);
 });
