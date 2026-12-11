@@ -4483,7 +4483,7 @@ function renderLobby() {
     <form id="lobby">
       <h2>New game</h2>
       <label>Mode <select id="mode"><option value="solo" ${solo ? 'selected' : ''}>Solo: you against AI gods</option><option value="group" ${mode === 'group' ? 'selected' : ''}>Group: pass one device around</option><option value="ai" ${aiOnly ? 'selected' : ''}>AI Player Mode: run test games</option></select></label>
-      ${aiOnly ? `<p class="hint">Only AI gods play. Run many games at once, then see who wins, what gets used and what does nothing, so you can spot rules to change.</p>
+      ${aiOnly ? `<p class="hint">Only AI gods play. Run many games at once, then see who wins, what gets used and what does nothing, so you can spot rules to change. Run just 1 game to watch it play out live on the map.</p>
         <div class="row"><label>AI gods <select name="gods">${[3, 4, 5, 6, 7, 8, 9, 10].map((k) => `<option ${k === 4 ? 'selected' : ''}>${k}</option>`).join('')}</select></label>
         <label>Games <input name="games" type="number" min="1" max="500" value="20" required></label>
         <label>Rounds (0 = endless) <input name="rounds" type="number" min="0" max="60" value="8" required></label></div>
@@ -4547,6 +4547,7 @@ const markSim = (v) => { try { v ? localStorage.setItem(SIM_KEY, JSON.stringify(
 
 // Runs the batch a phase at a time, yielding to the page every ~50 ms so it can show live progress.
 function runSims(opts) {
+  if (opts.games === 1) return watchGame(opts, `${opts.seed}-1`, true); // one game: play it live on the map
   ui.sim = { opts, runs: [], summary: null, run: null };
   const step = () => {
     const sim = ui.sim;
@@ -4615,14 +4616,23 @@ function renderSim() {
   document.getElementById('simagain').onclick = () => runSims({ ...opts, seed: randomSeed() });
   document.getElementById('simback').onclick = () => { ui.sim = null; app.dataset.mode = 'ai'; render(); };
   for (const b of app.querySelectorAll('[data-log]')) b.onclick = () => { const run = runs[+b.dataset.log]; download(`godstein-${run.seed}.md`, toMarkdown(run.g), 'text/markdown'); };
-  for (const b of app.querySelectorAll('[data-watch]')) b.onclick = () => {
-    g = SIM.setupGame({ ...opts, seed: runs[+b.dataset.watch].seed });
-    ui.selected = ui.cursor = null;
-    render();
-  };
+  for (const b of app.querySelectorAll('[data-watch]')) b.onclick = () => watchGame(opts, runs[+b.dataset.watch].seed, false);
 }
 
-const leaveWatch = () => { g = null; stopTimer(); render(); };
+// Watch replays an all-AI game from its seed. Autoplay steps it one phase every WATCH_MS; Pause hands control back.
+const WATCH_MS = 1500;
+function watchGame(opts, seed, autoplay) {
+  g = SIM.setupGame({ ...opts, seed });
+  ui.selected = ui.cursor = null;
+  ui.autoplay = autoplay;
+  render();
+}
+function scheduleWatch() {
+  clearTimeout(ui.autoTimer);
+  if (g?.watch && g.stage === 'play' && ui.autoplay) ui.autoTimer = setTimeout(() => { if (g?.watch && ui.autoplay) nextPhase(); }, WATCH_MS);
+}
+const watchBack = () => (ui.sim ? 'Back to test results' : 'Back to the start screen');
+const leaveWatch = () => { g = null; ui.autoplay = false; clearTimeout(ui.autoTimer); if (!ui.sim) app.dataset.mode = 'ai'; stopTimer(); render(); };
 
 function curtain(name, what, onGo) {
   if (g.solo) { ui.curtain = false; return onGo(); } // nobody to hide from
@@ -4846,10 +4856,10 @@ function renderPlay() {
       ${planning ? '' : `<div class="below">${scoreboard()}${chronicle()}</div>`}</section>
     <aside class="side">
       <header class="card tight roundbar"><h1 class="sr-only">Godstein, round ${g.round}</h1><div><strong>Round ${g.round}${g.rounds ? ` of ${g.rounds}` : ' (endless)'}</strong> · Years ${G.years(g.round)} · ${era[0].toUpperCase() + era.slice(1)} era · ${G.fullMoon(g) ? '<span aria-hidden="true">●</span> Full moon' : '<span aria-hidden="true">○</span> New moon'}
-        <span id="timer" class="timer" aria-live="off"></span></div>${(g.claims || []).map((c) => `<p class="claim"><strong>${esc(g.players[c.id].godName)} claims ${esc(VICTORIES[c.path].name)}</strong>: ${esc(VICTORIES[c.path].claim)}. ${c.round === g.round ? 'Unless it is broken by the end of next round' : 'Unless it is broken by the end of this round'}, ${esc(g.players[c.id].godName)} wins.</p>`).join('')}${phaseTracker()}</header>
+        <span id="timer" class="timer" aria-live="off"></span>${g.watch ? ` <button id="autoplay" class="ghost">${ui.autoplay ? 'Pause' : 'Play'}</button>` : ''}</div>${(g.claims || []).map((c) => `<p class="claim"><strong>${esc(g.players[c.id].godName)} claims ${esc(VICTORIES[c.path].name)}</strong>: ${esc(VICTORIES[c.path].claim)}. ${c.round === g.round ? 'Unless it is broken by the end of next round' : 'Unless it is broken by the end of this round'}, ${esc(g.players[c.id].godName)} wins.</p>`).join('')}${phaseTracker()}</header>
       <section class="card phase" id="phase">${phasePanel()}</section>
       <section class="card tight" id="hexinfo" aria-live="polite">${ui.selected === null ? '<p class="hint">Point at a hex to see what is there; click to select it.</p>' : hexCard(ui.selected)}</section>
-      ${menu(`<button id="newgame" class="ghost">${g.watch ? 'Back to test results' : ui.confirmNew ? 'Really abandon this game?' : 'New game'}</button>`)}
+      ${menu(`<button id="newgame" class="ghost">${g.watch ? watchBack() : ui.confirmNew ? 'Really abandon this game?' : 'New game'}</button>`)}
     </aside></div>`;
   bindMap((cursorOnly) => {
     if (cursorOnly) { document.getElementById('map').firstElementChild.innerHTML = renderMap(g.world, { ...hexOpts(), selected: ui.selected, cursor: ui.cursor, marked, event: g.phase === 'event' ? g.event?.hex : null }); return; }
@@ -4858,6 +4868,8 @@ function renderPlay() {
   });
   bindPhase();
   bindExports();
+  document.getElementById('autoplay')?.addEventListener('click', () => { ui.autoplay = !ui.autoplay; render(); });
+  scheduleWatch();
   document.getElementById('newgame').onclick = () => {
     if (g.watch) return leaveWatch();
     if (!ui.confirmNew) { ui.confirmNew = true; return render(); }
@@ -4964,15 +4976,17 @@ function planningPanel() {
       ${g.solo && !orders.length ? '<button id="autoplan" title="Uses the same rules as the AI gods, from your domains">Let the AI plan for me</button>' : ''}</p>`;
 }
 
+function nextPhase() {
+  const was = g.phase;
+  AI.advance(g);
+  ui.dip = '';
+  if (was === 'planning') { ui.curtain = true; ui.selected = null; ui.cursor = null; }
+  stopTimer();
+  render();
+}
+
 function bindPhase() {
-  for (const b of app.querySelectorAll('[data-next]')) b.onclick = () => {
-    const was = g.phase;
-    AI.advance(g);
-    ui.dip = '';
-    if (was === 'planning') { ui.curtain = true; ui.selected = null; ui.cursor = null; }
-    stopTimer();
-    render();
-  };
+  for (const b of app.querySelectorAll('[data-next]')) b.onclick = nextPhase;
   document.getElementById('starttimer')?.addEventListener('click', () => startTimer(g.diplomacyMin));
   document.getElementById('endage')?.addEventListener('click', () => { if (!ui.confirmEnd) { ui.confirmEnd = true; return render(); } ui.confirmEnd = false; G.endAge(g); render(); });
   document.getElementById('autoplan')?.addEventListener('click', () => { AI.planTurn(g, g.planIndex); render(); });
@@ -5077,7 +5091,7 @@ function renderEnd() {
       ${s.map((x) => { const p = g.players[x.id]; return `<tr><th scope="row">${chip(p)} ${esc(p.godName)}<br><span class="hint">${esc(p.name)}</span></th><td>${x.power}</td><td>${x.followers}</td><td>${x.artifacts + x.wonders + x.legends}</td><td>${p.domains.map(esc).join(' & ')}</td></tr>`; }).join('')}
       </tbody></table>
       <p class="hint">Hidden wonders and sealed evils are now shown on the map. The setting export has the whole history.</p></section>
-      ${menu(`<button id="newgame" class="ghost">${g.watch ? 'Back to test results' : 'New game'}</button>`)}
+      ${menu(`<button id="newgame" class="ghost">${g.watch ? watchBack() : 'New game'}</button>`)}
       ${chronicle()}
     </aside></div>`;
   bindMap(() => render());
