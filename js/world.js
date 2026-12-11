@@ -158,12 +158,26 @@ export function generateWorld(seed, players, held = []) {
     'Hall of the Fallen': (c) => c.relief === 'hills',
     'Fields of the Blessed': (c) => c.biome === 'grassland' || c.biome === 'savanna',
     'Well of Wisdom': (c) => neighbors(world, c.i).some((n) => cells[n].water === 'lake'),
+    'Garden of Golden Fruit': (c) => c.biome === 'grassland' && neighbors(world, c.i).some((n) => isLand(cells[n]) && !cells[n].feature),
+    'Drowned City': (c) => neighbors(world, c.i).some((n) => cells[n].water === 'ocean'),
+    'Palace Under the Sea': (c) => neighbors(world, c.i).some((n) => cells[n].feature?.type === 'reef'),
+    'City of Gold': (c) => c.biome === 'jungle',
+    'Lake of the Moon\'s Birth': (c) => neighbors(world, c.i).some((n) => cells[n].water === 'lake'),
+    'Gate of the Rising Sun': (c) => c.c >= w * 0.6 && neighbors(world, c.i).some((n) => cells[n].water === 'ocean'),
+    'Ring of Standing Stones': (c) => c.biome === 'grassland' || c.biome === 'tundra',
+    'Halls of the Hollow Earth': (c) => c.relief === 'mountains',
+    'Mill of Plenty': (c) => c.river,
   };
   let wanted = WONDER_BASE + Math.floor(players / 2);
   for (const name of rng.shuffle(WONDERS)) {
     if (!wanted) break;
     const c = free((x) => isLand(x) && (!site[name] || site[name](x)))[0];
-    if (c) { c.feature = { type: 'wonder', name, hidden: true }; wanted--; }
+    if (!c) continue;
+    c.feature = { type: 'wonder', name, hidden: true };
+    wanted--;
+    // The garden's guardian serpent lairs beside it; the standing stones gather the ley.
+    if (name === 'Garden of Golden Fruit') { const n = neighbors(world, c.i).map((i) => cells[i]).find((x) => isLand(x) && !x.feature); if (n) n.feature = { type: 'monster', name: 'guardian serpent' }; }
+    if (name === 'Ring of Standing Stones') for (const i of [c.i, ...neighbors(world, c.i)]) if (isLand(cells[i])) cells[i].ley = true;
   }
 
   for (let l = 0; l < 2; l++) {

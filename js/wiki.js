@@ -36,7 +36,7 @@ export function wikiSections() {
     ] },
     { id: 'win', title: 'Win conditions', entries: [
       entry('Claims', p('Every early win works the same way. A god that meets its condition at the end of a round claims it, and every god is told. If the god still meets it at the end of the next round, it wins. That gives the table one round to stop it, and every AI god turns on a claimant.')),
-      ...['hegemony', 'concord', 'faith'].map((k) => entry(VICTORIES[k].name, p(`${VICTORIES[k].text} An early win, by Claim. Suits ${VICTORIES[k].suits}.`))),
+      ...['hegemony', 'concord', 'faith', 'wonders'].map((k) => entry(VICTORIES[k].name, p(`${VICTORIES[k].text} An early win, by Claim. Suits ${VICTORIES[k].suits}.`))),
       entry('Most Divine Power', p('When the last round ends, the god with the most Divine Power wins. A tie goes to the god with more settlements, then more thrones, then more Ambition steps; if all are equal, the gods share the age.')),
       entry('Endless age', p(`With no round limit, the age runs until a god wins early, claims ${ENDLESS_TARGET} Divine Power and still has it a round later, or the table ends it after any round (the most Divine Power wins).`)),
       entry('Long games', p('In games of 15 rounds or more, and in an endless age, every Ambition has a 4th and 5th step, at 1.5 and 2 times its 3rd.')),

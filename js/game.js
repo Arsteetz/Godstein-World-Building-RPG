@@ -1,7 +1,7 @@
 // Game rules: setup, orders, simultaneous resolution, events and scoring. No DOM here.
 import { makeRng, hashString } from './rng.js';
 import { DOMAINS, NATURAL_DOMAINS, GOD_COLORS, BIOMES, RELIEF, ACTIONS, LEGEND_KINDS, EVENTS, EVENT_DECKS, MAX_DOMAINS, LEGEND_ROUNDS, ARTIFACT_EFFECTS, AMBITIONS, AMBITION_POWER,
-  BUILDINGS, MAX_BUILDINGS, maxBuildings, CULT_ROUNDS, PEACEFUL, LEGEND_NAMES, DEVOTION, DEEDS, VICTORIES, PRAYER, PRAYERS, RELIC_TYPES, CURSE_CHANCE, relicType, raceTrait } from './data.js';
+  BUILDINGS, MAX_BUILDINGS, maxBuildings, CULT_ROUNDS, PEACEFUL, LEGEND_NAMES, DEVOTION, DEEDS, VICTORIES, PRAYER, PRAYERS, RELIC_TYPES, CURSE_CHANCE, ANCIENT_ARTIFACTS, relicType, raceTrait } from './data.js';
 import { generateWorld, neighbors, distance, isLand, hexLabel } from './world.js';
 
 export const MAX_ACTIONS = 3;
@@ -18,6 +18,7 @@ export const POWER = { settlement: 1, state: 3, artifact: 2, landmark: 1, wonder
 export const HEGEMONY = { settlements: 0.3, perGod: 1.5, min: 6, land: 0.25 };
 export const hegemonyShare = (g) => Math.max(HEGEMONY.settlements, HEGEMONY.perGod / g.players.length);
 export const CONCORD = { states: 2, quiet: 3 }; // plus pacts with half the other gods
+export const WONDERS_WIN = 4; // wonders held at once
 export const FAITH = { land: 0.15, temples: 3 }; // plus Devotion at Fervent
 export const concordPacts = (g) => Math.max(1, Math.ceil((g.players.length - 1) / 2));
 const FOREST = ['forest', 'taiga', 'jungle', 'swamp'];
@@ -237,7 +238,7 @@ export function checkOrder(g, pid, type, hex) {
       if (!isLand(cell)) return 'Pick a land hex.';
       if (s) return 'There is already a settlement here.';
       if (isBeast(cell)) return 'Something terrible lairs here. Drive it out first.';
-      if (cell.relief === 'mountains' && type === 'settle' && !trait(g, pid, 'mountainfolk') && !trait(g, pid, 'shapechangers') && !has(g, pid, 'Earth')) return 'Mountains block settling (shape the terrain first).';
+      if (cell.relief === 'mountains' && type === 'settle' && !trait(g, pid, 'mountainfolk') && !trait(g, pid, 'shapechangers') && !has(g, pid, 'Earth') && !wonderNear(g, pid, 'Halls of the Hollow Earth', hex, 3)) return 'Mountains block settling (shape the terrain first).';
       if (type === 'settle' && unclaimed(g, 'Travel') && ownCells(g, pid).length && !nearOwn(g, pid, hex, 4)) return 'Travel is unclaimed: settle within 4 hexes of your own settlements.';
       break;
     case 'far':
@@ -919,6 +920,7 @@ export function defense(g, hex, roll = false) {
   const q = s?.god;
   if (q === null || q === undefined) return d;
   if (has(g, q, 'Arcana') && c.ley) d++;
+  if (c.relief !== 'lowland' && wonderNear(g, q, 'Halls of the Hollow Earth', hex, 3)) d++;
   if (FOREST.includes(c.biome)) d += (has(g, q, 'Nature') ? 1 : 0) + (trait(g, q, 'wildfolk') ? 1 : 0) + (hasArt(g, q, 'heartwood') ? 1 : 0);
   if (has(g, q, 'Peace')) d += Math.min(2, pactCount(g, q));
   if ((has(g, q, 'Tempest') || trait(g, q, 'seafarers') || trait(g, q, 'stormriders')) && coastal(w, c)) d++;
@@ -960,7 +962,8 @@ function attackRoll(g, pid, hex, strength, rng) {
   if (hasArt(g, pid, 'dice')) v = Math.max(v, rng.die(die));
   if (trait(g, pid, 'titans') && strength >= 2 && fire(g, pid, 'titans')) v++;
   v += strength + (has(g, pid, 'Astral') || neighbors(w, hex).some((n) => w.cells[n].settlement?.god === pid) ? 1 : 0);
-  if (fullMoon(g)) v += (has(g, pid, 'Moon') ? 2 : 0) + (trait(g, pid, 'werefolk') ? 2 : 0);
+  if (fullMoon(g) || wonderNear(g, pid, 'Lake of the Moon\'s Birth', hex, 3)) v += (has(g, pid, 'Moon') ? 2 : 0) + (trait(g, pid, 'werefolk') ? 2 : 0);
+  if (s && wonders(g, 'City of Gold').some((x) => distance(w, x.i, hex) <= 1)) v++;
   v += (has(g, pid, 'War') ? 1 : 0) + (trait(g, pid, 'warlike') ? 1 : 0) + (trait(g, pid, 'berserkers') ? 2 : 0);
   if (artNear(g, pid, 'banner', hex, 2)) v++;
   if (wonderNear(g, pid, 'Hall of the Fallen', hex, 3)) v++;
@@ -969,7 +972,7 @@ function attackRoll(g, pid, hex, strength, rng) {
   if (w.cells.some((x) => x.settlement?.god === pid && hasBuilding(x, 'camp') && distance(w, x.i, hex) <= 2)) v++;
   if (g.legends.some((l) => l.alive && l.god === pid && l.kind === 'tyrant' && distance(w, l.hex, hex) <= 3)) v += 2;
   if (isBeast(cell)) {
-    v += (has(g, pid, 'Light') ? 2 : 0) + (trait(g, pid, 'sunborn') ? 2 : 0) + (hasArt(g, pid, 'sunblade') ? 3 : 0);
+    v += (has(g, pid, 'Light') ? 2 : 0) + (trait(g, pid, 'sunborn') ? 2 : 0) + (hasArt(g, pid, 'sunblade') ? 3 : 0) + (wonderNear(g, pid, 'Gate of the Rising Sun', hex, 3) ? 2 : 0);
     if (trait(g, pid, 'starsworn') && ['rift', 'pretender'].includes(cell.feature.type)) v += 3;
     if (trait(g, pid, 'celestial') && fire(g, pid, 'celestial')) v++;
   } else if (s) {
@@ -1225,6 +1228,7 @@ function spared(g, c, cause, out) {
   if (['storm', 'eruption', 'event'].includes(cause) && wonderNear(g, q, 'Weather Stone', c.i, 3)) { out(`The Weather Stone shields ${s.name}.`); return true; }
   if (['plague', 'undead'].includes(cause) && wonderNear(g, q, 'Healing Gardens', c.i, 3)) { out(`The Healing Gardens keep ${s.name} whole.`); return true; }
   if (cause === 'eruption' && trait(g, q, 'hellborn')) { out(`${s.name}'s hellborn folk walk unharmed through the ash.`); return true; }
+  if (cause === 'storm' && coastal(g.world, c) && wonderNear(g, q, 'Palace Under the Sea', c.i)) { out(`The Palace Under the Sea calms the storm over ${s.name}.`); return true; }
   if (cause === 'storm' && trait(g, q, 'seaborn') && fire(g, q, 'seaborn')) { out(`${s.name}'s sea guardians ride out the storm.`); return true; }
   if (['eruption', 'fire'].includes(cause) && trait(g, q, 'hellish') && fire(g, q, 'hellish')) { out(`${s.name}'s folk shrug off the flames.`); return true; }
   if (cause === 'storm' && trait(g, q, 'winterfolk')) { out(`${s.name}'s winterfolk weather the storm.`); return true; }
@@ -1265,7 +1269,7 @@ function endOfRound(g, out, rng) {
     g.unclaimed = g.unclaimed.filter((d) => d !== c.feature.domain);
     out(`${c.feature.name} ascends and seizes the throne of ${c.feature.domain}! Its absence no longer shapes the world, and only the god who slays ${c.feature.name} can take it.`, 'throne');
   }
-  wondersAct(g, out);
+  wondersAct(g, out, rng);
   buildingsAct(g, out);
   riftsAct(g, out, rng);
   unclaimedEffects(g, out, rng);
@@ -1717,8 +1721,38 @@ function buildingsAct(g, out) {
   }
 }
 
-function wondersAct(g, out) {
+function wondersAct(g, out, rng) {
   const w = g.world;
+  // The holder's settlement on or next to a wonder, where its relics are kept.
+  const keep = (c, pid) => [c.i, ...neighbors(w, c.i)].map((i) => w.cells[i]).find((x) => x.settlement?.god === pid);
+  const gift = (c, pid, a) => { const at = keep(c, pid); if (at) addArtifact(g, { ...a, god: pid, hex: at.i, round: g.round }); return !!at; };
+  const live = (id) => g.artifacts.some((a) => a.id === id && a.god !== null && !a.lost);
+  for (const c of wonders(g, 'Garden of Golden Fruit')) {
+    const pid = wonderHolder(g, c);
+    if (pid === null || g.round % 3 || live(c.feature.fruit)) continue;
+    const id = g.artifacts.length;
+    if (gift(c, pid, { name: 'a Golden Apple', effect: 'crown', type: 'regalia', origin: 'Borne by the Garden of Golden Fruit' })) { c.feature.fruit = id; out(`The Garden of Golden Fruit bears a golden apple for ${godName(g, pid)}.`); }
+  }
+  for (const c of wonders(g, 'Drowned City')) {
+    const pid = wonderHolder(g, c);
+    if (pid === null || c.feature.raised) continue;
+    const name = rng.pick(ANCIENT_ARTIFACTS.filter((n) => !g.artifacts.some((a) => a.name === n))) || 'the Tide Crown';
+    if (gift(c, pid, { name, effect: rng.pick(['ward', 'banner', 'crown', 'beacon', 'harvest']), origin: 'Raised from the Drowned City' })) { c.feature.raised = true; out(`${godName(g, pid)}'s divers raise ${name} from the Drowned City.`, 'artifact'); }
+  }
+  for (const c of wonders(g, 'Palace Under the Sea')) {
+    const pid = wonderHolder(g, c);
+    if (pid === null || c.feature.given) continue;
+    if (gift(c, pid, { name: 'the Pearl of the Sea Palace', effect: rng.pick(['ward', 'banner', 'crown', 'beacon', 'harvest']), type: 'jewel', origin: 'A gift of the Palace Under the Sea' })) { c.feature.given = true; out(`The Palace Under the Sea sends ${godName(g, pid)} a great pearl.`, 'artifact'); }
+  }
+  for (const c of wonders(g, 'Gate of the Rising Sun')) reveal(g, c.i, 3, out, 'The Gate of the Rising Sun');
+  for (const c of wonders(g, 'Mill of Plenty')) {
+    const gods = new Set([c.i, ...neighbors(w, c.i)].map((i) => w.cells[i].settlement?.god).filter((q) => q !== null && q !== undefined));
+    if (gods.size >= 2) {
+      const walls = [c.i, ...neighbors(w, c.i)].map((i) => w.cells[i]).filter((x) => x.settlement && x.settlement.god !== null && x.settlement.fort > 0);
+      for (const x of walls) x.settlement.fort--;
+      out(`Two gods quarrel over the Mill of Plenty, and it grinds salt: ${walls.length ? `${walls.map((x) => x.settlement.name).join(', ')} lose a wall` : 'nothing grows'}.`);
+    } else if (gods.size === 1) { const pid = [...gods][0]; g.players[pid].favor++; out(`The Mill of Plenty grinds out riches for ${godName(g, pid)} (+1 Divine Power).`); }
+  }
   for (const c of wonders(g, 'Healing Gardens')) {
     const pid = wonderHolder(g, c);
     const mended = pid === null ? [] : w.cells.filter((x) => x.settlement?.god === pid && x.settlement.fort < 2 && distance(w, x.i, c.i) <= 2);
@@ -1991,6 +2025,7 @@ function applyEvent(g, id, cell, out, rng) {
       wakeEvil(g, null, out, rng);
       break;
     case 'cataclysm':
+      if (cell.settlement && wonderNear(g, cell.settlement.god, 'Drowned City', cell.i, 3)) { out(`The land shudders, but the Drowned City remembers the sea's hunger: ${cell.settlement.name} does not sink.`); break; }
       if (cell.settlement) razeSettlement(g, cell.i, `The sea swallows ${cell.settlement.name}`, out, true);
       if (cell.feature?.type === 'throne') { const t = cell.feature; const to = rng.pick(w.cells.filter((c) => isLand(c) && !c.feature && c !== cell)); if (to) to.feature = t; }
       Object.assign(cell, { water: 'ocean', biome: 'coast', relief: 'lowland', river: false, people: null, state: null, landmark: null, feature: null });
@@ -2043,6 +2078,7 @@ export function scores(g) {
     const artifacts = arts.length;
     const landmarks = by[pid].marks.length;
     const held = wonders(g).filter((c) => wonderHolder(g, c) === pid).length;
+    const gold = wonders(g, 'City of Gold').filter((c) => wonderHolder(g, c) === pid).length * 2;
     const legendPower = g.legends.filter((l) => l.god === pid).reduce((t, l) => t + (l.alive || !unclaimed(g, 'Grave') ? POWER.legend : POWER.deadLegend), 0);
     const legends = g.legends.filter((l) => l.god === pid).length;
     const blessed = g.legends.filter((l) => l.god === pid && !l.alive && wonderNear(g, pid, 'Fields of the Blessed', l.hex, 3)).length
@@ -2053,7 +2089,7 @@ export function scores(g) {
     const thrones = Math.max(0, p.domains.length - 2);
     const pacts = pactCount(g, pid);
     const landmarkValue = unclaimed(g, 'Spirit') ? 0 : POWER.landmark + (trait(g, pid, 'ancestral') ? 1 : 0);
-    const marks = by[pid].marks.reduce((t, c) => t + landmarkValue + (c.landmark.tomb && artNear(g, pid, 'urn', c.i, 3) ? 1 : 0), 0);
+    const marks = by[pid].marks.reduce((t, c) => t + landmarkValue + (c.landmark.tomb && artNear(g, pid, 'urn', c.i, 3) ? 1 : 0) + (wonderNear(g, pid, 'Ring of Standing Stones', c.i, 3) ? 1 : 0), 0);
     const high = mine.filter((c) => c.relief !== 'lowland').length;
     const stateValue = POWER.state + (has(g, pid, 'Order') ? 2 : 0) + (trait(g, pid, 'lawbound') ? 2 : 0) + (hasArt(g, pid, 'lawcode') ? 1 : 0);
     const markets = noTrade ? 0 : mine.filter((c) => c.settlement.market).reduce((s, c) => s + Math.min(3, 1 + w.cells.filter((x) => x.settlement && x.i !== c.i && distance(w, x.i, c.i) <= 2).length), 0);
@@ -2079,7 +2115,7 @@ export function scores(g) {
     const artPower = has(g, pid, 'Draconic') ? artifacts * POWER.artifact : Math.min(artifacts, ART_FULL) * POWER.artifact + Math.max(0, artifacts - ART_FULL);
     const relics = liveArts(g, pid).reduce((t, a) => t + (a.cursed ? 2 : 1) * ((a.type === 'jewel' ? 1 : 0) + (a.type === 'regalia' && w.cells[a.hex].settlement.capital ? 1 : 0)), 0);
     const power = settlements * POWER.settlement + states.length * stateValue + artPower + relics + arts.filter((a) => a.effect === 'crown' && !a.dormant).length + marks
-      + held * POWER.wonder + legendPower + blessed + navel + evils * POWER.evil + thrones * POWER.throne + bonus.trade + bonus.domain + bonus.faith + bonus.favor + ambition;
+      + held * POWER.wonder + gold + legendPower + blessed + navel + evils * POWER.evil + thrones * POWER.throne + bonus.trade + bonus.domain + bonus.faith + bonus.favor + ambition;
     return { id: pid, settlements, states: states.length, territory, share: territory / land, artifacts, landmarks, wonders: held, legends, evils, thrones, followers, ...bonus, power };
   });
 }
@@ -2160,6 +2196,7 @@ export function claimPaths(g, s = scores(g)) {
     if (g.round >= CONCORD.quiet && x.states >= CONCORD.states && pactCount(g, x.id) >= concordPacts(g)
       && !(g.grudges || []).some((r) => r.on === x.id && r.by !== x.id && r.round > g.round - CONCORD.quiet)) paths.push('concord');
     if (x.followers >= land * FAITH.land && w.cells.filter((c) => c.settlement?.god === x.id && hasBuilding(c, 'temple')).length >= FAITH.temples && devotion(g, x.id) >= DEVOTION.fervent) paths.push('faith');
+    if (x.wonders >= WONDERS_WIN) paths.push('wonders');
     if (!g.rounds && x.power >= ENDLESS_TARGET) paths.push('legend');
     return paths.map((path) => ({ id: x.id, path }));
   });
