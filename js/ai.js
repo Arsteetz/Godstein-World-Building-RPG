@@ -180,7 +180,7 @@ const INTENTS = {
   settleHigh: (x) => settleIntent(x, (c) => (c.relief !== 'lowland' ? 3 : 0)),
   settleCold: (x) => settleIntent(x, (c) => (['tundra', 'taiga'].includes(c.biome) ? 3 : 0)),
   spawn: (x) => ({
-    type: 'spawn', cands: x.p.chosen === null || (x.p.domains.includes('Life') && x.g.round % 2) ? x.w.cells.filter((c) => isLand(c) && !c.settlement && !c.people && !x.orderedHexes().has(c.i)) : [],
+    type: 'spawn', cands: x.p.chosen === null || (x.p.domains.includes('Life') && x.g.round % 2) || x.g.round % 3 === 0 ? x.w.cells.filter((c) => isLand(c) && !c.settlement && !c.people && !x.orderedHexes().has(c.i)) : [],
     goal: (c) => (x.dist(c.i) <= 2 ? 1 : 0), detail: () => (x.p.chosen === null ? x.p.followers : x.rng.pick(RACES.slice(0, -1))),
   }),
   fortify: (x) => ({ type: 'fortify', cands: x.own, goal: (c) => (x.targetsNear(c, 2) ? 2 : 0) - c.settlement.fort }),

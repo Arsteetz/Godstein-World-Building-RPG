@@ -133,7 +133,7 @@ test('a legend raised among tribes makes its home in the nearest settlement and 
   const l = g.legends.find((x) => x.name === 'Wren');
   assert.equal(l.hex, home.i);
   assert.ok(l.alive, 'still alive after the round it rose');
-  home.settlement = null;
+  for (const c of g.world.cells) if (c.settlement?.god === 0) c.settlement = null;
   assert.match(G.checkOrder(g, 0, 'legend', camp.i), /settlements to call home/);
 });
 

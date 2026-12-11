@@ -147,7 +147,7 @@ Each round covers **50 in-world years (400 to 500 years of history in a full gam
 | Action | Cost | What it does |
 | --- | --- | --- |
 | Found a settlement | 1 (+1 in jungle, or desert off a river) | A settlement of your chosen people on a land hex. Reveals wonders, ruins and thrones there. Mountains can't be settled without a trait. |
-| Spawn a people | 1 | A new people in a land hex. Your first spawn or settlement places your chosen people. |
+| Spawn a people | 1 | A new people in a land hex. Your first spawn or settlement places your chosen people. Later spawns are tribes of a new people that may settle down into a hamlet of their own (Migration, below). |
 | Fortify a settlement | 1 | +1 wall. |
 | Attack | 1 per attack | Armies against another god's or an independent settlement, a monster lair, a would-be god or an awakened evil. Attacks stack for strength. |
 | Shape terrain | 1 | Change a land hex's biome or relief. |
@@ -418,6 +418,27 @@ The peoples the gods make have a life of their own. At the end of every round, a
 | **A legend rises unbidden** | 6% a round for each settlement with a building and no living legend, up to 30%; one unbidden legend per god at a time | Schools give archmagi, temples prophets, castles builders, war camps heroes (or tyrants, 1 in 3). It lives 3 rounds (Long-lived doesn't stretch unbidden legends). |
 | **A cult takes root** | 30% a round, in one of the god's settlements (not a capital, and not within 2 hexes of one of its own temples) that lies within 3 hexes of another god's temple or living prophet, within 2 of another god's landmark, or within 4 of an awakened evil | If nobody answers it, after 2 rounds the cult rises: the settlement turns to the god it worships, or breaks away as independent and raises the evil's threat by 1 (if the evil was sealed meanwhile, the cult withers). |
 | **A people starts a war** | 1 in 12 a round, +1 in 6 with a war camp, +1 in 6 for a War or Chaos god or a Warlike or Berserker people, +1 in 6 if another god attacked it last round | Its nearest settlement (a war camp first) attacks the weakest settlement of another god, or an independent one, within 2 hexes, preferring whoever wronged it. It rolls like a god's attack of strength 1 with all the god's bonuses. A win takes the settlement for its god and counts as a conquest for the War Ambition, but moves no Divine Power. It leaves a grudge either way. Peoples never march on a god their god holds a pact with, and Peace gods' peoples never start wars. |
+
+**Devotion and deeds (as built):** each god has a Devotion score from 0 to 10, starting at 5, shown on the scoreboard. Temples (+1), landmarks (+1), a living prophet (+1 a round), festivals (+1), saints (+2) and sealed evils (+1) raise it. A lost or razed settlement (−1), a broken pact (−1) and a risen cult (−2 in all) lower it. Every round, after the deeds above, each god's peoples do one deed of their own, or two at 8 or more (Fervent). Deeds are picked by weight from the god's domains and its people's traits, and only where they can happen. Troubles are four times likelier at 3 or less (Restless) and a quarter as likely when Fervent. At 0, the god's least-defended settlement that isn't a capital forsakes it and becomes independent, and Devotion steadies at 3.
+
+| Deed | Effect | Likelier for |
+| --- | --- | --- |
+| Raise walls | The least-defended town gains a wall | Forge, Earth, Order, Twilight, Frost, War; Masons, Mountainfolk |
+| Migration | A spawned people's tribe settles into a hamlet of its own, or the chosen people found a hamlet 2 to 3 hexes from their towns (at most once every 3 rounds) | Life, Travel, Nature, Moon; Fertile, Hardy |
+| A baby boom | The people spread into up to 2 free hexes | Life, Nature, Moon, Blood; Fertile, Tide-riders |
+| Pilgrimage | +1 Divine Power, and a wonder within 4 hexes is revealed | Spirit, Light, Travel, Knowledge; Devout |
+| Expedition | Reveals hidden things within 3 hexes of a town | Knowledge, Arcana, Travel, Astral, Tempest, Prophecy, Earth; Loremasters, Spellwrights |
+| Festival | +1 Divine Power and +1 Devotion | Peace, Life, Commerce, Spirit, Moon, Flame, Frost; Devout |
+| A saint | +2 Devotion | Light, Spirit, Grave; Devout, Ancestor-callers |
+| Tithes | +1 Divine Power, with a state | Order, Commerce, Time; Lawbound, Founders |
+| Spoils | +1 Divine Power, with a war camp or a town taken in the last 2 rounds | War, Darkness, Infernal, Blood, Tempest, Flame; Warlike, Berserkers |
+| Intermarriage | Both gods +1 Divine Power; neither people starts a war on the other for 2 rounds | Peace, Life, Commerce, Twilight; Gentlefolk |
+| Caravan | +1 Divine Power, with a pact or a market (not while Commerce is unclaimed) | Commerce, Travel, Peace; Merchant clans |
+| Petition | An independent settlement within 2 hexes of a town in your state joins you | Order, Peace; Lawbound, Founders |
+| Schism (trouble) | A cult of a rival god or an awakened evil takes root (not when Fervent) | Low Devotion |
+| Feud (trouble) | One of two towns within 2 hexes loses a wall | Chaos, Blood, War; Berserkers |
+| Bandits (trouble) | The least-defended town loses a wall, unless it has a castle | Darkness, Trickery, Chaos |
+| Rebellion (trouble) | Only when Restless: a town with fewer than 2 walls breaks free on a 5+ | Low Devotion |
 
 **Buildings:**
 

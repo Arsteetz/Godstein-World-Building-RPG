@@ -356,6 +356,30 @@ export const BUILDINGS = {
     domains: ['War', 'Chaos', 'Darkness', 'Infernal', 'Tempest', 'Blood', 'Flame'], traits: ['warlike', 'berserkers'] },
 };
 export const MAX_BUILDINGS = 2; // per settlement
+// Devotion (0 to 10): how a god's peoples feel about it. It tilts their deeds toward boons or troubles.
+export const DEVOTION = { start: 5, max: 10, fervent: 8, restless: 3, apostasyReset: 3 };
+
+// Deeds a god's peoples do on their own, one a round (two when Fervent). Effects live in game.js (mortalDeed).
+// domains and traits make a deed likelier; bad deeds are troubles, likelier when Restless.
+export const DEEDS = {
+  walls: { family: 'Build', name: 'Raise walls', text: 'The people raise walls in their least-defended town (+1 wall).', domains: ['Forge', 'Earth', 'Order', 'Twilight', 'Frost', 'War'], traits: ['masons', 'mountainfolk'] },
+  migration: { family: 'Grow', name: 'Migration', text: 'A tribe settles down: a spawned people founds a hamlet where it lives, or the chosen people found one 2 to 3 hexes from their towns (at most once every 3 rounds).', domains: ['Life', 'Travel', 'Nature', 'Moon'], traits: ['fertile', 'hardy'] },
+  boom: { family: 'Grow', name: 'A baby boom', text: 'The people spread into up to 2 free hexes beside their towns.', domains: ['Life', 'Nature', 'Moon', 'Blood'], traits: ['fertile', 'tideriders'] },
+  pilgrimage: { family: 'Grow', name: 'Pilgrimage', text: 'Pilgrims travel to a wonder within 4 hexes of a town: +1 Divine Power, and the wonder is revealed.', domains: ['Spirit', 'Light', 'Travel', 'Knowledge'], traits: ['devout'] },
+  expedition: { family: 'Seek', name: 'Expedition', text: 'Explorers reveal the hidden wonders, ruins, thrones and evils within 3 hexes of a town.', domains: ['Knowledge', 'Arcana', 'Travel', 'Astral', 'Tempest', 'Prophecy', 'Earth'], traits: ['loremasters', 'spellwrights'] },
+  festival: { family: 'Faith', name: 'Festival', text: '+1 Divine Power and +1 Devotion.', domains: ['Peace', 'Life', 'Commerce', 'Spirit', 'Moon', 'Flame', 'Frost'], traits: ['devout'] },
+  saint: { family: 'Faith', name: 'A saint', text: 'A holy mortal is honoured: +2 Devotion.', domains: ['Light', 'Spirit', 'Grave'], traits: ['devout', 'ancestral'] },
+  tithes: { family: 'Faith', name: 'Tithes', text: 'The towns of its states pay tithes: +1 Divine Power.', domains: ['Order', 'Commerce', 'Time'], traits: ['lawbound', 'founders'] },
+  spoils: { family: 'Strife', name: 'Spoils', text: 'Its warriors bring home spoils from a war camp, or from a town taken in the last 2 rounds: +1 Divine Power.', domains: ['War', 'Darkness', 'Infernal', 'Blood', 'Tempest', 'Flame'], traits: ['warlike', 'berserkers'] },
+  intermarriage: { family: 'Bonds', name: 'Intermarriage', text: 'The people wed a neighbouring god\'s people within 3 hexes: both gods gain 1 Divine Power, and neither people starts a war on the other for 2 rounds.', domains: ['Peace', 'Life', 'Commerce', 'Twilight'], traits: ['gentle'] },
+  caravan: { family: 'Bonds', name: 'Caravan', text: 'Traders travel a pact or a market: +1 Divine Power (not while Commerce is unclaimed).', domains: ['Commerce', 'Travel', 'Peace'], traits: ['merchants'] },
+  petition: { family: 'Bonds', name: 'Petition', text: 'An independent settlement within 2 hexes of a town in one of its states asks to join it.', domains: ['Order', 'Peace'], traits: ['lawbound', 'founders'] },
+  schism: { family: 'Faith', bad: true, name: 'Schism', text: 'A cult of a rival god, or of an awakened evil, takes root in one of its towns.', domains: [], traits: [] },
+  feud: { family: 'Strife', bad: true, name: 'Feud', text: 'Two of its towns within 2 hexes quarrel: one loses a wall.', domains: ['Chaos', 'Blood', 'War'], traits: ['berserkers'] },
+  bandits: { family: 'Strife', bad: true, name: 'Bandits', text: 'Bandits strike its least-defended town: it loses a wall, unless it has a castle.', domains: ['Darkness', 'Trickery', 'Chaos'], traits: [] },
+  rebellion: { family: 'Strife', bad: true, name: 'Rebellion', text: 'Only when Restless: a town with fewer than 2 walls (not a capital) breaks free on a 5+.', domains: [], traits: [] },
+};
+
 export const CULT_ROUNDS = 2; // a cult nobody answers rises after this many rounds
 export const PEACEFUL = ['Peace']; // these gods' peoples never start wars
 
