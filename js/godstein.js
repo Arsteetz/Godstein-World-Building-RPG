@@ -112,29 +112,29 @@ const DOMAIN_POWERS = {
   Chaos: { passive: 'Wild luck: your attacks roll a d10 instead of a d6. +1 Divine Power for every 2 different biomes your settlements stand in.', action: 'upheaval' },
   Commerce: { passive: '+1 Divine Power for every 4 of your settlements on a coast or river.', action: 'market' },
   Darkness: { passive: 'Attacks on your settlements roll −1. +1 Divine Power for each settlement you take from another god, by any means.', action: 'corrupt' },
-  Death: { passive: '+1 to attacks on unwalled settlements. +1 Divine Power whenever a settlement within 3 hexes of yours is razed.', action: 'raise' },
+  Death: { passive: '+1 to attacks on unwalled settlements. +1 Divine Power whenever a settlement within 3 hexes of yours is razed or taken from another god.', action: 'raise' },
   Forge: { passive: 'Artifacts cost you 1 action less. Fortifying on hills, mountains or volcanic land adds 2 walls.', action: 'hall' },
   Infernal: { passive: '+1 Divine Power for each of your settlements on volcanic land or within 2 hexes of a volcano, chasm or rift. A rift next to your settlement is bound to you: nothing comes through, and it gives you 1 Divine Power a round.', action: 'bargain' },
   Knowledge: { passive: 'Your settlements uncover wonders, ruins and thrones within 1 hex.', action: 'lore' },
   Life: { passive: 'Your peoples spread every round, and plague never razes your settlements.', action: 'bloom' },
   Light: { passive: '+2 to attacks on evils, monsters, rifts, would-be gods and gods of Darkness, Death or Infernal. +1 Divine Power for each evil, monster, rift or would-be god you help bring down.', action: 'dawn' },
-  Nature: { passive: 'You pick the world. Your settlements in forest, taiga, jungle and swamp get +1 defense; settling jungle costs no extra. +1 Divine Power for every 4 hexes of forest, taiga, jungle or swamp your peoples live in.', action: 'beasts' },
-  Order: { passive: 'Each of your states is worth 2 more Divine Power.', action: 'law' },
+  Nature: { passive: 'You pick the world. Your settlements in forest, taiga, jungle and swamp get +1 defense; settling jungle costs no extra. +1 Divine Power for every 6 hexes of forest, taiga, jungle or swamp your peoples live in.', action: 'beasts' },
+  Order: { passive: 'Each of your states is worth 3 more Divine Power.', action: 'law' },
   Peace: { passive: 'Your settlements get +1 defense for each pact you hold (up to +2).', action: 'broker' },
   Prophecy: { passive: 'You learn what next round\'s event is and where it strikes. +1 Divine Power each time it strikes another god\'s settlement.', action: 'ward' },
-  Spirit: { passive: '+1 Divine Power for every 3 landmarks you raise.', action: 'convert' },
+  Spirit: { passive: '+1 Divine Power for every 2 landmarks you raise.', action: 'convert' },
   Tempest: { passive: 'Your coastal settlements get +1 defense, and your attacks on coastal settlements +1.', action: 'storm' },
   Time: { passive: 'Unspent actions are saved for later rounds (up to 3 saved).', action: 'erode' },
-  Trickery: { passive: '+2 on clash roll-offs. +1 Divine Power for each artifact you steal or capture.', action: 'steal' },
+  Trickery: { passive: '+2 on clash roll-offs. +2 Divine Power for each artifact you steal or capture.', action: 'steal' },
   Twilight: { passive: 'Your settlements with no walls still get +1 defense. +1 Divine Power for each of your settlements within 2 hexes of another god\'s, and +1 each time one of your settlements holds against an attack, and for each evil, monster, rift or would-be god you help bring down.', action: 'sanctuary' },
-  War: { passive: '+1 to all your attacks.', action: 'warhost' },
-  Astral: { passive: 'Your attacks always count as coming from next door (+1), however far they reach. Each of your settlements on a fallen star is worth 2 more Divine Power.', action: 'starfall' },
-  Blood: { passive: 'Blood feud: +2 to your attacks on gods who attacked you in the last 2 rounds.', action: 'bloodrite' },
+  War: { passive: '+1 to all your attacks. +1 Divine Power for every 2 settlements you conquer.', action: 'warhost' },
+  Astral: { passive: 'Your attacks always count as coming from next door (+1), however far they reach. Each of your settlements on a fallen star is worth 3 more Divine Power.', action: 'starfall' },
+  Blood: { passive: 'Blood feud: +2 to your attacks on gods who attacked you in the last 2 rounds, and +2 Divine Power when you take a settlement from one.', action: 'bloodrite' },
   Draconic: { passive: 'Dragon\'s hoard: artifacts cost you 1 action less, each is worth 2 Divine Power however many you hold, and your settlements holding one get +1 defense.', action: 'dragonfire' },
   Earth: { passive: 'You may settle mountains. +1 Divine Power for every 4 of your settlements on hills or mountains.', action: 'upthrust' },
-  Flame: { passive: '+1 Divine Power for every 6 woodland hexes you burn. +1 to your attacks on settlements with walls. When you conquer a settlement, every settlement next to it that isn\'t yours loses a wall.', action: 'wildfire' },
+  Flame: { passive: '+1 Divine Power for every 5 woodland hexes you burn. +1 to your attacks on settlements with walls. When you conquer a settlement, every settlement next to it that isn\'t yours loses a wall.', action: 'wildfire' },
   Frost: { passive: 'Your settlements in tundra or taiga get +1 defense. +1 Divine Power for every 3 of your settlements in tundra or taiga.', action: 'glacier' },
-  Grave: { passive: 'When one of your legends dies, it is laid in a tomb where it lived. The walking dead never harm your settlements on or next to a tomb.', action: 'inter' },
+  Grave: { passive: 'When one of your legends dies, it is laid in a tomb where it lived. Each of your tombs is worth 1 more Divine Power. The walking dead never harm your settlements on or next to a tomb.', action: 'inter' },
   Moon: { passive: 'Full moon (even rounds): +2 to your attacks. New moon (odd rounds): your peoples spread from every settlement.', action: 'madden' },
   Psychic: { passive: 'At the end of each round, you draw 1 Divine Power from the leading god if they lead you by 5 or more.', action: 'dream' },
   Travel: { passive: 'You may act in 4 hexes a round, not 3.', action: 'waystation' },
@@ -446,7 +446,7 @@ const ACTIONS = {
   convert: { domain: 'Spirit', target: 'soul', name: 'Win hearts', help: 'A tribe of another people, or an independent settlement, within 2 hexes of yours turns to you.' },
   storm: { domain: 'Tempest', target: 'any', name: 'Call a storm', help: 'Every settlement within 1 hex that isn\'t yours loses a wall; unwalled ones may be razed (6).' },
   erode: { domain: 'Time', target: 'rival', near: 3, name: 'Weather the ages', help: 'A settlement within 3 hexes of yours that isn\'t yours loses 2 walls.' },
-  steal: { domain: 'Trickery', target: 'relic', near: 3, name: 'Steal an artifact', help: 'Take an artifact from a settlement within 3 hexes of yours on a 3+. No war, no broken pact.' },
+  steal: { domain: 'Trickery', target: 'relic', near: 3, name: 'Steal an artifact', help: 'Take an artifact from a settlement within 3 hexes of yours on a 2+. No war, no broken pact.' },
   sanctuary: { domain: 'Twilight', target: 'town', name: 'Grant sanctuary', help: 'Any settlement gains 2 walls and can\'t be taken this round.' },
   warhost: { domain: 'War', target: 'attack', name: 'Muster a warhost', help: 'An attack that counts double.' },
   starfall: { domain: 'Astral', target: 'empty', near: 4, name: 'Call down a star', help: 'A star falls on an empty land hex within 4 hexes of yours: it leaves a fallen star (with a relic for whoever settles it), and settlements next to it that aren\'t yours lose a wall.' },
@@ -1385,7 +1385,7 @@ function resolveOrder(g, o, out, rng) {
     }
     case 'steal': {
       const roll = rng.die(6) + (g.artifacts.find((x) => x.hex === o.hex)?.type === 'jewel' ? 1 : 0);
-      if (roll >= 3) stealArtifact(g, o.hex, o.pid, out, `${name} steals`);
+      if (roll >= 2) stealArtifact(g, o.hex, o.pid, out, `${name} steals`);
       else out(`${name}'s thieves are caught in ${s.name} (rolled ${roll}).`);
       break;
     }
@@ -1814,6 +1814,7 @@ function resolveAttack(g, a, out, rng) {
   out(`${name} conquers ${target} ${s.name} (${atk} vs ${def}).${war}`, 'war');
   tally(g, a.pid, 'conquered');
   if (s.god !== null) { g.players[a.pid].favor++; g.players[s.god].favor--; out(`${name} takes 1 Divine Power from ${godName(g, s.god)} in the conquest.`); }
+  if (s.god !== null && has(g, a.pid, 'Blood') && (g.grudges || []).some((x) => x.by === s.god && x.on === a.pid && x.round >= g.round - 2)) { g.players[a.pid].favor += 2; out(`The blood feud is paid: ${name} gains 2 more Divine Power.`); }
   s.fort = 0;
   for (const l of g.legends.filter((x) => x.alive && x.hex === a.hex)) { l.alive = false; out(`The ${l.kind} ${l.name} falls with ${s.name}.`, 'legend'); }
   transfer(g, a.hex, a.pid, out);
@@ -1831,6 +1832,7 @@ function transfer(g, hex, to, out) {
   }
   if (to !== null && s.god !== null && s.god !== to) { tally(g, to, 'taken'); s.taken = g.round; }
   if (s.god !== null && s.god !== to) devote(g, s.god, -1);
+  if (s.god !== null && s.god !== to) for (const p of g.players.filter((q) => q.id !== to && has(g, q.id, 'Death') && nearOwn(g, q.id, hex, 3))) { p.favor++; out?.(`${godName(g, p.id)} gathers the souls of the fallen of ${s.name} (+1 Divine Power).`, 'note'); }
   if (s.god !== null && s.god !== to && trait(g, s.god, 'raven') && fire(g, s.god, 'raven')) { g.players[s.god].favor++; out?.(`The Raven Queen takes her due from ${s.name}: ${godName(g, s.god)} gains 1 Divine Power.`, 'note'); }
   if (s.god !== null && s.god !== to && wonderNear(g, s.god, 'Hall of the Fallen', hex, 3)) { g.players[s.god].favor++; out?.(`The fallen of ${s.name} go to the Hall: ${godName(g, s.god)} gains 1 Divine Power.`, 'note'); }
   for (const art of g.artifacts.filter((x) => x.hex === hex && x.god !== to)) { if (to !== null) tally(g, to, 'stolen'); art.god = to; if (out && to !== null) out(`${godName(g, to)} captures ${art.name}.`, 'war'); }
@@ -2810,21 +2812,23 @@ function scores(g) {
     const landmarkValue = unclaimed(g, 'Spirit') ? 0 : POWER.landmark + (trait(g, pid, 'ancestral') ? 1 : 0);
     const marks = w.cells.filter((c) => c.landmark?.god === pid).reduce((t, c) => t + landmarkValue + (c.landmark.tomb && artNear(g, pid, 'urn', c.i, 3) ? 1 : 0), 0);
     const high = mine.filter((c) => c.relief !== 'lowland').length;
-    const stateValue = POWER.state + (has(g, pid, 'Order') ? 2 : 0) + (trait(g, pid, 'lawbound') ? 2 : 0) + (hasArt(g, pid, 'lawcode') ? 1 : 0);
+    const stateValue = POWER.state + (has(g, pid, 'Order') ? 3 : 0) + (trait(g, pid, 'lawbound') ? 2 : 0) + (hasArt(g, pid, 'lawcode') ? 1 : 0);
     const markets = noTrade ? 0 : mine.filter((c) => c.settlement.market).reduce((s, c) => s + Math.min(3, 1 + w.cells.filter((x) => x.settlement && x.i !== c.i && distance(w, x.i, c.i) <= 2).length), 0);
     const trade = noTrade ? 0 : pacts * (1 + (trait(g, pid, 'merchants') ? 1 : 0) + (hasArt(g, pid, 'scales') ? 1 : 0));
     const ley = has(g, pid, 'Arcana') || trait(g, pid, 'spellwrights') || hasArt(g, pid, 'orb') ? mine.filter((c) => c.ley).length : 0;
     const mythic = w.peoples.filter((x) => x.god === pid).map((x) => x.id);
     const domain = (has(g, pid, 'Commerce') ? Math.floor(mine.filter((c) => c.river || coastal(w, c)).length / 4) : 0)
-      + (has(g, pid, 'Spirit') && !unclaimed(g, 'Spirit') ? Math.floor(landmarks / 3) : 0)
+      + (has(g, pid, 'Spirit') && !unclaimed(g, 'Spirit') ? Math.floor(landmarks / 2) : 0)
       + (has(g, pid, 'Twilight') ? mine.filter((c) => onBorder(g, pid, c)).length : 0)
-      + (has(g, pid, 'Nature') ? Math.floor(w.cells.filter((c) => FOREST.includes(c.biome) && mythic.includes(c.people)).length / 4) : 0)
+      + (has(g, pid, 'Nature') ? Math.floor(w.cells.filter((c) => FOREST.includes(c.biome) && mythic.includes(c.people)).length / 6) : 0)
       + (has(g, pid, 'Infernal') ? mine.filter((c) => c.biome === 'volcanic' || w.cells.some((x) => ['volcano', 'chasm', 'rift'].includes(x.feature?.type) && distance(w, x.i, c.i) <= 2)).length : 0)
-      + (has(g, pid, 'Astral') ? mine.filter((c) => c.feature?.star).length * 2 : 0)
+      + (has(g, pid, 'Astral') ? mine.filter((c) => c.feature?.star).length * 3 : 0)
       + (has(g, pid, 'Earth') ? Math.floor(high / 4) : 0)
       + (has(g, pid, 'Chaos') ? Math.floor(new Set(mine.map((c) => c.biome)).size / 2) : 0) 
-      + (has(g, pid, 'Darkness') ? p.tally?.taken || 0 : 0) + (has(g, pid, 'Trickery') ? p.tally?.stolen || 0 : 0)
-      + (has(g, pid, 'Flame') ? Math.floor((p.tally?.burned || 0) / 6) : 0)
+      + (has(g, pid, 'Darkness') ? p.tally?.taken || 0 : 0) + (has(g, pid, 'Trickery') ? 2 * (p.tally?.stolen || 0) : 0)
+      + (has(g, pid, 'War') ? Math.floor((p.tally?.conquered || 0) / 2) : 0)
+      + (has(g, pid, 'Grave') ? w.cells.filter((c) => c.landmark?.tomb && c.landmark.god === pid).length : 0)
+      + (has(g, pid, 'Flame') ? Math.floor((p.tally?.burned || 0) / 5) : 0)
       + (has(g, pid, 'Frost') ? Math.floor(mine.filter((c) => COLD.includes(c.biome)).length / 3) : 0)
       + (trait(g, pid, 'devout') ? Math.floor(settlements / 4) : 0) + ley;
     const faith = Math.floor(followers / (POWER.faithPer - (trait(g, pid, 'devoted') ? 1 : 0))) + mine.filter((c) => hasBuilding(c, 'temple')).length;

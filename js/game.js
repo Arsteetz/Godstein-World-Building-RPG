@@ -586,7 +586,7 @@ function resolveOrder(g, o, out, rng) {
     }
     case 'steal': {
       const roll = rng.die(6) + (g.artifacts.find((x) => x.hex === o.hex)?.type === 'jewel' ? 1 : 0);
-      if (roll >= 3) stealArtifact(g, o.hex, o.pid, out, `${name} steals`);
+      if (roll >= 2) stealArtifact(g, o.hex, o.pid, out, `${name} steals`);
       else out(`${name}'s thieves are caught in ${s.name} (rolled ${roll}).`);
       break;
     }
@@ -1015,6 +1015,7 @@ function resolveAttack(g, a, out, rng) {
   out(`${name} conquers ${target} ${s.name} (${atk} vs ${def}).${war}`, 'war');
   tally(g, a.pid, 'conquered');
   if (s.god !== null) { g.players[a.pid].favor++; g.players[s.god].favor--; out(`${name} takes 1 Divine Power from ${godName(g, s.god)} in the conquest.`); }
+  if (s.god !== null && has(g, a.pid, 'Blood') && (g.grudges || []).some((x) => x.by === s.god && x.on === a.pid && x.round >= g.round - 2)) { g.players[a.pid].favor += 2; out(`The blood feud is paid: ${name} gains 2 more Divine Power.`); }
   s.fort = 0;
   for (const l of g.legends.filter((x) => x.alive && x.hex === a.hex)) { l.alive = false; out(`The ${l.kind} ${l.name} falls with ${s.name}.`, 'legend'); }
   transfer(g, a.hex, a.pid, out);
@@ -1032,6 +1033,7 @@ function transfer(g, hex, to, out) {
   }
   if (to !== null && s.god !== null && s.god !== to) { tally(g, to, 'taken'); s.taken = g.round; }
   if (s.god !== null && s.god !== to) devote(g, s.god, -1);
+  if (s.god !== null && s.god !== to) for (const p of g.players.filter((q) => q.id !== to && has(g, q.id, 'Death') && nearOwn(g, q.id, hex, 3))) { p.favor++; out?.(`${godName(g, p.id)} gathers the souls of the fallen of ${s.name} (+1 Divine Power).`, 'note'); }
   if (s.god !== null && s.god !== to && trait(g, s.god, 'raven') && fire(g, s.god, 'raven')) { g.players[s.god].favor++; out?.(`The Raven Queen takes her due from ${s.name}: ${godName(g, s.god)} gains 1 Divine Power.`, 'note'); }
   if (s.god !== null && s.god !== to && wonderNear(g, s.god, 'Hall of the Fallen', hex, 3)) { g.players[s.god].favor++; out?.(`The fallen of ${s.name} go to the Hall: ${godName(g, s.god)} gains 1 Divine Power.`, 'note'); }
   for (const art of g.artifacts.filter((x) => x.hex === hex && x.god !== to)) { if (to !== null) tally(g, to, 'stolen'); art.god = to; if (out && to !== null) out(`${godName(g, to)} captures ${art.name}.`, 'war'); }
@@ -2011,21 +2013,23 @@ export function scores(g) {
     const landmarkValue = unclaimed(g, 'Spirit') ? 0 : POWER.landmark + (trait(g, pid, 'ancestral') ? 1 : 0);
     const marks = w.cells.filter((c) => c.landmark?.god === pid).reduce((t, c) => t + landmarkValue + (c.landmark.tomb && artNear(g, pid, 'urn', c.i, 3) ? 1 : 0), 0);
     const high = mine.filter((c) => c.relief !== 'lowland').length;
-    const stateValue = POWER.state + (has(g, pid, 'Order') ? 2 : 0) + (trait(g, pid, 'lawbound') ? 2 : 0) + (hasArt(g, pid, 'lawcode') ? 1 : 0);
+    const stateValue = POWER.state + (has(g, pid, 'Order') ? 3 : 0) + (trait(g, pid, 'lawbound') ? 2 : 0) + (hasArt(g, pid, 'lawcode') ? 1 : 0);
     const markets = noTrade ? 0 : mine.filter((c) => c.settlement.market).reduce((s, c) => s + Math.min(3, 1 + w.cells.filter((x) => x.settlement && x.i !== c.i && distance(w, x.i, c.i) <= 2).length), 0);
     const trade = noTrade ? 0 : pacts * (1 + (trait(g, pid, 'merchants') ? 1 : 0) + (hasArt(g, pid, 'scales') ? 1 : 0));
     const ley = has(g, pid, 'Arcana') || trait(g, pid, 'spellwrights') || hasArt(g, pid, 'orb') ? mine.filter((c) => c.ley).length : 0;
     const mythic = w.peoples.filter((x) => x.god === pid).map((x) => x.id);
     const domain = (has(g, pid, 'Commerce') ? Math.floor(mine.filter((c) => c.river || coastal(w, c)).length / 4) : 0)
-      + (has(g, pid, 'Spirit') && !unclaimed(g, 'Spirit') ? Math.floor(landmarks / 3) : 0)
+      + (has(g, pid, 'Spirit') && !unclaimed(g, 'Spirit') ? Math.floor(landmarks / 2) : 0)
       + (has(g, pid, 'Twilight') ? mine.filter((c) => onBorder(g, pid, c)).length : 0)
-      + (has(g, pid, 'Nature') ? Math.floor(w.cells.filter((c) => FOREST.includes(c.biome) && mythic.includes(c.people)).length / 4) : 0)
+      + (has(g, pid, 'Nature') ? Math.floor(w.cells.filter((c) => FOREST.includes(c.biome) && mythic.includes(c.people)).length / 6) : 0)
       + (has(g, pid, 'Infernal') ? mine.filter((c) => c.biome === 'volcanic' || w.cells.some((x) => ['volcano', 'chasm', 'rift'].includes(x.feature?.type) && distance(w, x.i, c.i) <= 2)).length : 0)
-      + (has(g, pid, 'Astral') ? mine.filter((c) => c.feature?.star).length * 2 : 0)
+      + (has(g, pid, 'Astral') ? mine.filter((c) => c.feature?.star).length * 3 : 0)
       + (has(g, pid, 'Earth') ? Math.floor(high / 4) : 0)
       + (has(g, pid, 'Chaos') ? Math.floor(new Set(mine.map((c) => c.biome)).size / 2) : 0) 
-      + (has(g, pid, 'Darkness') ? p.tally?.taken || 0 : 0) + (has(g, pid, 'Trickery') ? p.tally?.stolen || 0 : 0)
-      + (has(g, pid, 'Flame') ? Math.floor((p.tally?.burned || 0) / 6) : 0)
+      + (has(g, pid, 'Darkness') ? p.tally?.taken || 0 : 0) + (has(g, pid, 'Trickery') ? 2 * (p.tally?.stolen || 0) : 0)
+      + (has(g, pid, 'War') ? Math.floor((p.tally?.conquered || 0) / 2) : 0)
+      + (has(g, pid, 'Grave') ? w.cells.filter((c) => c.landmark?.tomb && c.landmark.god === pid).length : 0)
+      + (has(g, pid, 'Flame') ? Math.floor((p.tally?.burned || 0) / 5) : 0)
       + (has(g, pid, 'Frost') ? Math.floor(mine.filter((c) => COLD.includes(c.biome)).length / 3) : 0)
       + (trait(g, pid, 'devout') ? Math.floor(settlements / 4) : 0) + ley;
     const faith = Math.floor(followers / (POWER.faithPer - (trait(g, pid, 'devoted') ? 1 : 0))) + mine.filter((c) => hasBuilding(c, 'temple')).length;
