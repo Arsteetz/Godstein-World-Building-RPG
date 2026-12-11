@@ -61,6 +61,23 @@ test('two gods picking the same pool domain lose it to the world as a hidden thr
   assert.equal(G.scores(g)[0].thrones, 1);
 });
 
+test('a throne taken by a god that already holds 3 domains gives 1 Divine Power and hides elsewhere', () => {
+  const g = setup('overflow');
+  g.players[0].domains = ['Peace', 'Order', 'Life'];
+  const [home] = flat(g);
+  town(g, 0, home);
+  const at = neighbors(g.world, home.i).map((n) => g.world.cells[n]).find((c) => isLand(c) && !c.feature && !c.settlement);
+  at.feature = { type: 'throne', domain: 'War', hidden: false };
+  g.players[0].known.push(at.i);
+  const favor = g.players[0].favor || 0;
+  assert.equal(G.addOrder(g, 0, 'claim', at.i), null);
+  assert.match(resolve(g).join(' '), /gives 1 Divine Power and vanishes/);
+  assert.equal(g.players[0].domains.length, 3);
+  assert.ok((g.players[0].favor || 0) >= favor + 1);
+  const moved = g.world.cells.find((c) => c.feature?.type === 'throne' && c.feature.domain === 'War');
+  assert.ok(moved && moved !== at && moved.feature.hidden, 'the throne hides somewhere else');
+});
+
 test('every domain action resolves and changes something', () => {
   for (const d of DOMAINS) {
     const g = setup(`act-${d}`);
