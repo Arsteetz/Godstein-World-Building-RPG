@@ -1,0 +1,439 @@
+# Godstein: Product Definition
+
+Dec 11, 2026 · @Andrew
+
+## What changed since the Dec 10 draft
+
+This version brings the definition in line with the first playable web player (pull requests 1 to 7) and adds the domain reference in section 3.
+
+- **Web player built:** a browser-only, hot-seat player that opens straight from a file, with autosave, save files and a setting export (sections 9 and 2).
+- **Solo mode built:** one player against 2 to 5 AI gods, with no timers (section 8).
+- **Codex look and accessibility:** an illuminated-codex layout with the map first, keyboard play, screen-reader support and colour-blind-safe god colours (section 9).
+- **Readable map:** a hover card for every hex, territory washes and a map key of grouped symbol tables (section 9).
+- **God creation in 3 steps:** keep 2 of 3 cards, a secret swap from the pool of discards (shared picks are lost to the world as hidden thrones), then the chosen-people and artifact builders (section 3).
+- **Domains do things:** every domain has a passive, a unique action and an unclaimed effect; the full list is in section 3.
+- **Legends, artifacts, evils and thrones have rules:** legends act each round, every artifact has one effect, gods can attack an awakened evil together, and empty thrones can be claimed three ways (sections 3, 5, 6 and 7).
+- **Endless mode (built in pull request 8, awaiting merge):** a game with no round limit, plus playtest fixes to lairs, civil war and domain actions (sections 2, 4 and 7).
+- **Resolved questions moved out:** initiative, the end of the Braunstein, how players choose domains, the domain list and how chosen peoples work. Their answers now live in the sections they belong to.
+
+## 1. Overview
+
+Godstein is a competitive strategy game for 3 to 6 players, played to the finish in one 4 to 6 hour sitting, like Catan or a Civilization game. It can also be played solo against AI gods. Each player is a god in a fast, diplomacy-heavy war game (a Braunstein) on a generated hex world, shaping peoples, states and history. A browser-based web player, with nothing to install, generates the world and resolves orders. An optional campaign mode carries the finished world into D&D 5e.
+
+**Core promise:** every game produces a TTRPG setting with real, lived-in lore. Its world, peoples, places and history come from what the players did, so a GM can build on it.
+
+These are draft base rules to build on. All numbers are first guesses to tune in playtests. The format comes from Harmony Ginger's "Godstein" video series ([1](https://www.youtube.com/watch?v=PsYOjfkcWaw), [2](https://www.youtube.com/watch?v=pQLWeH3KVho), [3](https://www.youtube.com/watch?v=wCvailWLnKI)).
+
+**Inspirations:**
+
+- **Braunstein games:** rules-light, Arbiter-run play that rests on diplomacy.
+- **The "Godstein" series:** the gods-build-the-world format this game starts from.
+- **Civilization VI:** peoples with unique abilities, territory spreading across a hex map, and history that piles up over eras.
+- **Settlers of Catan:** settlements placed on hexes, terrain that produces resources, and trading between players.
+
+### Who it's for
+
+- Groups with war-game experience.
+- Players who are fine with PvP, secret agendas and possible lying between players.
+- Solo players who want to explore the game, or generate a setting, against AI gods.
+- **Not a fit:** groups who only know story-driven D&D and don't want conflict between players. Pick players carefully.
+
+### Roles
+
+- **Arbiter / DM:** settles conflicts and rolls, keeps the map up to date and runs the random events. In the web player, the app does all of this; a human Arbiter only rules on "something creative" orders.
+- **Players:** each one plays a god. In the optional campaign mode, each also plays a character.
+- **AI gods:** fill seats in solo play (section 8).
+- **More DMs:** the finished world can support several DMs, each running a region under the same rules.
+
+## 2. Game flow and victory
+
+| Phase | Format | Output |
+| --- | --- | --- |
+| 0. Setup | Domain draft, swap pool and god sheets (about 30 minutes) | Pantheon, unclaimed domains, hidden thrones |
+| 1. World generation | The web player generates 3 candidate worlds; the Nature god picks one, or the players vote | Starting map, peoples and hidden ancient sites |
+| 2. Age of Gods | 8 to 10 rounds, or no limit in endless mode (pull request 8); each round is 50 in-world years | World history, states, artifacts, legends |
+| 3. End and scoring | After the last round, or at once when a god wins by dominance | A winner and a setting export |
+| Optional: campaign mode | D&D 5e in 1:1 time, with monthly god actions | Play inside the world the players built |
+
+### Pacing and victory
+
+A full game runs 4 to 6 hours and is played to a finish in one sitting.
+
+- **Setup (about 30 minutes):** draft domains and fill in short god sheets. Players can write long lore ahead of time if they want, but it isn't required.
+- **Rounds:** the lobby offers 8, 9 or 10 rounds. If Time is unclaimed, the number of rounds is rolled instead (8 to 10). Each round takes 20 to 30 minutes in a group game.
+- **Timers:** group games time diplomacy (5 minutes by default) and planning (3 minutes by default); the lobby can change both or skip timers. Solo games have no timers.
+- **Eras:** the rounds split into early, middle and late thirds. Each era has its own event deck, and the stakes rise as the game goes on.
+- **End:** the game ends after the last round, or at once if a god wins by dominance. Endless games end as described below.
+- **Endless mode (pull request 8, awaiting merge):** choose "No limit (endless)" under Rounds in the lobby. The Age of Gods goes on until a god rules a quarter of the land (dominance) or reaches **60 Divine Power**, or until a player clicks "End the Age of Gods now" after any round (it asks to confirm), in which case the god with the most Divine Power wins. Eras last 3 rounds each, and the game stays in the late era after round 6. An unclaimed Time doesn't roll the number of rounds. Autosave and save files carry a long game across sittings, which suits long solo worlds and growing a setting over several sessions.
+
+### Victory
+
+- **Dominance (built):** a god whose states cover a quarter of the world's land wins at once.
+- **Divine Power (built):** otherwise, the god with the most Divine Power after the last round wins.
+- **The god above all gods (endless mode only):** the first god to reach 60 Divine Power wins.
+- **Faith, legacy and secret goals (not built yet):** followers already count toward Divine Power through faith, and artifacts, wonders and legends through their points. Separate win paths for them, and a secret goal for each god based on its domains, are still to design.
+
+### Divine Power (draft values, as built)
+
+| Source | Divine Power |
+| --- | --- |
+| Settlement | 1 each |
+| State | 3 each (Order +2, Lawbound people +2, a Code of law +1) |
+| Artifact held in your settlement | 2 each (a Crown is worth 3) |
+| Landmark | 1 each (2 for a Spirit god, +1 for Ancestor-callers; 0 while Spirit is unclaimed) |
+| Wonder your people discovered | 2 each |
+| Legend raised | 2 each, living or dead |
+| Ancient evil sealed | 3 for each god who fought in the winning strike |
+| Throne claimed (a third domain) | 3 |
+| Pacts | 1 per pact (+1 for Merchant clans, +1 for Golden scales); none while Commerce is unclaimed |
+| Markets | 1 per market, +1 for each other settlement within 2 hexes, up to 4; none while Commerce is unclaimed |
+| Faith | 1 for every 5 hexes your people live in |
+| Domain bonuses | Commerce, Infernal, Arcana and some traits (see section 3) |
+| Favor | Won or lost during play: prophets, brokered peace, dark bargains (−2), Death's harvest, border clashes, a throne taken by a god who already holds 3 domains (+3) |
+
+### Round rules
+
+Each round covers **50 in-world years (400 to 500 years of history in a full game)** and has four phases:
+
+1. **Event:** skipped in round 1. The web player rolls an event from the era's deck and a hex for it (section 4). The event is drawn one round ahead as an omen, so Prophecy gods and Augurs can learn it early.
+2. **Diplomacy:** open, free-form talk. A second voice channel (the "Betrayal Garden") is for private side talks. Promises aren't binding. In solo play, the player sees each AI god's mood and can propose or accept a pact, which a 2d6 reaction roll decides.
+3. **Planning:** each player takes up to **3 actions** in up to **3 hexes**, on one hex or spread across several. Orders are secret: a "pass the device" screen hides each player's orders from the others, and orders may contradict what the player said in diplomacy.
+4. **Execution:** the web player resolves every order at once (see Initiative below), then legends, artifacts, evils, monsters, would-be gods and unclaimed domains act, and peoples spread.
+
+**Actions (as built):**
+
+| Action | Cost | What it does |
+| --- | --- | --- |
+| Found a settlement | 1 (+1 in jungle, or desert off a river) | A settlement of your chosen people on a land hex. Reveals wonders, ruins and thrones there. Mountains can't be settled without a trait. |
+| Spawn a people | 1 | A new people in a land hex. Your first spawn or settlement places your chosen people. |
+| Fortify a settlement | 1 | +1 wall. |
+| Attack | 1 per attack | Armies against another god's or an independent settlement, a monster lair, a would-be god or an awakened evil. Attacks stack for strength. |
+| Shape terrain | 1 | Change a land hex's biome or relief. |
+| Create a landmark | 1 | A named landmark (1 Divine Power). |
+| Found a state | 1 | Unites your settlements within reach of each other into a state with a border; this hex is its capital. |
+| Make an artifact | 2 (see section 6) | An artifact with one effect in one of your settlements. |
+| Raise a legend | 2 | A hero, builder, prophet or tyrant for 3 rounds (section 5). |
+| Claim the throne | 1 | Take a known empty throne on or next to one of your settlements (section 3). |
+| Ascension rite | 3 | Your whole turn, in a settlement holding one of your artifacts or living legends: claim an unclaimed domain (section 3). |
+| Domain action | 1 | Each held domain adds its own action (section 3). Pull request 8: the same domain action can't be ordered twice on one hex in a round (a War warhost can). |
+| Something creative | 1 | Anything else, written out. The table rules on what it does. |
+
+**Combat:** an attack rolls a d6 (a d10 for a Chaos god), adds its strength (1 per attack, a War warhost counts 2), +1 if one of the attacker's settlements is next to the target, and every bonus that applies. The defender rolls a d6 and adds its defense: biome, relief, walls, +1 on a river, and its bonuses. The attacker wins on a higher total, takes the settlement, knocks its walls to 0, captures its artifacts, and kills any legend there. Attacking a god you hold a pact with breaks the pact.
+
+**Initiative (resolved):** orders resolve in a fixed order by action type, so building comes before attacking: thrones and rites first, then spawning, settling and walls, then terrain, crafting, states and legends, then domain actions, and attacks last. A hex that two or more gods target is a **clash**. Clashing gods settle it by agreement (one god prevails, or every order stands) or by a d6 roll-off with ties rerolled (Trickery gods add 2). The loser's orders in that hex fail. Gods who only attack the same evil, monster or would-be god don't clash: they fight it together.
+
+**Starting state:** only humans exist at first, as independent peoples in the north and the south. A god's chosen people appear where it first settles or spawns. Every settlement spreads its people into a free neighbouring hex each round.
+
+## 3. Gods and domains
+
+### Domain draft (as built)
+
+**Domain deck (20 cards, drawn without replacement):** Arcana, Chaos, Commerce, Darkness, Death, Forge, Infernal, Knowledge, Life, Light, Nature, Order, Peace, Prophecy, Spirit, Tempest, Time, Trickery, Twilight, War. The cards come from the PHB, other 5e books and some homebrew.
+
+1. **Draw 3, keep 2.** Each player draws 3 domain cards in secret and keeps 2. The third is discarded.
+2. **Swap pool.** The discards form a shared pool. Each god may secretly offer one of its kept domains for one pool card. Picks are revealed at the same time. If two or more gods reach for the same card, nobody gets it: it is **lost to the world**, and its throne is hidden on a random land hex when the map is chosen. Traded-away cards go back into the pool.
+3. **God sheet.** Each player fills in the god sheet below.
+4. **Any pair is allowed.** Odd pairs are encouraged as creative challenges (for example, Chaos and Order as a Jekyll-and-Hyde god or a god of balance).
+5. **Hidden-information rule:** players may *tell* each other their domains but may never *show* their cards. This means a player can lie about their domains. (If Trickery is unclaimed, every god's domains are known to all.)
+
+**God sheet (each player fills it in):**
+
+- Name
+- Domains (2)
+- Alignment (some limits, but alignment isn't tied to domains)
+- Art
+- **Chosen people (builder):** a name, a race (or "a group, not a race") and **2 traits**, picked from the 8 shared traits plus the traits of the god's domains.
+- **Signature artifact (builder):** a name and **1 effect**, picked from the 5 shared effects plus the effects of the god's domains. It is enshrined in the god's first settlement.
+- Terrain where the god is strongest and terrain where it is weakest, using Magic: The Gathering land types (plains, island, swamp, mountain, forest)
+- Extra lore, in any amount
+
+**Shared people traits:** Seafarers (coastal settlements +1 defense), Hardy (settling desert or jungle costs no extra action), Warlike (+1 to all your attacks), Masons (new settlements start with 1 wall), Fertile (your people spread every round), Devout (+1 Divine Power for every 4 settlements), Mountainfolk (can settle mountains; +1 defense on hills and mountains), Stealthy (attacks on your settlements roll −1).
+
+**Shared artifact effects:** Ward (its settlement +2 defense), Banner (+1 to your attacks within 2 hexes), Crown (worth 3 Divine Power instead of 2), Beacon (each round, reveals hidden wonders, ruins and thrones within 3 hexes), Harvest (each round your people spread into a free hex next to it).
+
+### Unclaimed domains and empty thrones
+
+Any domain that no god holds shapes the world from round 1 (its **unclaimed effect**, listed for every domain below). The web player lists the unclaimed domains on the map screen and in the export. An unclaimed domain can affect the game as an **absence** (the world lacks what it governs) or an **imbalance** (a held domain whose opposite is unclaimed grows stronger, as Light's absence strengthens Darkness, Death and Infernal gods).
+
+Every unclaimed domain is also an **empty throne**. A god can hold up to **3 domains** and can claim a throne three ways:
+
+- **Find a hidden throne:** a domain lost to the world in the swap has its throne hidden on the map. Settling on or next to it (or revealing it with Knowledge, Light, Arcana or a Beacon) uncovers it, and a god with a settlement on or next to it may **Claim the throne** for 1 action.
+- **Slay a would-be god:** the "Godlike Being" event raises a dragon or kraken that reaches for an empty throne. Gods can attack it together (defense d6 + 4). If it falls within 2 rounds, the god with the strongest roll takes the domain. Otherwise it ascends: the domain counts as held, and only the god who slays it (now defense d6 + 6) can take it.
+- **Ascension rite:** a god spends its whole turn (3 actions) in one of its settlements that holds one of its artifacts or a living legend, and claims an unclaimed domain whose throne isn't on the map.
+
+A claimed domain gives its passive and action at once, ends its unclaimed effect, and is worth 3 Divine Power. A god that already holds 3 domains and takes a throne gains 3 Divine Power instead.
+
+### Domain reference
+
+Each domain has a **passive**, a **unique action** (1 action, only for a god who holds the domain) and an **unclaimed effect** that applies while no god holds it.
+
+| Domain | Portfolio | Passive | Unique action | Unclaimed effect |
+| --- | --- | --- | --- | --- |
+| ✦ Arcana | Magic, ley lines and spellcraft | Artifacts cost 1 action less. Your settlements on ley lines get +1 defense and +1 Divine Power. | **Bind the ley:** a land hex and its neighbours become ley lines, and hidden things within 2 hexes are revealed. | Magic is wild: each round, every artifact has a 1 in 3 chance to fall dormant. |
+| ✺ Chaos | Change, upheaval and wild luck | Wild luck: your attacks roll a d10 instead of a d6. | **Upheaval:** a land hex and its neighbours change to random land, and settlements there lose a wall. | The world is rigid: taking new territory costs 1 extra action. |
+| ⚖ Commerce | Trade, coin and roads | +1 Divine Power for every 2 of your settlements on a coast or river. | **Open a market** in your settlement: 1 Divine Power, +1 for each other settlement within 2 hexes (up to 4). | There is no trade: pacts and markets earn no Divine Power. |
+| ☾ Darkness | Night, shadow and hidden things | Attacks on your settlements roll −1. | **Corrupt:** an unwalled settlement of another god within 2 hexes of yours (not a capital) turns to you on a 3+. No war, no broken pact. | There is nowhere to hide: every settlement uncovers wonders, ruins and thrones within 1 hex. |
+| ☠ Death | The dead and what lies beyond | +1 to attacks on unwalled settlements. +1 Divine Power whenever a settlement within 3 hexes of yours is razed. | **Raise the dead:** found a settlement with 1 wall on ruins. | The dead don't rest: undead events are added to the event deck. |
+| ⚒ Forge | Craft, metal and artifacts | Artifacts cost 1 action less. Fortifying on hills, mountains or volcanic land adds 2 walls. | **Raise a mountain hall:** add 2 walls to one of your settlements. | Crafting is hard: making an artifact costs 1 extra action. |
+| ♆ Infernal | Fire below, pacts and demons | +1 Divine Power for each of your settlements on volcanic land or next to a volcano or rift. | **Strike a dark bargain:** a settlement within 3 hexes of yours (not a capital) turns to you at once, for 2 Divine Power. | The pit is unguarded: every planar rift spews a demon horde beside it each round. |
+| ❦ Knowledge | Lore, secrets and discovery | Your settlements uncover wonders, ruins and thrones within 1 hex. | **Seek lore:** learn in secret where the 2 nearest hidden wonders, thrones or evils lie, and explore ruins in the hex. | Secrets stay buried: prophets fall silent. |
+| ❀ Life | Birth, growth and healing | Your peoples spread every round, and plague never razes your settlements. | **Bloom:** your people fill every free land hex around your settlement, and it gains a wall. | Peoples grow slowly: spawning a people costs 1 extra action. |
+| ☀ Light | Sun, truth and revelation | +2 to attacks on evils, monsters, would-be gods and gods of Darkness, Death or Infernal. | **Dawn:** reveal every hidden wonder, ruin, throne and evil within 3 hexes, to everyone. | The world lies in shadow: settlements of Darkness, Death and Infernal gods get +1 defense. |
+| ❧ Nature | Wild lands, beasts and the shape of the world | You pick the world. Your settlements in forest, taiga, jungle and swamp get +1 defense; settling jungle costs no extra. | **Loose the beasts:** a beast lair rises on empty land and batters settlements that aren't yours (see lairs in section 7). | Terrain is wild: a beast lair appears in the wilds each round (2 to 3 hexes from the nearest town, with pull request 8). |
+| ⚜ Order | Law, oaths and pacts | Each of your states is worth 2 more Divine Power. | **Proclaim the law:** a state claims all land within 2 hexes of your settlement. | No law binds the gods: even gods sworn to keep pacts may break them (on a 6). |
+| ☮ Peace | Harmony, treaties and rest | Your settlements get +1 defense for each pact you hold (up to +2). | **Broker a peace:** swear a pact at once with the god of a settlement; you both gain 1 Divine Power. | Every round starts with a border clash: two gods' nearest settlements skirmish, and the loser loses a wall (or 1 Divine Power). |
+| ◉ Prophecy | Omens, fate and foresight | You learn what next round's event is and where it strikes. | **Ward against fate:** the next harm from an event, evil, beast or storm to your settlement is turned aside. | Fate runs unchecked: each round has a 1 in 3 chance of a second event. |
+| ❖ Spirit | Souls, ancestors and dreams | Your landmarks are worth 2 Divine Power each. | **Win hearts:** a tribe of another people, or an independent settlement, within 2 hexes of yours turns to you. | Souls wander without a shepherd: landmarks earn no Divine Power. |
+| ☈ Tempest | Storms, seas and sky | Your coastal settlements get +1 defense, and your attacks on coastal settlements +1. | **Call a storm:** every settlement within 1 hex that isn't yours loses a wall; unwalled ones are razed on a 6. | Storms rage unbidden: each round a storm batters a coastal settlement. |
+| ⧗ Time | Ages, mountains and memory | Unspent actions are saved for later rounds (up to 3 saved). | **Weather the ages:** a settlement within 3 hexes of yours that isn't yours loses 2 walls. | The world's age is unknown: the number of rounds is rolled. |
+| ♠ Trickery | Lies, luck and disguise | +2 on clash roll-offs. | **Steal an artifact** from a settlement within 3 hexes of yours on a 3+. No war, no broken pact. | No lies are told: every god's domains are known to all. |
+| ◐ Twilight | Dusk, thresholds and balance | Your settlements with no walls still get +1 defense. | **Grant sanctuary:** any settlement gains 2 walls and can't be taken this round. | No one guards the weak: each round, dusk raiders strike the least-defended settlement. |
+| ⚔ War | Conquest, armies and glory | +1 to all your attacks. | **Muster a warhost:** an attack that counts double. | Conflicts drag on: attacks need 2 actions to take a hex. |
+
+**Natural domains** (Light, Darkness, Time, Tempest, Nature and Twilight) also push world generation when a god holds them (section 4).
+
+### Domain people traits, artifact effects and AI archetypes
+
+Each domain adds one people trait and one artifact effect to the builders of any god who holds it, on top of the shared ones. The AI archetype is the strategy an AI god plays when the domain is its primary or secondary (section 8).
+
+| Domain | People trait | Artifact effect | AI archetype and priorities |
+| --- | --- | --- | --- |
+| Arcana | **Spellwrights:** settlements on a ley line are worth +1 Divine Power. | **Orb of the ley:** its hex and the hexes around it become ley lines; your settlements on ley lines are worth +1 Divine Power. | **Seeker:** settles near magic sites, makes artifacts, binds ley lines, fortifies. |
+| Chaos | **Shapechangers:** settle any land, mountains too, at the base cost. | **Fate dice:** your attacks roll twice and keep the better roll. | **Disruptor:** shuffles its priorities each round; attacks the nearest god, unleashes upheaval, settles and reshapes land. Breaks pacts on a 4+. |
+| Commerce | **Merchant clans:** +1 Divine Power for each pact you hold. | **Golden scales:** +1 Divine Power for every pact you hold. | **Trader:** settles coasts and rivers, opens markets, founds states, offers pacts. |
+| Darkness | **Underfolk:** attacks on settlements in hills, mountains or next to a chasm roll −2. | **Veil of night:** attacks on your settlements within 2 hexes roll −2. | **Lurker:** settles hills, mountains and chasms, corrupts towns, attacks other gods' chosen peoples. |
+| Death | **Deathless:** plague, evils and beasts batter your settlements but never raze them. | **Bone banner:** each round, raises a ruin within 3 hexes into a settlement of yours. | **Reaper:** raises the dead, attacks the weakest settlements, settles ruins, raises tyrants. |
+| Forge | **Smiths:** making an artifact costs 1 action less. | **Anvil:** its settlement gains a wall every round (up to 5). | **Builder:** strikes back at whoever attacked it, makes artifacts, raises mountain halls, fortifies. |
+| Infernal | **Hellborn:** +1 defense in desert and volcanic land; eruptions don't harm you. | **Pact-brand:** each round, an unwalled settlement of another god next to it may turn to you (5+). | **Tempter:** strikes dark bargains, attacks other gods' chosen peoples, makes artifacts. Offers pacts and breaks them on a 5+. |
+| Knowledge | **Loremasters:** your settlements uncover wonders, ruins and thrones within 1 hex. | **Codex:** each round, you learn where one hidden wonder, throne or evil lies. | **Scholar:** settles ruins, seeks lore, explores far afield, raises landmarks. |
+| Life | **Healers:** plague and the walking dead never harm your settlements. | **World-seed:** each round your people spread into two free hexes near it. | **Grower:** spawns peoples, blooms, settles, defends. |
+| Light | **Sunborn:** +2 to attacks on evils, monsters and would-be gods. | **Sunblade:** +3 to your attacks on evils, monsters and would-be gods. | **Crusader:** attacks Darkness, Infernal and Death gods and monsters, brings the dawn, raises heroes. |
+| Nature | **Wildfolk:** settling jungle costs no extra; +1 defense in forest, taiga, jungle and swamp. | **Heartwood:** your settlements in forest, taiga, jungle and swamp get +1 defense. | **Warden:** attacks gods who sprawl too far, looses beasts, shapes terrain. |
+| Order | **Lawbound:** each of your states is worth 2 more Divine Power. | **Code of law:** each of your states is worth 1 more Divine Power. | **Lawgiver:** punishes pact-breakers, founds states, proclaims the law. Always keeps pacts. |
+| Peace | **Gentlefolk:** founding a settlement next to an independent one wins it over. | **Olive crown:** each round, an independent settlement within 3 hexes may join you (4+). | **Mediator:** attacks repeat aggressors, brokers peace, founds states. Always keeps pacts. |
+| Prophecy | **Augurs:** you learn what next round's event is and where it strikes. | **Oracle stone:** events don't harm your settlements within 2 hexes of it. | **Seer:** fortifies where the next event will strike, wards its towns, raises landmarks. |
+| Spirit | **Ancestor-callers:** each of your landmarks is worth +1 Divine Power. | **Spirit totem:** each round, a tribe of another people within 2 hexes turns to you. | **Shepherd:** raises landmarks (temples), wins hearts, raises prophets. |
+| Tempest | **Stormriders:** +1 to attacks on coastal settlements; coastal settlements +1 defense. | **Storm horn:** each round, a coastal settlement of another god within 3 hexes loses a wall. | **Stormcaller:** settles coasts, calls storms, attacks coastal settlements. |
+| Time | **Long-lived:** your legends live 2 rounds longer. | **Hourglass:** +1 action each round (one extra action at most, however many you hold). | **Patient:** fortifies, founds states and saves an action each round, then in the late era spends its savings on attacks, legends and artifacts. |
+| Trickery | **Thieves:** attacking a settlement that holds an artifact steals one, even if the attack fails. | **Thief's mask:** each round, may steal an artifact from another god's settlement within 2 hexes (5+). | **Deceiver:** steals artifacts and attacks the settlements that hold them. Offers pacts and breaks them on a 5+. |
+| Twilight | **Wardens:** settlements with no walls still get +1 defense. | **Dusk lantern:** your settlements within 2 hexes get +1 defense. | **Guardian:** fortifies its border, fights monsters, grants sanctuary, founds states. |
+| War | **Berserkers:** +2 to all your attacks, but −1 defense. | **War banner:** +2 to your attacks within 3 hexes of it. | **Conqueror:** attacks the nearest god every round, musters warhosts, raises tyrants. |
+
+## 4. The world
+
+### Setup
+
+1. **Map:** the web player generates 3 candidate worlds from random seeds (see Map generation below), and the table can reroll them. If a player holds Nature, that player picks one. If not, the players vote.
+2. **Natural domains** (Light, Darkness, Time, Tempest, Nature, Twilight) each push the starting terrain if a player holds them. For example, Tempest makes more sea and Time more mountains.
+3. **Map tools:** the web player shows the hex map and updates it as orders resolve. For tabletop play without the app, use a hex overlay in a virtual tabletop such as Roll20.
+4. **Hidden sites:** world generation hides 5 wonders, ruins (some holding ancient artifacts) and 1 to 3 sealed ancient evils. Thrones lost in the swap are hidden when the map is chosen.
+5. **Events:** each era has its own event deck. One event, and where it strikes, is rolled at the start of every round except the first.
+
+### Map generation (as built)
+
+The web player generates a new world on a hex grid for every game. The same seed always makes the same world, so a world can be shared and replayed.
+
+- **Size:** (22 + 4 per god) × (14 + 2 per god) hexes, with at least 3 gods' worth. A first guess to tune.
+- **Landmasses:** continents and islands.
+- **Elevation:** mountains, hills and lowlands.
+- **Water:** deep and coastal ocean, lakes, and rivers that run downhill to a lake or the sea.
+- **Biomes** set by temperature and moisture: tundra, taiga, temperate forest, grassland, savanna, desert, jungle, swamp and volcanic land.
+- **Features:** volcanoes, chasms, reefs, ley lines, wonder sites, ancient ruins and sealed ancient-evil sites.
+- **Live editing:** terrain-shaping actions and events (earthquakes, cataclysms, upheaval) change the map during play.
+- **Not built yet:** inland seas, archipelagos as a separate landform, and fog of war (what each god can see).
+
+**Biome and feature effects (as built):** each biome also maps to one of the five god terrain types for the god sheet's strongest and weakest terrain. Defense values add to a settlement's defense roll.
+
+| Biome or feature | God terrain | Effect |
+| --- | --- | --- |
+| Grassland, savanna | Plains | Easy to settle |
+| Temperate forest, taiga | Forest | +1 defense; Nature bonus |
+| Jungle | Forest | +1 defense; settling costs 1 extra action |
+| Swamp | Swamp | +1 defense |
+| Desert | Plains | Settling costs 1 extra action unless on a river |
+| Tundra | Mountain | +1 defense |
+| Volcanic land | Mountain | +2 defense; Infernal and Forge bonus; eruptions |
+| Hills | Mountain | +1 defense |
+| Mountains | Mountain | +2 defense; can't be settled without Mountainfolk or Shapechangers (or shaping the terrain first) |
+| Coast | Island | Seafarers, Tempest and Commerce bonuses |
+| Ocean, lake | Island | Can't be settled |
+| River | Any | +1 defense; desert on a river settles at the base cost; Commerce bonus |
+| Ley line | Any | Arcana bonuses |
+| Ruins | Any | May hold an ancient artifact (and some are seals on an evil); Death can raise the dead there |
+| Volcano, planar rift | Any | Infernal bonus; a rift spews demons while Infernal is unclaimed |
+| Chasm | Any | Underfolk defense |
+
+### Events (as built)
+
+| Era | Event deck |
+| --- | --- |
+| Early | Great Flood, Monster Invasion, A Prophet Speaks, A New People Arises, Earthquake, Golden Harvest, Planar Rift |
+| Middle | Plague, Eruption, Civil War, A Godlike Being, Monster Invasion, A Prophet Speaks, Planar Rift, A New People Arises |
+| Late | Cataclysm, The Seals Weaken, A Godlike Being, Civil War, Eruption, Plague, Monster Invasion |
+
+If Death is unclaimed, The Dead Walk joins every deck. Monster hordes and undead hosts make a lair that batters settlements until it is driven out (section 7). Civil War splits the largest state; with pull request 8, only a state of 4 or more settlements can split.
+
+### Wonders
+
+**Starter wonder list:** Weather Stone, Fountain of Youth, Healing Gardens, Dream Grove, Arcane Well. A wonder is hidden until a people settles on it (or next to it, with Knowledge or Loremasters) or a god reveals it, and it is worth 2 Divine Power to the god whose people found it. Wonders have no other effects yet; each one's effect is still to be worked out. Knowledge about a wonder can be split between gods: one god learns where it is and another learns what it does, which creates bargaining.
+
+## 5. Peoples, states and legends
+
+### Chosen peoples (as built)
+
+Each god builds one chosen people on its god sheet: a name, a race (or a group, such as the magically gifted, mothers or blacksmiths) and 2 traits (section 3). The chosen people cost no action: they appear where the god first settles or spawns. Every settlement spreads its people into a free neighbouring hex each round, and those hexes count toward the god's faith. Gods can win over or corrupt other peoples through Spirit, Darkness, Infernal, Peace and some artifacts. In the campaign, the chosen peoples become the playable races.
+
+### States and borders
+
+Chosen peoples exist as tribes or as states, and the web player draws state borders on the map.
+
+- **Tribes:** a people starts as settlements and scattered tribes with no borders.
+- **Founding a state:** a god spends an action in one of its settlements to unite every settlement of its within reach (3 hexes, chained) into a state. The state claims the land around each member settlement, gets a capital, and is worth 3 Divine Power.
+- **Growth:** new settlements within 2 hexes of a state join it. Order can claim more land with Proclaim the law.
+- **Civil war:** the Civil War event splits the largest state in two, and the breakaway half becomes independent. With pull request 8, a state needs 4 or more settlements to split.
+- **Collapse:** a state that loses its capital breaks back into tribes.
+- **Not built yet:** merging two states, and civil wars caused by a state growing too large or followers divided between rival gods.
+- **Independent states:** settlements with no god stay neutral; gods can conquer them or win them over.
+
+### Mythic heroes and legends (as built)
+
+Legendary mortals can rise and reshape the world. A god spends **2 actions** in a hex where its chosen people live to raise one. A legend lives for **3 rounds** (5 for Long-lived peoples), acts at the end of each round, and is worth 2 Divine Power.
+
+- **Hero:** fights the nearest evil, monster or would-be god within 3 hexes (d6 + 3, +2 for Light), and wounds an evil even when beaten. With no foe near, trains the walls (+1). When a hero dies at home, they leave a blade behind: an artifact with the Ward effect.
+- **Builder:** adds a wall each round and founds a new town next to its home.
+- **Prophet:** brings 1 Divine Power each round and wins over up to 2 nearby tribes.
+- **Tyrant:** adds +2 to the god's attacks within 3 hexes and conquers a neighbouring settlement each round, but on a 1 in 6 turns on its god (**hubris**), and its home breaks away as an independent realm.
+- **Death:** a legend dies with its home if the settlement falls, and otherwise leaves a myth behind.
+- **Ascension:** a living legend can carry its god's Ascension rite (section 3).
+- **Not built yet:** legends arising from events or tarot cards, and a legend ascending to claim a domain for itself.
+
+## 6. Artifacts
+
+Artifacts are powerful items tied to a chosen people. Gods can make them, find them or take them, and they carry into the campaign as legendary items.
+
+- **Starting artifact:** each god's signature artifact, built on the god sheet, is enshrined in the god's first settlement.
+- **Making an artifact:** 2 actions in one of the god's settlements. Forge, Arcana and Smiths each make it 1 cheaper, an unclaimed Forge makes it 1 dearer, and it never costs less than 1.
+- **One effect each:** every artifact has exactly one effect, picked from the shared effects and those of the maker's domains (section 3). An artifact works only while it sits in a settlement of the god who holds it, and it is worth 2 Divine Power (a Crown 3). An Hourglass gives at most one extra action, however many a god holds.
+- **Finding an artifact:** a people that settles on ruins (or explores them with Knowledge) may unearth an ancient artifact with a random shared effect. One in three ancient artifacts was a seal, and taking it wakes an ancient evil.
+- **Losing and stealing:** an army that takes the hex captures the artifact, and it serves its new holder. Trickery can steal artifacts without war. While Arcana is unclaimed, any artifact may fall dormant for a round.
+- **AI gods:** Arcana, Forge and Trickery AI gods treat getting artifacts as a top priority.
+- **In the campaign:** artifacts become legendary items and quest hooks. Players whose gods held them know their lore.
+- **Still to decide:** whether a god's artifact count should be capped, and how corrupted artifacts would work.
+
+## 7. Ancient evils and other threats
+
+Ancient evils are threats older than the gods that make the gods choose between cooperating and competing.
+
+- **Placement:** world generation places 1 to 3 sealed evils in hidden sites.
+- **Triggers (as built):** an evil wakes when a people settles on or next to its site, when someone takes an ancient artifact that was its seal, or when "The Seals Weaken" is drawn in the late era.
+- **Once awake:** the evil has a threat of 1 that rises by 1 each round (up to 8). Each round it batters the least-defended settlement within 2 hexes: it knocks down a wall, or razes the settlement if it has none.
+- **Fighting it together:** gods who attack the same evil in a round add their attack rolls together, and it doesn't count as a clash. The evil defends with a d6 + 2 + its threat. If the gods win, it is sealed again and every god who fought gains 3 Divine Power. If they lose, the strike still wounds it, lowering its threat by half the attackers' total strength.
+- **Free riders:** a god who holds back keeps its actions for its own plans, but the evil may raze its towns next, and only the gods who fought score.
+- **Would-be gods:** see Empty thrones in section 3.
+- **Monsters and beast lairs:** monster hordes, undead hosts, demon hordes and beast lairs batter settlements until a god drives them out (defense d6 + 2). As merged, a lair strikes the weakest settlement next to it every round. With pull request 8, it strikes about every other round (on a 4+) at the weakest settlement within 2 hexes, and wild lairs from an unclaimed Nature rise 2 to 3 hexes from a town instead of right beside one.
+- **Council of the Gods (not built yet):** a pop-up where every god must agree on a response when an evil wakes (fight it, seal it, appease it or give it territory) and secretly commits actions or power to it.
+- **Solo play:** AI gods fight any evil or would-be god within 4 hexes of their lands, and Light and Twilight gods commit twice.
+
+## 8. Solo play and AI gods
+
+AI-controlled gods let the game run with one player. Each AI god plays a strategy set by its two domains.
+
+**Modes:**
+
+- **Solo (built):** one player against 2 to 5 AI gods. The web player settles every roll, so nobody has to be the Arbiter, and there are no timers. A "Let the AI plan for me" button makes quick test runs easy.
+- **Mixed (not built yet):** AI gods fill empty seats in a group game.
+
+**AI god setup (as built):** an AI god gets a name, an epithet and a random alignment. It draws 3 cards and keeps 2 at random, keeps them hidden, and in the swap reaches for a pool card that pairs well with its first domain (or, now and then, any card). It builds its chosen people and artifact from its domains' traits and effects, and takes its favored terrain and race from its primary domain.
+
+**AI turn, each round:**
+
+1. **Threats and prizes first:** claim a known empty throne or settle beside one, fight an evil or would-be god near its lands, and clear a lair beside its towns. From the middle era it sometimes performs an Ascension rite.
+2. **Anti-runaway rule:** if one god clearly leads (at least 4 Divine Power, 3 ahead of second place and half as much again), every other AI god aims an attack at the leader.
+3. **Domain plan:** the primary domain picks 2 actions and the secondary domain picks 1, each from that domain's priorities (section 3). A claimed third domain takes the second slot every other round.
+4. **Targets:** pick the hex that serves the domain's goal, then the god's favored terrain, then the nearest hex. It avoids settling where an evil or lair would batter the town.
+5. **Diplomacy:** the AI's stance toward each god follows from domain pairs: friendly (such as Life and Peace), rival (such as Light and Darkness) or neutral. A 2d6 reaction roll decides whether it accepts a pact. Peace, Order, Commerce, Trickery and Infernal gods offer pacts.
+6. **Honesty:** Order and Peace gods keep pacts (unless Order is unclaimed). Trickery and Infernal gods break a pact on a 5+, Chaos gods on a 4+.
+
+**Tarot tie-in (idea):** with the tarot system, a drawn card could override the AI's plan for that round, such as The Tower making it attack.
+
+## 9. Web player: UI, setting export and architecture
+
+The game is browser-only: there is nothing to install, and it plays in any modern browser. The web player is a single page that loads fast, so a group can open it and start playing within minutes.
+
+### What is built
+
+- **Opens from a file:** the page loads one generated script, so it works when opened straight from disk (file://) as well as from a web server.
+- **Hot-seat play:** one device passed around the table, with a "pass the device" screen that hides each player's cards and orders. Solo play against AI gods (section 8).
+- **Illuminated codex look:** parchment and ink, with the map first and the god, orders and round beside it.
+- **Readable map:** territory washes in each god's colour, clear markers for settlements, walls, artifacts, legends, lairs, evils, thrones, wonders and ruins, a **hover card** that says what is on any hex, and a **map key** of grouped symbol tables with a short meaning for each symbol.
+- **Domain powers in the UI:** hover a domain card, or open "Your powers" while planning, to read a domain's passive and action.
+- **Accessible:** playable with a keyboard (arrow keys move over the map, Enter selects), announces hexes to screen readers, uses colour-blind-safe god colours with a letter for each god, and fits a phone screen.
+- **Autosave and save files:** the game saves in the browser after every step, so a reload doesn't lose it, and a save file can be loaded on another computer.
+
+**Screens:**
+
+- **Lobby:** group or solo, players, AI gods, rounds (8, 9, 10, or no limit with pull request 8) and timers.
+- **Draft:** keep 2, the swap pool, then the god sheet with the people and artifact builders.
+- **Map choice:** 3 candidate worlds, with a reroll.
+- **Main game:** the map, your god and powers, the round's event, diplomacy, planning and results.
+- **End of game:** final scores, then the setting export.
+- **Not built yet:** the Council of the Gods pop-up.
+
+### Setting export (as built)
+
+The game's end product is a TTRPG setting a GM can build on. The web player records everything that happens and turns it into a setting:
+
+- **Pantheon:** each god's domains, domain powers, alignment, chosen people and traits, signature artifact, terrain, lore and Divine Power, plus the unclaimed domains and their effects.
+- **History:** a timeline of every round, in 50-year steps, with its events.
+- **Peoples and states:** origins, states and their fates.
+- **Places:** cities, wonders, ruins and landmarks, with what happened at each.
+- **Artifacts and legends:** where they are now and the stories behind them.
+- **Unfinished business:** living or sealed evils, open rivalries and lost artifacts, as adventure hooks.
+- **Formats:** a Markdown setting document, the full game as JSON, and the final map as an SVG image.
+- **Not built yet:** a PDF, and map snapshots for each era.
+
+### Technical approach
+
+- **Lightweight first:** plain HTML, CSS and JavaScript with no dependencies and no game engine. It runs entirely in the browser, with no downloads, plugins or accounts.
+- **Any browser, any device:** it works in current browsers on desktop, tablet and phone, with a layout that adapts to the screen.
+- **Architecture options (to do before networked play):** prepare a short comparison of recommended system architectures for multiplayer, all within the browser-only, nothing-to-install constraint. Cover running everything in the browser versus a small game server, how multiplayer sync and hidden orders work, and where saved games and setting exports live. End it with a recommendation.
+
+## 10. Optional: campaign mode
+
+Campaign mode is optional and isn't part of the core game. After a game ends, the group can play D&D 5e in the world they built, in 1:1 time (one real day equals one game day), while the gods keep acting once a month.
+
+- **Monthly god action:** each month, one god gets one action. It can be anything a Braunstein action could do.
+- **Default selection:** a die roll picks the god each month, and the same god can be picked twice in a row. Tie the reason to the lore where possible (for example, an unclaimed Order domain; see section 3).
+- **Divine Council (optional):** the players can vote to form a council. If they do, they nominate and vote on which god acts each month. The council could also vote on rule changes, such as extra votes for gods with high-level clerics or paladins in the world.
+- **Absent players:** a player who can't attend sends orders for their god or character to the DM.
+- **Chosen peoples:** they become the playable races. A character from a god's chosen people could add to that god's chances in the monthly god-action roll or in Divine Council votes.
+
+## 11. Design notes
+
+- **Rules system for the campaign:** 5e is the default because most groups know it. An OSR system fits the Braunstein's roots better but adds new rules all at once.
+- **Lore volume:** players may write far more lore than the DM can use. Decide in advance how lore becomes canon.
+- **Alignment balance:** with free choice, the pantheon can end up with no good gods. Decide whether to require a mix of alignments.
+- **Turtling:** a god who only fortifies stays out of the game. Evils, beasts, storms and the anti-runaway rule push gods to engage, but a cost for pure turtling may still be needed.
+- **Arbiter framing:** how the Arbiter describes a wonder or event can tilt what players do. Describe them neutrally.
+- **Attendance:** let absent players send written orders for their god or character.
+- **Domain choice (settled for now):** draw 3, keep 2, then the swap pool. Alternatives to playtest against it: a snake or pack draft from an open pool, one pick and one draw, or bidding. Domain choice and unclaimed-domain effects work together: a draft lets players decide what the world will lack.
+- **Domain list (settled for now):** the 20 domains in section 3. Still to do for each: how it carries into 5e.
+- **Tarot system (idea):** use a tarot deck as the game's fate engine:
+  - The 22 Major Arcana replace the random-event tables, with one card drawn at the start of each round. A reversed card brings the event's dark side.
+  - The four suits map to kinds of action or resource: Wands for creation and war, Cups for followers and diplomacy, Swords for conflict, and Pentacles for building and trade.
+  - A short three-card reading at the start of each round gives omens or prophecies the gods can act on.
+  - Gods could hold a small hand of tarot cards as divine favor, to play for bonus or extra actions.
+- **Playtest notes (the world of seed 378894, 8 rounds, 1 player against 4 AI gods):** the game ran from draft to export. Scores were very close: three gods tied on 20 Divine Power, and Tolvan Who Waits won only because it came first in the list, so the game needs a tiebreaker. Every god claimed a throne, only one god (Brann) sealed an evil, and no legends were raised. Watch whether legends and evils are worth their cost.
+
+## 12. Open questions
+
+- **Endless mode:** whether 60 Divine Power is the right target, whether the late-era deck should escalate in very long games, and whether ending the age in a group game should take a vote instead of one player's click.
+- **Ties:** a tiebreaker for equal Divine Power at the end (for example, most settlements, then most thrones).
+- **Victory paths:** whether faith, legacy and per-god secret goals become separate ways to win, and their thresholds.
+- **Balance:** point values, attack and defense numbers, artifact strength and map size per player count are first guesses to tune in playtests.
+- **Wonders:** what each wonder does beyond its Divine Power, and a longer random-wonders table.
+- **Events:** a fuller event table for each era, and what reversed tarot cards would do if the tarot system replaces it.
+- **Council of the Gods:** how the vote and secret commitments work in the web player.
+- **Networked multiplayer:** the architecture comparison in section 9, plus fog of war and AI gods filling seats in a group game.
+- **Campaign mode:** how god results turn into 5e rules (cleric domains, divine intervention, artifacts and wonders in play), and how the Divine Council's voting and rule changes work.
+- **Hidden claims:** whether secret territory claims that all land on the same area need a rule beyond clashes.
