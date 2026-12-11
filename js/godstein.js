@@ -391,7 +391,8 @@ const MAX_DOMAINS = 3; // a god holds 2, and may claim one empty throne
 const LEGEND_ROUNDS = 3;
 
 const LEGEND_KINDS = ['hero', 'builder', 'prophet', 'archmage', 'tyrant'];
-const LEGEND_NAMES = ['Aldric', 'Sefa', 'Morn', 'Ilya', 'Tamsin', 'Garrow', 'Odile', 'Rusk', 'Ysolde', 'Barnabus', 'Quill', 'Hesper', 'Corin', 'Mab', 'Thane', 'Wren'];
+const LEGEND_NAMES = ['Aldric', 'Sefa', 'Morn', 'Ilya', 'Tamsin', 'Garrow', 'Odile', 'Rusk', 'Ysolde', 'Barnabus', 'Quill', 'Hesper', 'Corin', 'Mab', 'Thane', 'Wren',
+  'Brisa', 'Caddoc', 'Delphine', 'Edric', 'Fenna', 'Gideon', 'Halvard', 'Isolde', 'Jory', 'Kestrel', 'Lucan', 'Maren', 'Nessa', 'Orrin', 'Perrin', 'Rhoswen'];
 
 // ---------- Mortal agency (PD section 5): what peoples do on their own each round. Effects live in game.js (mortalsAct). ----------
 // domains and traits make a people more likely to raise a building; legend is the kind of legend that may rise from it unbidden.
@@ -1129,11 +1130,11 @@ function resolveOrder(g, o, out, rng) {
       break;
     }
     case 'settle':
-      foundSettlement(g, o.pid, o.hex, o.detail || placeName(rng), trait(g, o.pid, 'masons') ? 1 : 0, out, rng);
+      foundSettlement(g, o.pid, o.hex, o.detail || placeName(rng, g), trait(g, o.pid, 'masons') ? 1 : 0, out, rng);
       break;
     case 'raise':
       out(`${name} raises the dead from the ruins at ${at}.`);
-      foundSettlement(g, o.pid, o.hex, o.detail || `${placeName(rng)} of the Dead`, 1, out, rng);
+      foundSettlement(g, o.pid, o.hex, o.detail || `${placeName(rng, g)} of the Dead`, 1, out, rng);
       break;
     case 'fortify': {
       const hard = has(g, o.pid, 'Forge') && (cell.relief !== 'lowland' || cell.biome === 'volcanic');
@@ -1206,8 +1207,8 @@ function resolveOrder(g, o, out, rng) {
       const home = s?.god === o.pid ? cell : ownCells(g, o.pid).sort((a, b) => distance(w, a.i, o.hex) - distance(w, b.i, o.hex))[0];
       if (!home) { out(`${name}'s legend at ${at} finds no settlement to call home.`); break; }
       const life = LEGEND_ROUNDS + (trait(g, o.pid, 'longlived') ? 2 : 0) + (trait(g, o.pid, 'elvish') && fire(g, o.pid, 'elvish') ? 1 : 0) + (wonderNear(g, o.pid, 'Fountain of Youth', o.hex, 2) ? 2 : 0);
-      g.legends.push({ name: lname, kind: k, god: o.pid, hex: home.i, born: g.round, dies: g.round + life, alive: true });
-      out(`A ${k}, ${lname}, rises among ${name}'s people at ${at}${home === cell ? '' : ` and makes their home in ${home.settlement.name}`}, for ${life} rounds. ${LEGEND_TEXT[k]}`, 'legend');
+      g.legends.push({ name: lname, kind: k, god: o.pid, hex: home.i, born: g.round, dies: g.round + life - 1, alive: true }); // it acts this round too
+      out(`${/^[aeiou]/.test(k) ? 'An' : 'A'} ${k}, ${lname}, rises among ${name}'s people at ${at}${home === cell ? '' : ` and makes their home in ${home.settlement.name}`}, for ${life} rounds. ${LEGEND_TEXT[k]}`, 'legend');
       break;
     }
     case 'lore': {
@@ -1306,7 +1307,7 @@ function resolveOrder(g, o, out, rng) {
     }
     case 'waystation':
       out(`${name}'s wanderers travel far and build a waystation at ${at}.`);
-      foundSettlement(g, o.pid, o.hex, o.detail || `${placeName(rng)} Waystation`, 0, out, rng);
+      foundSettlement(g, o.pid, o.hex, o.detail || `${placeName(rng, g)} Waystation`, 0, out, rng);
       break;
     case 'starfall': {
       if (cell.settlement || cell.feature) { out(`${name}'s star falls at ${at}, but something already stands there.`); break; }
@@ -1371,7 +1372,7 @@ function resolveOrder(g, o, out, rng) {
         }
         cell.feature = null; // laid to rest: the dead here can't be raised
       } else { out(`${name}'s mourners find no one to lay to rest at ${at}.`); break; }
-      cell.landmark = { name: o.detail || `Tomb of ${placeName(rng)}`, god: o.pid, round: g.round, tomb: true };
+      cell.landmark = { name: o.detail || `Tomb of ${placeName(rng, g)}`, god: o.pid, round: g.round, tomb: true };
       out(`${name} lays the dead to rest at ${at}: ${cell.landmark.name} rises.`);
       break;
     }
@@ -1549,7 +1550,17 @@ function foundSettlement(g, pid, hex, sName, fort, out, rng) {
 const peopleName = (g, id) => g.world.peoples.find((p) => p.id === id)?.name || 'Unknown people';
 const SYL = [['Ar', 'Bel', 'Cor', 'Dun', 'El', 'Fen', 'Gal', 'Har', 'Ist', 'Kar', 'Lor', 'Mor', 'Nar', 'Os', 'Pel', 'Quel', 'Ros', 'Sar', 'Tor', 'Ul', 'Val', 'Wyn', 'Yr', 'Zan'],
   ['a', 'e', 'i', 'o', 'u', 'ae', 'ia', 'or', 'en', 'an'], ['dor', 'heim', 'mere', 'gard', 'hold', 'ford', 'vale', 'rith', 'mar', 'stead', 'thal', 'wick']];
-const placeName = (rng) => SYL.map((s) => rng.pick(s)).join('');
+// Re-rolls a few times so two towns rarely share a name.
+function placeName(rng, g) {
+  let n;
+  for (let t = 0; t < 8; t++) { n = SYL.map((s) => rng.pick(s)).join(''); if (!g.world.cells.some((c) => c.settlement?.name === n)) break; }
+  return n;
+}
+// A name no legend has carried yet, while the list lasts.
+function legendName(g, rng) {
+  const fresh = LEGEND_NAMES.filter((n) => !g.legends.some((l) => l.name === n));
+  return rng.pick(fresh.length ? fresh : LEGEND_NAMES);
+}
 
 // roll: this defense meets a die roll now, so race traits that add to it count as firing.
 function defense(g, hex, roll = false) {
@@ -1714,18 +1725,11 @@ function beastFalls(g, hex, rolls, out, text) {
   const w = g.world;
   const cell = w.cells[hex];
   const f = cell.feature;
-  for (const pid of new Set(rolls.map((r) => r.pid))) {
-    tally(g, pid, 'foes');
-    if (has(g, pid, 'Light')) { g.players[pid].favor++; out(`${godName(g, pid)}'s light drives back the dark (+1 Divine Power).`); }
-    if (has(g, pid, 'Twilight')) { g.players[pid].favor++; out(`${godName(g, pid)} guards the threshold (+1 Divine Power).`); }
-  }
   if (f.type === 'rift') {
     cell.feature = null;
     for (const r of rolls) g.players[r.pid].favor += 3;
     out(`${text} and ${rolls.length > 1 ? 'close' : 'closes'} the planar rift! ${rolls.length > 1 ? 'Each god who fought gains' : 'That is worth'} 3 Divine Power.`, 'war');
-    return;
-  }
-  if (f.type === 'evil') {
+  } else if (f.type === 'evil') {
     f.awake = false; f.sealed = true;
     for (const r of rolls) g.evilsDefeated.push({ name: f.name, god: r.pid, round: g.round });
     out(`${text} and ${rolls.length > 1 ? 'seal' : 'seals'} it away again! ${rolls.length > 1 ? 'Each god who fought gains' : 'That is worth'} 3 Divine Power.`, 'evil');
@@ -1737,6 +1741,12 @@ function beastFalls(g, hex, rolls, out, text) {
   } else {
     cell.feature = null;
     out(`${text} and ${rolls.length > 1 ? 'drive' : 'drives'} it from ${hexLabel(w, hex)}.`, 'war');
+  }
+  // After the fight line, so the reward reads as following it.
+  for (const pid of new Set(rolls.map((r) => r.pid))) {
+    tally(g, pid, 'foes');
+    if (has(g, pid, 'Light')) { g.players[pid].favor++; out(`${godName(g, pid)}'s light drives back the dark (+1 Divine Power).`); }
+    if (has(g, pid, 'Twilight')) { g.players[pid].favor++; out(`${godName(g, pid)} guards the threshold (+1 Divine Power).`); }
   }
 }
 
@@ -1944,7 +1954,7 @@ function legendsAct(g, out, rng) {
       s.fort++;
       const spot = neighbors(w, l.hex).map((i) => w.cells[i]).find((x) => isLand(x) && !x.settlement && !x.feature && x.relief !== 'mountains');
       out(`The builder ${l.name} raises new walls in ${s.name} (+1 wall).`, 'legend');
-      if (spot) foundSettlement(g, l.god, spot.i, placeName(rng), 0, out, rng);
+      if (spot) foundSettlement(g, l.god, spot.i, placeName(rng, g), 0, out, rng);
     } else if (l.kind === 'prophet') {
       g.players[l.god].favor++;
       const tribes = w.cells.filter((x) => !x.settlement && x.people && x.people !== s.people && distance(w, x.i, l.hex) <= 2).slice(0, 2);
@@ -2039,10 +2049,10 @@ function mortalsAct(g, out, rng) {
       const c = rng.pick(homes);
       const b = rng.pick(c.settlement.buildings);
       const kind = b === 'camp' && rng.die(6) <= 2 ? 'tyrant' : BUILDINGS[b].legend;
-      const lname = rng.pick(LEGEND_NAMES);
+      const lname = legendName(g, rng);
       const life = LEGEND_ROUNDS; // Long-lived stretches only the legends a god raises: Time ran away when it stretched these too
       g.legends.push({ name: lname, kind, god: pid, hex: c.i, born: g.round, dies: g.round + life, alive: true, unbidden: true });
-      out(`Unbidden, a ${kind} rises from the ${BUILDINGS[b].name.toLowerCase()} of ${c.settlement.name}: ${lname} of the ${peopleOf(g, c.settlement)}, for ${life} rounds. ${LEGEND_TEXT[kind]}`, 'mortal');
+      out(`Unbidden, ${/^[aeiou]/.test(kind) ? 'an' : 'a'} ${kind} rises from the ${BUILDINGS[b].name.toLowerCase()} of ${c.settlement.name}: ${lname} of the ${peopleOf(g, c.settlement)}, for ${life} rounds. ${LEGEND_TEXT[kind]}`, 'mortal');
     }
     newCult(g, pid, mine, out, rng);
     mortalWar(g, pid, mine, out, rng);
@@ -2164,7 +2174,7 @@ function artifactsAct(g, out, rng) {
       case 'codex': { const h = hiddenThings(g, pid)[0]; if (h) { learn(g, pid, h); out(`${a.name} reveals a secret to ${godName(g, pid)}.`, 'artifact'); } break; }
       case 'bonebanner': {
         const r = w.cells.find((c) => c.feature?.type === 'ruins' && !c.settlement && isLand(c) && distance(w, c.i, a.hex) <= 3);
-        if (r) { out(`${a.name} calls the dead from the ruins at ${hexLabel(w, r.i)}.`, 'artifact'); foundSettlement(g, pid, r.i, `${placeName(rng)} of Bones`, 1, out, rng); }
+        if (r) { out(`${a.name} calls the dead from the ruins at ${hexLabel(w, r.i)}.`, 'artifact'); foundSettlement(g, pid, r.i, `${placeName(rng, g)} of Bones`, 1, out, rng); }
         break;
       }
       case 'brand': case 'olive': case 'mask': case 'horn': case 'totem': {
@@ -2553,7 +2563,7 @@ function checkVictory(g) {
   return { id: best.id, path: 'divine power', text: `${godName(g, best.id)} ends the Age of Gods with the most Divine Power (${best.power}${by}).` };
 }
 
-return { MAX_ACTIONS, MAX_HEXES, YEARS_PER_ROUND, ART_FULL, POWER, DOMINANCE, newGame, migrate, keepDomains, finishKeep, resolveSwap, finishDraft, heldNatural, previewWorld, mapPicker, chooseMap, ENDLESS_TARGET, era, years, godName, has, trait, coastal, isBeast, hasArt, wonderHolder, riteDomains, actionCost, maxHexes, maxActions, ordersFor, budget, actionsFor, checkOrder, addOrder, findClashes, rollOff, hasPact, makePact, breakPact, resolveRound, AMBITION_MEASURE, ambitions, previewOrder, LEGEND_TEXT, defense, fullMoon, hasBuilding, buildingWeights, rollEvent, nextPhase, scores, endAge, checkVictory };
+return { MAX_ACTIONS, MAX_HEXES, YEARS_PER_ROUND, ART_FULL, POWER, DOMINANCE, newGame, migrate, keepDomains, finishKeep, resolveSwap, finishDraft, heldNatural, previewWorld, mapPicker, chooseMap, ENDLESS_TARGET, era, years, godName, has, trait, coastal, isBeast, hasArt, wonderHolder, riteDomains, actionCost, maxHexes, maxActions, ordersFor, budget, actionsFor, checkOrder, addOrder, findClashes, rollOff, hasPact, makePact, breakPact, resolveRound, AMBITION_MEASURE, ambitions, previewOrder, LEGEND_TEXT, legendName, defense, fullMoon, hasBuilding, buildingWeights, rollEvent, nextPhase, scores, endAge, checkVictory };
 })();
 M.ai = (() => {
 // AI gods for solo play (PD section 8): hidden domains, a 2+1 action split from the domain priority table,
@@ -2561,7 +2571,7 @@ M.ai = (() => {
 const { makeRng } = M.rng;
 const G = M.game;
 const { AI_STRATEGY, FRIENDLY_PAIRS, RIVAL_PAIRS, PACT_KEEPERS, PACT_BREAKERS, AI_GOD_NAMES, AI_EPITHETS, ALIGNMENTS, BIOMES, ACTIONS,
-  DOMAIN_POWERS, RACES, PEOPLE_TRAITS, ARTIFACT_EFFECTS, PEOPLE_TRAIT_COUNT, MAX_DOMAINS, MAX_BUILDINGS, LEGEND_NAMES, choicesFor } = M.data;
+  DOMAIN_POWERS, RACES, PEOPLE_TRAITS, ARTIFACT_EFFECTS, PEOPLE_TRAIT_COUNT, MAX_DOMAINS, MAX_BUILDINGS, choicesFor } = M.data;
 const { neighbors, distance, isLand } = M.world;
 
 const FALLBACK = ['settle', 'fortify', 'state', 'landmark'];
@@ -2747,7 +2757,7 @@ const INTENTS = {
   state: (x) => ({ type: 'state', cands: x.own.filter((c) => c.settlement.state === null), goal: (c) => x.own.filter((o) => o.settlement.state === null && distance(x.w, o.i, c.i) <= 3).length }),
   artifact: (x) => ({ type: 'artifact', cands: x.own, goal: (c) => G.defense(x.g, c.i), detail: () => { const e = pickEffect(x); return `${e}|${x.rng.pick(ARTIFACT_NOUNS)} of ${x.p.godName.split(' ')[0]}`; } }),
   legend: (x) => ({ type: 'legend', cands: x.own.filter((c) => !x.g.legends.some((l) => l.alive && l.hex === c.i)), goal: (c) => -c.settlement.fort,
-    detail: () => `${AI_STRATEGY[x.p.domains[0]].legend || 'hero'}: ${x.rng.pick(LEGEND_NAMES)}` }),
+    detail: () => `${AI_STRATEGY[x.p.domains[0]].legend || 'hero'}: ${G.legendName(x.g, x.rng)}` }),
   power: (x, d) => powerIntent(x, d),
   clearLair: (x) => attack(x, x.w.cells.filter((c) => c.feature?.type === 'monster' && c.feature.tamer !== x.pid && x.own.some((o) => distance(x.w, o.i, c.i) <= 2))),
   fightEvil: (x) => attack(x, x.w.cells.filter((c) => G.isBeast(c) && c.feature.type !== 'monster' && x.dist(c.i) <= 5), (c) => -x.dist(c.i)),
@@ -2980,7 +2990,7 @@ const DUDS = [
 // Log lines where peoples acted on their own, or gods answered them.
 const MORTAL = [
   ['Buildings raised by peoples', /raise a [\w ]+, with no god's word/], ['Buildings inspired by gods', /inspires the people of .* to raise/],
-  ['Legends risen unbidden', /^Unbidden, a /], ['Cults formed', /a cult of .* takes root/], ['Cults that rose', /^The cult of .* rises in/],
+  ['Legends risen unbidden', /^Unbidden, an? /], ['Cults formed', /a cult of .* takes root/], ['Cults that rose', /^The cult of .* rises in/],
   ['Cults stamped out', /stamps out the cult/], ['Cults called to rise by their god', /calls the faithful of/],
   ['Wars started by peoples, won', /^With no god's word, .* and take it/], ['Wars started by peoples, lost', /^With no god's word, .* are driven back/],
 ];
@@ -3402,7 +3412,7 @@ function toMarkdown(g) {
       `- **Alignment:** ${p.alignment || 'unknown'}`,
       `- **Domain powers:** ${p.domains.map((d) => `${d}: ${DOMAIN_POWERS[d].passive}`).join(' ')}`,
       `- **Chosen people:** ${p.people?.name || p.followers || 'unknown'}${p.people?.race ? ` (${p.people.race})` : ''}${RACE_TRAITS[raceTrait(p.people?.race)] ? `. Racial trait: ${RACE_TRAITS[raceTrait(p.people.race)].name} (${RACE_TRAITS[raceTrait(p.people.race)].text})` : ''}${p.traits?.length ? `. Traits: ${p.traits.map((t) => `${PEOPLE_TRAITS[t].name} (${PEOPLE_TRAITS[t].text})`).join('; ')}` : ''}`,
-      `- **Signature artifact:** ${p.artifact || 'none'}${ARTIFACT_EFFECTS[p.artifactEffect] ? ` (${ARTIFACT_EFFECTS[p.artifactEffect].name}: ${ARTIFACT_EFFECTS[p.artifactEffect].text})` : ''}`,
+      `- **Signature artifact:** ${p.artifact || `${p.godName}'s relic`}${ARTIFACT_EFFECTS[p.artifactEffect] ? ` (${ARTIFACT_EFFECTS[p.artifactEffect].name}: ${ARTIFACT_EFFECTS[p.artifactEffect].text})` : ''}`,
       `- **Ambitions:** ${ambitions(g, p.id).map((a) => `${a.domain}, ${a.name} (${a.text.toLowerCase()}: ${a.steps.join(', ')}): ${a.reached} of 3 steps`).join('; ')}`,
       `- **Divine Power:** ${s.power} (${s.settlements} settlements, ${s.states} states, ${s.artifacts} artifacts, ${s.wonders} wonders, ${s.legends} legends, ${s.evils} evils fought down, ${s.thrones} thrones claimed, ${s.ambition} from Ambitions, ${s.trade + s.domain + s.faith + s.favor} from trade, domains, faith and favor)`);
     if (p.lore) L.push('', p.lore);
