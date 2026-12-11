@@ -54,11 +54,14 @@ function renderLobby() {
   const mode = app.dataset.mode || 'solo';
   const solo = mode === 'solo';
   const aiOnly = mode === 'ai';
+  const frozen = Array.isArray(lastSim()?.last) ? lastSim() : null;
   const ais = +(app.dataset.ais || 3);
   app.innerHTML = `
   <section class="card narrow">
     <h1>Godstein</h1>
     <p class="lead">You are gods. Shape a hex world over 400 years of history, then take home a setting for your next campaign.</p>
+    ${frozen ? `<div class="card" role="alert"><p><strong>The last AI test run stopped responding</strong> in game ${frozen.game} (seed <code>${esc(frozen.seed)}</code>), at ${esc(frozen.where)}. Its last log lines:</p>
+      <ul>${frozen.last.map((t) => `<li>${esc(t)}</li>`).join('')}</ul><p class="row"><button id="frozenwatch">Watch that game</button><button id="frozenok" class="ghost">Dismiss</button></p></div>` : ''}
     ${validSave(saved) ? `<p><button id="resume" class="primary">Resume saved game${saved.round ? ` (round ${saved.round})` : ''}</button></p>` : ''}
     <form id="lobby">
       <h2>New game</h2>
@@ -95,6 +98,8 @@ function renderLobby() {
   };
   document.getElementById('mode').onchange = keep('mode');
   for (const [id, key] of [['count', 'players'], ['ais', 'ais']]) { const el = document.getElementById(id); if (el) el.onchange = keep(key); }
+  document.getElementById('frozenok')?.addEventListener('click', () => { markSim(null); render(); });
+  document.getElementById('frozenwatch')?.addEventListener('click', () => { markSim(null); g = SIM.setupGame({ ...frozen.opts, seed: frozen.seed }); ui.selected = ui.cursor = null; render(); });
   document.getElementById('resume')?.addEventListener('click', () => { g = G.migrate(saved); ui.curtain = true; render(); });
   document.getElementById('loadfile').onchange = async (e) => {
     try {
@@ -117,17 +122,30 @@ function renderLobby() {
 
 // ---------- AI Player Mode ----------
 
-// Runs the batch a few games at a time so the page can show progress.
+// Where the running batch is, kept in browser storage at every step: if the tab freezes inside one step, the start
+// screen can still say which game, round and phase it froze in, and replay it.
+const SIM_KEY = 'godstein-ai-run';
+const lastSim = () => { try { return JSON.parse(localStorage.getItem(SIM_KEY)); } catch { return null; } };
+const markSim = (v) => { try { v ? localStorage.setItem(SIM_KEY, JSON.stringify(v)) : localStorage.removeItem(SIM_KEY); } catch { /* storage blocked: no breadcrumb */ } };
+
+// Runs the batch a phase at a time, yielding to the page every ~50 ms so it can show live progress.
 function runSims(opts) {
-  ui.sim = { opts, runs: [], summary: null };
+  ui.sim = { opts, runs: [], summary: null, run: null };
   const step = () => {
     const sim = ui.sim;
-    if (!sim || sim.opts !== opts) return;
-    for (let k = 0; k < 1 && sim.runs.length < opts.games; k++) sim.runs.push(SIM.runGame({ ...opts, seed: `${opts.seed}-${sim.runs.length + 1}` }));
+    if (!sim || sim.opts !== opts) return markSim(null);
+    const t0 = performance.now();
+    while (performance.now() - t0 < 50 && sim.runs.length < opts.games) {
+      sim.run ||= SIM.startGame({ ...opts, seed: `${opts.seed}-${sim.runs.length + 1}` });
+      const { g: sg } = sim.run;
+      markSim({ opts, game: sim.runs.length + 1, seed: sim.run.seed, where: SIM.where(sg), last: sg.log.slice(-5).map((e) => e.text) });
+      if (!SIM.stepGame(sim.run)) { sim.runs.push(sim.run); sim.run = null; }
+    }
     if (sim.runs.length < opts.games) { renderSim(); setTimeout(step, 0); return; }
+    markSim(null);
     sim.summary = SIM.summarize(sim.runs);
     render();
-    say(`Finished ${opts.games} games.`);
+    say(`Finished ${opts.games} games${sim.summary.stuck.length ? `, ${sim.summary.stuck.length} stopped by the watchdog` : ''}.`);
   };
   render();
   setTimeout(step, 0);
@@ -137,7 +155,11 @@ function renderSim() {
   const { opts, runs, summary: s } = ui.sim;
   if (!s) {
     app.innerHTML = `<section class="card narrow"><h1 class="screen">Running AI games</h1>
-      <p role="status">Game ${runs.length} of ${opts.games}…</p><progress max="${opts.games}" value="${runs.length}"></progress></section>`;
+      <p role="status">Game ${runs.length + 1} of ${opts.games}…</p><progress max="${opts.games}" value="${runs.length}"></progress>
+      ${ui.sim.run ? `<p>Seed <code>${esc(ui.sim.run.seed)}</code> · ${esc(SIM.where(ui.sim.run.g))} · ${SIM.secs(ui.sim.run.ms)} so far</p>
+      <p class="hint">${esc(ui.sim.run.g.log.at(-1)?.text || '')}</p>` : ''}
+      ${runs.some((r) => r.stuck) ? `<p class="hint">${runs.filter((r) => r.stuck).length} game(s) stopped by the watchdog so far.</p>` : ''}
+      <p class="hint">A game that goes in circles or runs over ${SIM.secs(SIM.MAX_MS)} is stopped and listed in the report.</p></section>`;
     return;
   }
   const pct = (a, b) => (b ? `${Math.round((100 * a) / b)}%` : '–');
@@ -166,6 +188,8 @@ function renderSim() {
         <li>Peoples on their own: ${SIM.MORTAL.map(([k]) => `${esc(k.toLowerCase())} ${s.mortal[k] || 0}`).join(', ')}</li>
         <li>Would-be gods: ${s.pretenders.rose} rose, ${s.pretenders.slain} slain, ${s.pretenders.ascended} ascended</li></ul></section>
     </div>
+    ${s.stuck.length ? `<section class="card"><h2>Stopped by the watchdog</h2><p class="hint">These games went in circles or ran too long. Watch replays one from its seed; Log downloads its full log.</p>
+      ${s.stuck.map((x) => `<h3>Seed <code>${esc(x.seed)}</code>: ${esc(x.why)}, at ${esc(x.where)}</h3><ul>${x.last.map((t) => `<li>${esc(t)}</li>`).join('')}</ul>`).join('')}</section>` : ''}
     <h2>Games</h2><p class="hint">Watch a game to step through it round by round, phase by phase. It replays the same game from its seed.</p>
     <table class="scores"><thead><tr><th scope="col">Seed</th><th scope="col">Rounds</th><th scope="col">Run time</th><th scope="col">Winner</th><th scope="col">Domains</th><th scope="col">Power</th><th scope="col">Path</th><th scope="col">Open</th></tr></thead><tbody>
     ${s.games_.map((x, k) => `<tr><td><code>${esc(x.seed)}</code></td><td>${x.rounds}</td><td>${SIM.secs(x.ms)}</td><th scope="row">${esc(x.winner)}</th><td>${x.domains.map(esc).join(', ')}</td><td>${x.power}</td><td>${esc(x.path)}</td>

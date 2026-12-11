@@ -25,3 +25,18 @@ test('race traits count only when they change a rolled outcome', () => {
   assert.ok(fired > 0);
   assert.ok(!runs.some((r) => r.g.fired?.devoted));
 });
+
+test('the watchdog stops a game that goes in circles and keeps where it was', () => {
+  const run = SIM.startGame({ gods: 3, rounds: 8, seed: 'stall-1' });
+  run.g.phase = 'nowhere'; // no phase follows this one, so the game can never reach a new round
+  let steps = 0;
+  while (SIM.stepGame(run)) steps++;
+  assert.equal(steps, SIM.STALL_STEPS);
+  assert.match(run.stuck.why, /no new round/);
+  assert.match(run.stuck.where, /round 1, nowhere/);
+  assert.ok(run.stuck.last.length > 0);
+  const s = SIM.summarize([run]);
+  assert.equal(s.stuck[0].seed, 'stall-1');
+  assert.equal(s.games_[0].winner, 'stopped');
+  assert.match(SIM.summaryMarkdown(s, { gods: 3, rounds: 8, seed: 'stall' }), /Stopped by the watchdog/);
+});
