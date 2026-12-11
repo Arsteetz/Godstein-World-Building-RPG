@@ -381,7 +381,9 @@ const WONDERS = ['Weather Stone', 'Fountain of Youth', 'Healing Gardens', 'Dream
   'World Tree', 'Mountain at the Center of the World', 'River of the Dead', 'Bridge of Judgment', 'Hidden Kingdom',
   'Navel of the World', 'Hall of the Fallen', 'Fields of the Blessed', 'Well of Wisdom',
   'Garden of Golden Fruit', 'Drowned City', 'Palace Under the Sea', 'City of Gold', 'Lake of the Moon\'s Birth',
-  'Gate of the Rising Sun', 'Ring of Standing Stones', 'Halls of the Hollow Earth', 'Mill of Plenty'];
+  'Gate of the Rising Sun', 'Ring of Standing Stones', 'Halls of the Hollow Earth', 'Mill of Plenty',
+  'Isle of Apples', 'Gate of the Underworld', 'Land Beyond the North Wind', 'Oracle\'s Cleft', 'Forge Beneath the Mountain',
+  'Labyrinth', 'Cauldron of Rebirth', 'Isle of the Immortals', 'Paradise of Rain', 'Place of Emergence'];
 // A map gets this many wonders, plus 1 for every 2 gods, drawn from WONDERS. Each stands on its own kind of site (world.js).
 const WONDER_BASE = 5;
 // Ambitions: each domain's goal in 3 steps. A god scores AMBITION_POWER for every step it reaches, and keeps a step once reached.
@@ -445,6 +447,16 @@ const WONDER_TEXT = {
   'Ring of Standing Stones': 'Its hex and the hexes around it are ley lines, and your landmarks within 3 hexes are worth 1 more Divine Power.',
   'Halls of the Hollow Earth': 'You may settle mountains within 3 hexes, and your settlements on mountains or hills within 3 hexes get +1 defense.',
   'Mill of Plenty': '+1 Divine Power each round. If two gods have settlements beside it, it grinds salt instead: both lose a wall each round.',
+  'Isle of Apples': 'Your legends within 3 hexes don\'t die when their home falls: they sleep on the isle and wake in your nearest settlement.',
+  'Gate of the Underworld': 'A legend of yours that dies within 3 hexes comes back once, for 2 more rounds. Now and then the dead walk out of it: an undead host lairs beside it.',
+  'Land Beyond the North Wind': 'Your peoples spread every round from all your settlements in tundra and taiga.',
+  'Oracle\'s Cleft': 'Once per era, when next round\'s event would strike within 2 hexes of your settlements, the oracle turns it to a hex up to 4 away, clear of them. You learn where it went.',
+  'Forge Beneath the Mountain': 'Each artifact you make within 3 hexes comes with a twin: a second artifact with another effect.',
+  'Labyrinth': 'Attacks on your settlements within 1 hex fail unless they have strength 2 or more. A beast sleeps inside and wakes when the labyrinth changes hands.',
+  'Cauldron of Rebirth': 'Once every 3 rounds, a settlement of yours razed within 3 hexes rises again as yours, with no walls.',
+  'Isle of the Immortals': 'Every 3 rounds, an immortal sage comes to its holder unbidden, as an archmage.',
+  'Paradise of Rain': 'Plague and the walking dead spare your settlements within 3 hexes, and their peoples spread every round.',
+  'Place of Emergence': 'A people you spawn within 3 hexes founds a settlement at once where it emerges.',
 };
 // Where each wonder's idea comes from. The game uses only the generic names, with no gods or figures from living faiths.
 const WONDER_LORE = {
@@ -466,6 +478,16 @@ const WONDER_LORE = {
   'Ring of Standing Stones': 'stone circles in British and Breton folklore',
   'Halls of the Hollow Earth': 'Agartha (19th-century legend)',
   'Mill of Plenty': 'the Sampo (Finnish), Grótti (Norse)',
+  'Isle of Apples': 'Avalon (Arthurian), Emain Ablach (Irish)',
+  'Gate of the Underworld': 'Irkalla (Babylonian), Xibalba (Maya), Yomi (Japanese)',
+  'Land Beyond the North Wind': 'Hyperborea (Greek)',
+  'Oracle\'s Cleft': 'the oracle at Delphi (Greek)',
+  'Forge Beneath the Mountain': 'the smith-god\'s forge under a volcano (Greek and Roman)',
+  'Labyrinth': 'the Cretan labyrinth (Greek)',
+  'Cauldron of Rebirth': 'the cauldron of rebirth (Welsh), the Dagda\'s cauldron (Irish)',
+  'Isle of the Immortals': 'Mount Penglai (Chinese), Hy-Brasil (Irish)',
+  'Paradise of Rain': 'Tlālōcān (Aztec)',
+  'Place of Emergence': 'Aztlán, the homeland the Mexica came from',
 };
 
 const ANCIENT_ARTIFACTS = ['the Shattered Crown', 'the Ninth Key', 'a Starmetal Blade', 'the Drowned Bell', 'the Mirror of Ages',
@@ -827,6 +849,15 @@ function generateWorld(seed, players, held = []) {
     'Ring of Standing Stones': (c) => c.biome === 'grassland' || c.biome === 'tundra',
     'Halls of the Hollow Earth': (c) => c.relief === 'mountains',
     'Mill of Plenty': (c) => c.river,
+    'Isle of Apples': (c) => neighbors(world, c.i).filter((n) => cells[n].water).length >= 3,
+    'Gate of the Underworld': (c) => neighbors(world, c.i).some((n) => cells[n].feature?.type === 'chasm'),
+    'Land Beyond the North Wind': (c) => c.biome === 'tundra',
+    'Oracle\'s Cleft': (c) => c.relief === 'hills',
+    'Forge Beneath the Mountain': (c) => neighbors(world, c.i).some((n) => cells[n].feature?.type === 'volcano'),
+    'Labyrinth': (c) => c.relief === 'hills',
+    'Isle of the Immortals': (c) => neighbors(world, c.i).filter((n) => cells[n].water === 'ocean').length >= 4,
+    'Paradise of Rain': (c) => c.biome === 'jungle',
+    'Place of Emergence': (c) => c.relief === 'hills',
   };
   let wanted = WONDER_BASE + Math.floor(players / 2);
   for (const name of rng.shuffle(WONDERS)) {
@@ -1374,6 +1405,7 @@ function resolveOrder(g, o, out, rng) {
       const people = first ? chosenPeople(g, o.pid, o.hex) : newPeople(g, o.detail || `Children of ${name}`, o.detail, o.pid, o.hex);
       cell.people = people;
       out(`${name} spawns the ${peopleName(g, people)} at ${at}.`);
+      if (wonderNear(g, o.pid, 'Place of Emergence', o.hex, 3) && !cell.feature) { out(`From the Place of Emergence, they found a home at once.`); foundSettlement(g, o.pid, o.hex, placeName(rng, g), 0, out, rng); }
       break;
     }
     case 'settle':
@@ -1432,6 +1464,11 @@ function resolveOrder(g, o, out, rng) {
       const [effect, nm, type] = splitDetail(o.detail, g, o.pid);
       addArtifact(g, { name: nm || `Relic of ${name}`, effect, type, god: o.pid, hex: o.hex, origin: `Made by ${name} in ${s.name}`, round: g.round });
       out(`${name} forges ${nm || `Relic of ${name}`} in ${s.name}. ${ARTIFACT_TEXT(effect, g.artifacts.at(-1))}`, 'artifact');
+      if (wonderNear(g, o.pid, 'Forge Beneath the Mountain', o.hex, 3)) {
+        const twin = rng.pick(['ward', 'banner', 'crown', 'beacon', 'harvest'].filter((e) => e !== effect));
+        addArtifact(g, { name: `the Twin of ${nm || `Relic of ${name}`}`, effect: twin, god: o.pid, hex: o.hex, origin: `Forged beside it under the mountain, in ${s.name}`, round: g.round });
+        out(`The Forge Beneath the Mountain strikes a twin: ${g.artifacts.at(-1).name}. ${ARTIFACT_TEXT(twin, g.artifacts.at(-1))}`, 'artifact');
+      }
       break;
     }
     case 'market':
@@ -1934,6 +1971,7 @@ function resolveAttack(g, a, out, rng) {
   }
   if (s.sanctuary === g.round) { out(`${name} attacks ${target} ${s.name}, but sanctuary holds it this round.`, 'war'); return; }
   if (moonstoned(g, a.hex, s.god)) { out(`${name} attacks ${target} ${s.name}, but under the new moon its moonstone hides it.`, 'war'); return; }
+  if (s.god !== null && a.strength < 2 && wonderNear(g, s.god, 'Labyrinth', a.hex, 1)) { out(`${name}'s armies are lost in the Labyrinth before ${s.name}: only a host of strength 2 finds the way.`, 'war'); return; }
   if (atk <= def) {
     const hits = Math.min(s.fort, trait(g, a.pid, 'relentless') && s.fort >= 2 && fire(g, a.pid, 'relentless') ? 2 : 1);
     s.fort -= hits;
@@ -1948,7 +1986,7 @@ function resolveAttack(g, a, out, rng) {
   if (s.god !== null) { g.players[a.pid].favor++; g.players[s.god].favor--; out(`${name} takes 1 Divine Power from ${godName(g, s.god)} in the conquest.`); }
   if (s.god !== null && has(g, a.pid, 'Blood') && (g.grudges || []).some((x) => x.by === s.god && x.on === a.pid && x.round >= g.round - 2)) { g.players[a.pid].favor += 2; out(`The blood feud is paid: ${name} gains 2 more Divine Power.`); }
   s.fort = 0;
-  for (const l of g.legends.filter((x) => x.alive && x.hex === a.hex)) { l.alive = false; out(`The ${l.kind} ${l.name} falls with ${s.name}.`, 'legend'); }
+  for (const l of g.legends.filter((x) => x.alive && x.hex === a.hex && !wonderNear(g, x.god, 'Isle of Apples', a.hex, 3))) { l.alive = false; out(`The ${l.kind} ${l.name} falls with ${s.name}.`, 'legend'); }
   transfer(g, a.hex, a.pid, out);
   if (has(g, a.pid, 'Flame')) for (const n of neighbors(w, a.hex).map((i) => w.cells[i]).filter((c) => c.settlement && c.settlement.god !== a.pid && c.settlement.fort > 0)) { n.settlement.fort--; out(`The fire spreads to ${n.settlement.name} (−1 wall).`, 'war'); }
 }
@@ -2158,6 +2196,7 @@ function spared(g, c, cause, out) {
   if (['plague', 'undead'].includes(cause) && trait(g, q, 'healers')) { out(`${s.name}'s healers hold the sickness and the dead at bay.`); return true; }
   if (['storm', 'eruption', 'event'].includes(cause) && wonderNear(g, q, 'Weather Stone', c.i, 3)) { out(`The Weather Stone shields ${s.name}.`); return true; }
   if (['plague', 'undead'].includes(cause) && wonderNear(g, q, 'Healing Gardens', c.i, 3)) { out(`The Healing Gardens keep ${s.name} whole.`); return true; }
+  if (['plague', 'undead'].includes(cause) && wonderNear(g, q, 'Paradise of Rain', c.i, 3)) { out(`The rains of paradise wash ${s.name} clean.`); return true; }
   if (cause === 'eruption' && trait(g, q, 'hellborn')) { out(`${s.name}'s hellborn folk walk unharmed through the ash.`); return true; }
   if (cause === 'storm' && patronNear(g, q, 'sea')) { out(`The Sea King turns the storm from ${s.name}.`); return true; }
   if (cause === 'storm' && coastal(g.world, c) && wonderNear(g, q, 'Palace Under the Sea', c.i)) { out(`The Palace Under the Sea calms the storm over ${s.name}.`); return true; }
@@ -2218,7 +2257,8 @@ function endOfRound(g, out, rng) {
   for (const c of w.cells.filter((x) => x.settlement)) {
     const n = rng.pick(neighbors(w, c.i).map((i) => w.cells[i]).filter((x) => isLand(x) && !x.people && !x.settlement));
     const q = c.settlement.god;
-    const always = has(g, q, 'Life') || trait(g, q, 'fertile') || (has(g, q, 'Moon') && !fullMoon(g)) || (trait(g, q, 'tideriders') && coastal(w, c) && fire(g, q, 'tideriders'));
+    const always = has(g, q, 'Life') || trait(g, q, 'fertile') || (has(g, q, 'Moon') && !fullMoon(g)) || (trait(g, q, 'tideriders') && coastal(w, c) && fire(g, q, 'tideriders'))
+      || (COLD.includes(c.biome) && wonderNear(g, q, 'Land Beyond the North Wind', c.i)) || wonderNear(g, q, 'Paradise of Rain', c.i, 3);
     if (n && (always || rng.next() < spread)) n.people = c.settlement.people;
   }
   checkAmbitions(g, out);
@@ -2231,7 +2271,11 @@ function legendsAct(g, out, rng) {
     const c = w.cells[l.hex];
     const s = c.settlement;
     const name = godName(g, l.god);
-    if (s?.god !== l.god) { l.alive = false; out(`The ${l.kind} ${l.name} is lost with the fall of their home.`, 'legend'); continue; }
+    if (s?.god !== l.god) {
+      const isle = wonderNear(g, l.god, 'Isle of Apples', l.hex, 3) && ownCells(g, l.god).sort((a, b) => distance(w, a.i, l.hex) - distance(w, b.i, l.hex))[0];
+      if (isle) { out(`The ${l.kind} ${l.name} sleeps on the Isle of Apples and wakes in ${isle.settlement.name}.`, 'legend'); l.hex = isle.i; continue; }
+      l.alive = false; out(`The ${l.kind} ${l.name} is lost with the fall of their home.`, 'legend'); continue;
+    }
     if (l.kind === 'hero') {
       const foe = w.cells.filter((x) => isBeast(x) && distance(w, x.i, l.hex) <= 3).sort((a, b) => distance(w, a.i, l.hex) - distance(w, b.i, l.hex))[0];
       if (foe) {
@@ -2294,6 +2338,11 @@ function legendsAct(g, out, rng) {
   for (const l of g.legends.filter((x) => x.alive && x.dies <= g.round)) {
     l.alive = false;
     const home = w.cells[l.hex].settlement;
+    if (home?.god === l.god && !l.returned && wonderNear(g, l.god, 'Gate of the Underworld', l.hex, 3)) {
+      l.alive = true; l.returned = true; l.dies = g.round + 2;
+      out(`The ${l.kind} ${l.name} dies, and walks back out of the Gate of the Underworld for 2 more rounds.`, 'legend');
+      continue;
+    }
     // A legend its god raised that lived out a full span (3 deeds or more) may ascend as a demigod instead of dying.
     if (home?.god === l.god && !l.unbidden && l.dies - l.born >= 2 && rng.die(6) >= POWER_FAVOR.ascend) {
       const spot = raiseDemigod(g, l.hex, `${l.name} the Ascended`, out, l.god);
@@ -2750,6 +2799,25 @@ function wondersAct(g, out, rng) {
   const keep = (c, pid) => [c.i, ...neighbors(w, c.i)].map((i) => w.cells[i]).find((x) => x.settlement?.god === pid);
   const gift = (c, pid, a) => { const at = keep(c, pid); if (at) addArtifact(g, { ...a, god: pid, hex: at.i, round: g.round }); return !!at; };
   const live = (id) => g.artifacts.some((a) => a.id === id && a.god !== null && !a.lost);
+  for (const c of wonders(g, 'Gate of the Underworld')) {
+    const spot = rng.die(6) === 6 && neighbors(w, c.i).map((i) => w.cells[i]).find((x) => isLand(x) && !x.settlement && !x.feature);
+    if (spot) { spot.feature = { type: 'monster', name: 'undead host' }; out(`The dead walk out of the Gate of the Underworld: an undead host lairs at ${hexLabel(w, spot.i)}.`, 'war'); }
+  }
+  for (const c of wonders(g, 'Labyrinth')) {
+    const pid = wonderHolder(g, c);
+    const spot = c.feature.holder !== undefined && pid !== c.feature.holder && neighbors(w, c.i).map((i) => w.cells[i]).find((x) => isLand(x) && !x.settlement && !x.feature);
+    if (spot) { spot.feature = { type: 'monster', name: 'beast of the labyrinth' }; out(`The Labyrinth changes hands, and the beast inside wakes: it lairs at ${hexLabel(w, spot.i)}.`, 'war'); }
+    c.feature.holder = pid;
+  }
+  for (const c of wonders(g, 'Isle of the Immortals')) {
+    const pid = wonderHolder(g, c);
+    if (pid === null || g.round % 3 || g.legends.some((l) => l.alive && l.immortal)) continue;
+    const at = keep(c, pid);
+    if (!at) continue;
+    const name = legendName(g, rng);
+    g.legends.push({ name, kind: 'archmage', god: pid, hex: at.i, born: g.round, dies: g.round + LEGEND_ROUNDS, alive: true, unbidden: true, immortal: true });
+    out(`An immortal sage, ${name}, comes from the Isle of the Immortals to ${at.settlement.name} for ${godName(g, pid)}. ${LEGEND_TEXT.archmage}`, 'legend');
+  }
   for (const c of wonders(g, 'Garden of Golden Fruit')) {
     const pid = wonderHolder(g, c);
     if (pid === null || g.round % 3 || live(c.feature.fruit)) continue;
@@ -2899,7 +2967,7 @@ function razeSettlement(g, hex, text, out, sure = false) {
     if (home) { a.hex = home.i; if (a.effect === 'orb') placeOrb(g, home.i); out(`${a.name} is carried to safety in ${home.settlement.name}.`, 'artifact'); }
     else { a.god = null; a.lost = true; }
   }
-  for (const l of g.legends.filter((x) => x.alive && x.hex === hex)) l.alive = false;
+  for (const l of g.legends.filter((x) => x.alive && x.hex === hex && !wonderNear(g, x.god, 'Isle of Apples', hex, 3))) l.alive = false;
   if (q !== null) devote(g, q, -1);
   c.settlement = null;
   c.feature = c.feature || { type: 'ruins', artifact: null, explored: true, of: s.name };
@@ -2907,6 +2975,13 @@ function razeSettlement(g, hex, text, out, sure = false) {
   if (trait(g, q, 'raven') && fire(g, q, 'raven')) { g.players[q].favor++; out(`The Raven Queen takes her due from ${s.name}: ${godName(g, q)} gains 1 Divine Power.`, 'note'); }
   for (const p of g.players.filter((q) => has(g, q.id, 'Death') && nearOwn(g, q.id, hex, 3))) { p.favor++; out(`${godName(g, p.id)} gathers the souls of ${s.name} (+1 Divine Power).`, 'note'); }
   for (const p of g.players.filter((q) => wonderNear(g, q.id, 'River of the Dead', hex, 3))) { p.favor++; out(`The souls of ${s.name} cross the River of the Dead: ${godName(g, p.id)} gains 1 Divine Power.`, 'note'); }
+  const pot = q !== null && wonders(g, 'Cauldron of Rebirth').find((x) => wonderHolder(g, x) === q && distance(w, x.i, hex) <= 3 && g.round - (x.feature.used ?? -9) >= 3);
+  if (pot) {
+    pot.feature.used = g.round;
+    if (c.feature?.type === 'ruins' && c.feature.of === s.name) c.feature = null;
+    c.settlement = { ...s, fort: 0, state: null, capital: false, buildings: [], cult: null };
+    out(`The Cauldron of Rebirth boils: ${s.name} rises again for ${godName(g, q)}, with no walls.`, 'war');
+  }
 }
 
 // ---------- Events ----------
@@ -2918,6 +2993,16 @@ function rollOmen(g, rng, next = g.round + 1) {
   const settled = land.filter((c) => c.settlement);
   const cell = settled.length && rng.next() < 0.6 ? rng.pick(settled) : rng.pick(land);
   g.omen = { round: next, id: rng.pick(deck), hex: cell.i };
+  // The Oracle's Cleft turns a coming event away from its holder's lands, once per era.
+  for (const o of wonders(g, 'Oracle\'s Cleft')) {
+    const q = wonderHolder(g, o);
+    if (q === null || o.feature.used === era(g, next) || g.omen.id === 'harvest' || !nearOwn(g, q, g.omen.hex, 2)) continue;
+    const to = rng.pick(land.filter((c) => distance(w, c.i, g.omen.hex) <= 4 && !nearOwn(g, q, c.i, 2)));
+    if (!to) continue;
+    o.feature.used = era(g, next);
+    g.omen.hex = to.i;
+    g.players[q].secrets.push(`Omen for round ${next}: the Oracle's Cleft turns ${EVENTS[g.omen.id].name} from your lands to ${hexLabel(w, to.i)}.`);
+  }
   for (const p of g.players.filter((q) => has(g, q.id, 'Prophecy') || trait(g, q.id, 'augurs') || wonderNear(g, q.id, 'Dream Grove', cell.i))) {
     p.secrets.push(`Omen for round ${next}: ${EVENTS[g.omen.id].name} will strike at ${hexLabel(w, cell.i)}.`);
   }

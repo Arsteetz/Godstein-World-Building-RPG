@@ -77,3 +77,48 @@ test('holding 4 wonders is a claim to Wonders of the world', () => {
   for (const c of land) wonderBy(g, 'Weather Stone', c, 1);
   assert.ok(G.claimPaths(g).some((c) => c.id === 1 && c.path === 'wonders'));
 });
+
+test('batch 3 wonders stand on their own kinds of site', () => {
+  for (let s = 0; s < 30; s++) {
+    const w = generateWorld(`site3-${s}`, 6);
+    for (const c of w.cells.filter((x) => x.feature?.type === 'wonder')) {
+      if (c.feature.name === 'Land Beyond the North Wind') assert.equal(c.biome, 'tundra');
+      if (c.feature.name === 'Paradise of Rain') assert.equal(c.biome, 'jungle');
+      if (['Labyrinth', 'Oracle\'s Cleft', 'Place of Emergence'].includes(c.feature.name)) assert.equal(c.relief, 'hills');
+      if (c.feature.name === 'Forge Beneath the Mountain') assert.ok(neighbors(w, c.i).some((n) => w.cells[n].feature?.type === 'volcano'));
+    }
+  }
+});
+
+test('the Labyrinth turns back weak attacks, and the Forge Beneath the Mountain strikes a twin', () => {
+  const g = setup('batch3');
+  const land = lowland(g);
+  wonderBy(g, 'Labyrinth', land[0], 1);
+  const near = land.find((c) => !c.settlement && distance(g.world, c.i, land[0].i) === 2);
+  town(near, 0);
+  g.round = 2; g.clashes = [];
+  G.addOrder(g, 0, 'attack', land[0].i);
+  assert.match(G.resolveRound(g).join('\n'), /lost in the Labyrinth/);
+  assert.equal(land[0].settlement.god, 1);
+  const far = land.find((c) => !c.settlement && distance(g.world, c.i, land[0].i) > 4);
+  wonderBy(g, 'Forge Beneath the Mountain', far, 2);
+  g.phase = 'planning'; g.round = 3; g.clashes = [];
+  assert.equal(G.addOrder(g, 2, 'artifact', far.i, 'Aegis'), null);
+  const n = g.artifacts.length;
+  assert.match(G.resolveRound(g).join('\n'), /strikes a twin: the Twin of /);
+  assert.equal(g.artifacts.length, n + 2);
+});
+
+test('the Gate of the Underworld sends a dying legend back once', () => {
+  const g = setup('gate');
+  const land = lowland(g);
+  wonderBy(g, 'Gate of the Underworld', land[0], 0);
+  land[0].settlement.fort = 9;
+  g.unclaimed = [];
+  g.legends.push({ name: 'Orfeo', kind: 'builder', god: 0, hex: land[0].i, born: 1, dies: 2, alive: true, unbidden: true });
+  g.round = 2; g.clashes = [];
+  assert.match(G.resolveRound(g).join('\n'), /Orfeo dies, and walks back out of the Gate of the Underworld/);
+  const l = g.legends.find((x) => x.name === 'Orfeo');
+  assert.ok(l.alive && l.returned);
+  assert.equal(l.dies, 4);
+});

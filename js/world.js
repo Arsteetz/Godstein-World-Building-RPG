@@ -167,6 +167,15 @@ export function generateWorld(seed, players, held = []) {
     'Ring of Standing Stones': (c) => c.biome === 'grassland' || c.biome === 'tundra',
     'Halls of the Hollow Earth': (c) => c.relief === 'mountains',
     'Mill of Plenty': (c) => c.river,
+    'Isle of Apples': (c) => neighbors(world, c.i).filter((n) => cells[n].water).length >= 3,
+    'Gate of the Underworld': (c) => neighbors(world, c.i).some((n) => cells[n].feature?.type === 'chasm'),
+    'Land Beyond the North Wind': (c) => c.biome === 'tundra',
+    'Oracle\'s Cleft': (c) => c.relief === 'hills',
+    'Forge Beneath the Mountain': (c) => neighbors(world, c.i).some((n) => cells[n].feature?.type === 'volcano'),
+    'Labyrinth': (c) => c.relief === 'hills',
+    'Isle of the Immortals': (c) => neighbors(world, c.i).filter((n) => cells[n].water === 'ocean').length >= 4,
+    'Paradise of Rain': (c) => c.biome === 'jungle',
+    'Place of Emergence': (c) => c.relief === 'hills',
   };
   let wanted = WONDER_BASE + Math.floor(players / 2);
   for (const name of rng.shuffle(WONDERS)) {

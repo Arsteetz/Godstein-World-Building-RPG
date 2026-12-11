@@ -344,7 +344,7 @@ If Death is unclaimed, The Dead Walk joins every deck. If Astral is unclaimed, P
 
 ### Wonders
 
-**Wonder list:** 23 wonders: the 5 starters (Weather Stone, Fountain of Youth, Healing Gardens, Dream Grove, Arcane Well) and 18 drawn from world myth. A map gets 5 wonders plus 1 for every 2 gods (8 with 6 gods), drawn at random, and each myth wonder stands only on its own kind of site. The game uses generic names only, and the wiki says where each idea comes from. A wonder is hidden until a people settles on it (or next to it, with Knowledge or Loremasters) or a god reveals it, and it works for, and is worth 2 Divine Power to, the god with a settlement on it or next to it, so wonders are worth fighting over.
+**Wonder list:** 33 wonders: the 5 starters (Weather Stone, Fountain of Youth, Healing Gardens, Dream Grove, Arcane Well) and 28 drawn from world myth. A map gets 5 wonders plus 1 for every 2 gods (8 with 6 gods), drawn at random, and each myth wonder stands only on its own kind of site. The game uses generic names only, and the wiki says where each idea comes from. A wonder is hidden until a people settles on it (or next to it, with Knowledge or Loremasters) or a god reveals it, and it works for, and is worth 2 Divine Power to, the god with a settlement on it or next to it, so wonders are worth fighting over.
 
 | Wonder | Effect for the god holding it |
 | --- | --- |
@@ -371,6 +371,16 @@ If Death is unclaimed, The Dead Walk joins every deck. If Astral is unclaimed, P
 | Ring of Standing Stones (site: grassland or tundra; from British and Breton stone circles) | Its hex and the hexes around it are ley lines; the holder's landmarks within 3 hexes are worth 1 more Divine Power. |
 | Halls of the Hollow Earth (site: mountains; from Agartha) | The holder may settle mountains within 3 hexes, and its settlements on mountains or hills there get +1 defense. |
 | Mill of Plenty (site: river; from the Sampo, Grótti) | +1 Divine Power a round; if two gods have settlements beside it, it grinds salt and both lose a wall a round. |
+| Isle of Apples (site: a coast with water on 3 sides; from Avalon, Emain Ablach) | The holder's legends within 3 hexes don't die when their home falls: they sleep and wake in the holder's nearest settlement. |
+| Gate of the Underworld (site: beside a chasm; from Irkalla, Xibalba, Yomi) | A legend of the holder's that dies within 3 hexes comes back once, for 2 more rounds. On a 6 each round, an undead host lairs beside it. |
+| Land Beyond the North Wind (site: tundra; from Hyperborea) | The holder's peoples spread every round from all its settlements in tundra and taiga. |
+| Oracle's Cleft (site: hills; from Delphi) | Once per era, an event that would strike within 2 hexes of the holder's settlements is turned to a hex up to 4 away, clear of them; the holder is told where. |
+| Forge Beneath the Mountain (site: beside a volcano; from the smith-god's forge) | Each artifact the holder makes within 3 hexes comes with a twin that has another effect. |
+| Labyrinth (site: hills; from the Cretan labyrinth) | Attacks on the holder's settlements within 1 hex fail unless they have strength 2. When it changes hands, the beast inside wakes and lairs beside it. |
+| Cauldron of Rebirth (site: any land; from the Welsh cauldron of rebirth, the Dagda's cauldron) | Once every 3 rounds, a settlement of the holder's razed within 3 hexes rises again as the holder's, with no walls. |
+| Isle of the Immortals (site: a sea island, ocean on 4 sides; from Mount Penglai, Hy-Brasil) | Every 3 rounds an immortal sage comes to the holder, as an unbidden archmage. |
+| Paradise of Rain (site: jungle; from Tlālōcān) | Plague and the walking dead spare the holder's settlements within 3 hexes, and their peoples spread every round. |
+| Place of Emergence (site: hills; from Aztlán) | A people the holder spawns within 3 hexes founds a settlement at once. |
 
 Knowledge about a wonder can be split between gods: one god learns where it is and another learns what it does, which creates bargaining.
 

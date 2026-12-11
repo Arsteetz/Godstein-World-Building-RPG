@@ -330,7 +330,9 @@ export const WONDERS = ['Weather Stone', 'Fountain of Youth', 'Healing Gardens',
   'World Tree', 'Mountain at the Center of the World', 'River of the Dead', 'Bridge of Judgment', 'Hidden Kingdom',
   'Navel of the World', 'Hall of the Fallen', 'Fields of the Blessed', 'Well of Wisdom',
   'Garden of Golden Fruit', 'Drowned City', 'Palace Under the Sea', 'City of Gold', 'Lake of the Moon\'s Birth',
-  'Gate of the Rising Sun', 'Ring of Standing Stones', 'Halls of the Hollow Earth', 'Mill of Plenty'];
+  'Gate of the Rising Sun', 'Ring of Standing Stones', 'Halls of the Hollow Earth', 'Mill of Plenty',
+  'Isle of Apples', 'Gate of the Underworld', 'Land Beyond the North Wind', 'Oracle\'s Cleft', 'Forge Beneath the Mountain',
+  'Labyrinth', 'Cauldron of Rebirth', 'Isle of the Immortals', 'Paradise of Rain', 'Place of Emergence'];
 // A map gets this many wonders, plus 1 for every 2 gods, drawn from WONDERS. Each stands on its own kind of site (world.js).
 export const WONDER_BASE = 5;
 // Ambitions: each domain's goal in 3 steps. A god scores AMBITION_POWER for every step it reaches, and keeps a step once reached.
@@ -394,6 +396,16 @@ export const WONDER_TEXT = {
   'Ring of Standing Stones': 'Its hex and the hexes around it are ley lines, and your landmarks within 3 hexes are worth 1 more Divine Power.',
   'Halls of the Hollow Earth': 'You may settle mountains within 3 hexes, and your settlements on mountains or hills within 3 hexes get +1 defense.',
   'Mill of Plenty': '+1 Divine Power each round. If two gods have settlements beside it, it grinds salt instead: both lose a wall each round.',
+  'Isle of Apples': 'Your legends within 3 hexes don\'t die when their home falls: they sleep on the isle and wake in your nearest settlement.',
+  'Gate of the Underworld': 'A legend of yours that dies within 3 hexes comes back once, for 2 more rounds. Now and then the dead walk out of it: an undead host lairs beside it.',
+  'Land Beyond the North Wind': 'Your peoples spread every round from all your settlements in tundra and taiga.',
+  'Oracle\'s Cleft': 'Once per era, when next round\'s event would strike within 2 hexes of your settlements, the oracle turns it to a hex up to 4 away, clear of them. You learn where it went.',
+  'Forge Beneath the Mountain': 'Each artifact you make within 3 hexes comes with a twin: a second artifact with another effect.',
+  'Labyrinth': 'Attacks on your settlements within 1 hex fail unless they have strength 2 or more. A beast sleeps inside and wakes when the labyrinth changes hands.',
+  'Cauldron of Rebirth': 'Once every 3 rounds, a settlement of yours razed within 3 hexes rises again as yours, with no walls.',
+  'Isle of the Immortals': 'Every 3 rounds, an immortal sage comes to its holder unbidden, as an archmage.',
+  'Paradise of Rain': 'Plague and the walking dead spare your settlements within 3 hexes, and their peoples spread every round.',
+  'Place of Emergence': 'A people you spawn within 3 hexes founds a settlement at once where it emerges.',
 };
 // Where each wonder's idea comes from. The game uses only the generic names, with no gods or figures from living faiths.
 export const WONDER_LORE = {
@@ -415,6 +427,16 @@ export const WONDER_LORE = {
   'Ring of Standing Stones': 'stone circles in British and Breton folklore',
   'Halls of the Hollow Earth': 'Agartha (19th-century legend)',
   'Mill of Plenty': 'the Sampo (Finnish), Grótti (Norse)',
+  'Isle of Apples': 'Avalon (Arthurian), Emain Ablach (Irish)',
+  'Gate of the Underworld': 'Irkalla (Babylonian), Xibalba (Maya), Yomi (Japanese)',
+  'Land Beyond the North Wind': 'Hyperborea (Greek)',
+  'Oracle\'s Cleft': 'the oracle at Delphi (Greek)',
+  'Forge Beneath the Mountain': 'the smith-god\'s forge under a volcano (Greek and Roman)',
+  'Labyrinth': 'the Cretan labyrinth (Greek)',
+  'Cauldron of Rebirth': 'the cauldron of rebirth (Welsh), the Dagda\'s cauldron (Irish)',
+  'Isle of the Immortals': 'Mount Penglai (Chinese), Hy-Brasil (Irish)',
+  'Paradise of Rain': 'Tlālōcān (Aztec)',
+  'Place of Emergence': 'Aztlán, the homeland the Mexica came from',
 };
 
 export const ANCIENT_ARTIFACTS = ['the Shattered Crown', 'the Ninth Key', 'a Starmetal Blade', 'the Drowned Bell', 'the Mirror of Ages',
