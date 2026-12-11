@@ -174,6 +174,9 @@ const INTENTS = {
   settleUnder: (x) => settleIntent(x, (c) => (c.relief === 'hills' || c.feature?.type === 'chasm' || neighbors(x.w, c.i).some((n) => x.w.cells[n].relief === 'mountains') ? 3 : 0)),
   settleRuins: (x) => settleIntent(x, (c) => (c.feature?.type === 'ruins' && !c.feature.explored ? 5 : neighbors(x.w, c.i).some((n) => x.w.cells[n].feature?.type === 'ruins') ? 2 : 0)),
   settleFar: (x) => settleIntent(x, (c) => Math.min(6, x.dist(c.i))),
+  settleStar: (x) => settleIntent(x, (c) => (c.feature?.star ? 6 : neighbors(x.w, c.i).some((n) => x.w.cells[n].feature?.type === 'rift') ? 3 : 0)),
+  settleHigh: (x) => settleIntent(x, (c) => (c.relief !== 'lowland' ? 3 : 0)),
+  settleCold: (x) => settleIntent(x, (c) => (['tundra', 'taiga'].includes(c.biome) ? 3 : 0)),
   spawn: (x) => ({
     type: 'spawn', cands: x.p.chosen === null || (x.p.domains.includes('Life') && x.g.round % 2) ? x.w.cells.filter((c) => isLand(c) && !c.settlement && !c.people && !x.orderedHexes().has(c.i)) : [],
     goal: (c) => (x.dist(c.i) <= 2 ? 1 : 0), detail: () => (x.p.chosen === null ? x.p.followers : x.rng.pick(RACES.slice(0, -1))),
@@ -268,7 +271,7 @@ const POWER_GOAL = {
   upheaval: (x, c) => [c, ...neighbors(x.w, c.i).map((n) => x.w.cells[n])].filter((y) => y.settlement && y.settlement.god !== x.pid && y.settlement.fort > 0).length
     - [c, ...neighbors(x.w, c.i).map((n) => x.w.cells[n])].filter((y) => y.settlement?.god === x.pid).length * 2,
   market: (x, c) => x.w.cells.filter((y) => y.settlement && distance(x.w, y.i, c.i) <= 2).length - 1,
-  corrupt: () => 3, bargain: (x, c) => (x.p.favor > -4 && x.g.round % 2 ? (c.settlement.god === null ? 3 : 2) : 0), raise: (x, c) => 3 - x.dist(c.i) / 2,
+  corrupt: (x, c) => 3 - c.settlement.fort, bargain: (x, c) => (x.p.favor > -4 && x.g.round % 2 ? (c.settlement.god === null ? 3 : 2) : 0), raise: (x, c) => 3 - x.dist(c.i) / 2,
   hall: (x, c) => (x.targetsNear(c, 2) || dangers(x).some((d) => distance(x.w, d, c.i) <= 2) ? 3 : 0) - c.settlement.fort,
   lore: (x, c) => (c.settlement?.god === x.pid && x.g.round % 2 ? 1 : 0),
   bloom: (x, c) => neighbors(x.w, c.i).filter((n) => isLand(x.w.cells[n]) && !x.w.cells[n].people).length - 1,
@@ -280,9 +283,20 @@ const POWER_GOAL = {
   convert: (x, c) => (c.settlement ? 3 : 1),
   storm: (x, c) => [c, ...neighbors(x.w, c.i).map((n) => x.w.cells[n])].filter((y) => y.settlement && y.settlement.god !== x.pid).length
     - ([c, ...neighbors(x.w, c.i).map((n) => x.w.cells[n])].some((y) => y.settlement?.god === x.pid) ? 9 : 0),
-  erode: (x, c) => c.settlement.fort - 1, steal: () => 3,
+  erode: (x, c) => c.settlement.fort, steal: () => 3,
   sanctuary: (x, c) => (c.settlement.god === x.pid && (x.targetsNear(c, 2) || dangers(x).some((d) => distance(x.w, d, c.i) <= 2)) ? 2 : 0),
   warhost: (x, c) => (x.targets.includes(c) ? 2 - G.defense(x.g, c.i) / 3 : 0),
+  starfall: (x, c) => (x.w.cells.some((y) => y.feature?.star && !y.settlement && x.dist(y.i) <= 3) ? 0 : (x.dist(c.i) <= 2 ? 2 : 1)
+    + neighbors(x.w, c.i).filter((n) => { const s = x.w.cells[n].settlement; return s && s.god !== x.pid && s.fort > 0; }).length),
+  bloodrite: (x, c) => neighbors(x.w, c.i).filter((n) => { const y = x.w.cells[n]; return !y.settlement && y.people && x.w.peoples.find((q) => q.id === y.people)?.god === x.pid; }).length - 1,
+  dragonfire: (x, c) => (c.settlement.god === null ? 0 : Math.max(1, c.settlement.fort)),
+  upthrust: (x, c) => (c.relief === 'mountains' || !c.settlement ? 0 : c.settlement.god === x.pid ? 2 : c.settlement.fort > 0 ? 1 : 0),
+  wildfire: (x, c) => { const area = [c, ...neighbors(x.w, c.i).map((n) => x.w.cells[n])]; return area.filter((y) => y.settlement && y.settlement.god !== x.pid && y.settlement.fort > 0).length + Math.floor(area.filter((y) => ['forest', 'taiga', 'jungle'].includes(y.biome)).length / 2); },
+  glacier: (x, c) => [c, ...neighbors(x.w, c.i).map((n) => x.w.cells[n])].reduce((t, y) => t + (y.settlement?.god === x.pid && !['tundra', 'taiga', 'volcanic'].includes(y.biome) ? 2 : y.settlement && y.settlement.fort > 0 && y.settlement.god !== x.pid ? 1 : 0), 0),
+  inter: (x, c) => (c.feature?.type === 'ruins' ? 3 : 1),
+  madden: (x, c) => (x.g.round % 2 === 0 ? 3 : c.settlement.fort > 0 ? 1 : 0),
+  dream: (x, c) => [c, ...neighbors(x.w, c.i).map((n) => x.w.cells[n])].filter((y) => !y.settlement && y.people && x.w.peoples.find((q) => q.id === y.people)?.god === c.settlement.god).length,
+  waystation: () => 2,
 };
 
 function powerIntent(x, domain) {

@@ -52,7 +52,8 @@ M.data = (() => {
 // Draft rules content from the Godstein Product Definition. Tune freely.
 
 const DOMAINS = ['Arcana', 'Chaos', 'Commerce', 'Darkness', 'Death', 'Forge', 'Infernal', 'Knowledge', 'Life', 'Light',
-  'Nature', 'Order', 'Peace', 'Prophecy', 'Spirit', 'Tempest', 'Time', 'Trickery', 'Twilight', 'War'];
+  'Nature', 'Order', 'Peace', 'Prophecy', 'Spirit', 'Tempest', 'Time', 'Trickery', 'Twilight', 'War',
+  'Astral', 'Blood', 'Draconic', 'Earth', 'Flame', 'Frost', 'Grave', 'Moon', 'Psychic', 'Travel'];
 
 // Symbol and one-line portfolio for each domain card in the draft.
 const DOMAIN_INFO = {
@@ -63,9 +64,13 @@ const DOMAIN_INFO = {
   Peace: ['☮', 'Harmony, treaties and rest'], Prophecy: ['◉', 'Omens, fate and foresight'], Spirit: ['❖', 'Souls, ancestors and dreams'],
   Tempest: ['☈', 'Storms, seas and sky'], Time: ['⧗', 'Ages, mountains and memory'], Trickery: ['♠', 'Lies, luck and disguise'],
   Twilight: ['◐', 'Dusk, thresholds and balance'], War: ['⚔', 'Conquest, armies and glory'],
+  Astral: ['✧', 'Stars, the planes and the void between'], Blood: ['❥', 'Kinship, sacrifice and vengeance'], Draconic: ['⚶', 'Dragons, hoards and dragonfire'],
+  Earth: ['▲', 'Stone, caverns and the deep earth'], Flame: ['♨', 'Fire, wildfire and renewal'], Frost: ['❄', 'Ice, winter and endurance'],
+  Grave: ['⚱', 'Tombs, burial and the restful dead'], Moon: ['❍', 'Tides, phases and madness'], Psychic: ['◈', 'Minds, dreams and domination'],
+  Travel: ['⇶', 'Roads, journeys and far places'],
 };
 
-const NATURAL_DOMAINS = ['Light', 'Darkness', 'Time', 'Tempest', 'Nature', 'Twilight'];
+const NATURAL_DOMAINS = ['Light', 'Darkness', 'Time', 'Tempest', 'Nature', 'Twilight', 'Frost', 'Flame'];
 
 // Every domain no god holds changes the world (PD section 3: absence). Effects live in game.js.
 const UNCLAIMED_EFFECTS = {
@@ -89,14 +94,24 @@ const UNCLAIMED_EFFECTS = {
   Prophecy: 'Fate runs unchecked: each round has a 1 in 3 chance of a second event.',
   Tempest: 'Storms rage unbidden: each round a storm batters a coastal settlement.',
   Trickery: 'No lies are told: every god\'s domains are known to all.',
+  Astral: 'The planes drift unwatched: planar rifts can tear open in every era, and more often.',
+  Blood: 'Bloodlines run thin: peoples spread from a settlement only 1 round in 4, not 1 in 2.',
+  Draconic: 'Dragons sleep unbound: from round 3, a wild dragon may lair (on a 6) beside the settlement holding the most artifacts.',
+  Earth: 'The earth is restless: earthquakes can strike in every era, and each one knocks a wall from settlements within 1 hex.',
+  Flame: 'Wildfires burn untamed: each round a forest, taiga or jungle hex beside a settlement burns to grassland, and that settlement loses a wall.',
+  Frost: 'Winters never end: settling tundra or taiga costs 1 extra action.',
+  Grave: 'The dead lie unburied: a legend that has died is worth 1 Divine Power, not 3.',
+  Moon: 'The moon has no keeper: on full moons (even rounds), werebeasts make a lair in a forest near a settlement.',
+  Psychic: 'Minds run wild: each round, a living legend may go mad (1 in 6) and is lost.',
+  Travel: 'The roads are lost: after your first settlement, you can settle only within 4 hexes of your own.',
 };
 
 // What each held domain does in play (PD section 3): a passive, plus one unique action (its key in ACTIONS). Effects live in game.js.
 const DOMAIN_POWERS = {
   Arcana: { passive: 'Artifacts cost you 1 action less. Your settlements on ley lines get +1 defense. A rift next to your settlement is bound to you: nothing comes through, and it gives you 1 Divine Power a round.', action: 'ley' },
-  Chaos: { passive: 'Wild luck: your attacks roll a d10 instead of a d6.', action: 'upheaval' },
+  Chaos: { passive: 'Wild luck: your attacks roll a d10 instead of a d6. +1 Divine Power for every 2 different biomes your settlements stand in.', action: 'upheaval' },
   Commerce: { passive: '+1 Divine Power for every 4 of your settlements on a coast or river.', action: 'market' },
-  Darkness: { passive: 'Attacks on your settlements roll −1.', action: 'corrupt' },
+  Darkness: { passive: 'Attacks on your settlements roll −1. +1 Divine Power for each settlement you take from another god, by any means.', action: 'corrupt' },
   Death: { passive: '+1 to attacks on unwalled settlements. +1 Divine Power whenever a settlement within 3 hexes of yours is razed.', action: 'raise' },
   Forge: { passive: 'Artifacts cost you 1 action less. Fortifying on hills, mountains or volcanic land adds 2 walls.', action: 'hall' },
   Infernal: { passive: '+1 Divine Power for each of your settlements on volcanic land or within 2 hexes of a volcano, chasm or rift. A rift next to your settlement is bound to you: nothing comes through, and it gives you 1 Divine Power a round.', action: 'bargain' },
@@ -110,9 +125,19 @@ const DOMAIN_POWERS = {
   Spirit: { passive: '+1 Divine Power for every 3 landmarks you raise.', action: 'convert' },
   Tempest: { passive: 'Your coastal settlements get +1 defense, and your attacks on coastal settlements +1.', action: 'storm' },
   Time: { passive: 'Unspent actions are saved for later rounds (up to 3 saved).', action: 'erode' },
-  Trickery: { passive: '+2 on clash roll-offs.', action: 'steal' },
-  Twilight: { passive: 'Your settlements with no walls still get +1 defense. +2 Divine Power for every 3 of your settlements within 2 hexes of another god\'s, and +1 each time one of your settlements holds against an attack, and for each evil, monster, rift or would-be god you help bring down.', action: 'sanctuary' },
+  Trickery: { passive: '+2 on clash roll-offs. +1 Divine Power for each artifact you steal or capture.', action: 'steal' },
+  Twilight: { passive: 'Your settlements with no walls still get +1 defense. +1 Divine Power for each of your settlements within 2 hexes of another god\'s, and +1 each time one of your settlements holds against an attack, and for each evil, monster, rift or would-be god you help bring down.', action: 'sanctuary' },
   War: { passive: '+1 to all your attacks.', action: 'warhost' },
+  Astral: { passive: 'Your attacks always count as coming from next door (+1), however far they reach. Each of your settlements on a fallen star is worth 2 more Divine Power.', action: 'starfall' },
+  Blood: { passive: 'Blood feud: +2 to your attacks on gods who attacked you in the last 2 rounds.', action: 'bloodrite' },
+  Draconic: { passive: 'Dragon\'s hoard: artifacts cost you 1 action less, each is worth 2 Divine Power however many you hold, and your settlements holding one get +1 defense.', action: 'dragonfire' },
+  Earth: { passive: 'You may settle mountains. +1 Divine Power for every 4 of your settlements on hills or mountains.', action: 'upthrust' },
+  Flame: { passive: '+1 to your attacks on settlements with walls. When you conquer a settlement, every settlement next to it that isn\'t yours loses a wall.', action: 'wildfire' },
+  Frost: { passive: 'Your settlements in tundra or taiga get +2 defense. +1 Divine Power for every 3 of your settlements in tundra or taiga.', action: 'glacier' },
+  Grave: { passive: 'When one of your legends dies, it is laid in a tomb where it lived. The walking dead never harm your settlements on or next to a tomb.', action: 'inter' },
+  Moon: { passive: 'Full moon (even rounds): +2 to your attacks. New moon (odd rounds): your peoples spread from every settlement.', action: 'madden' },
+  Psychic: { passive: 'At the end of each round, you draw 1 Divine Power from the leading god if they lead you by 5 or more.', action: 'dream' },
+  Travel: { passive: 'You may act in 4 hexes a round, not 3.', action: 'waystation' },
 };
 
 // Chosen-people builder: pick 2 traits from the shared ones and those of your domains. Effects live in game.js.
@@ -145,6 +170,16 @@ const PEOPLE_TRAITS = {
   thieves: { name: 'Thieves', domain: 'Trickery', text: 'Attacking a settlement that holds an artifact steals one, even if the attack fails.' },
   wardens: { name: 'Wardens', domain: 'Twilight', text: 'Settlements with no walls still get +1 defense.' },
   berserkers: { name: 'Berserkers', domain: 'War', text: '+2 to all your attacks, but −1 defense.' },
+  starsworn: { name: 'Starsworn', domain: 'Astral', text: '+3 to attacks on planar rifts and would-be gods.' },
+  kinfolk: { name: 'Close kin', domain: 'Blood', text: 'Your settlements next to another of yours get +1 defense.' },
+  dragonblooded: { name: 'Dragonblooded', domain: 'Draconic', text: 'Your settlements holding an artifact get +1 defense.' },
+  delvers: { name: 'Delvers', domain: 'Earth', text: 'Your settlements on hills or mountains get +1 defense.' },
+  firebrands: { name: 'Firebrands', domain: 'Flame', text: '+1 to attacks on settlements with walls.' },
+  winterfolk: { name: 'Winterfolk', domain: 'Frost', text: '+1 defense in tundra, taiga, hills and mountains; storms don\'t harm you.' },
+  tombkeepers: { name: 'Tomb-keepers', domain: 'Grave', text: 'Your settlements on or next to a tomb get +1 defense, and the walking dead never harm them.' },
+  werefolk: { name: 'Werefolk', domain: 'Moon', text: '+2 to attacks on full moons (even rounds).' },
+  telepaths: { name: 'Mind-shielded', domain: 'Psychic', text: 'Corruption, dark bargains, theft, moon-madness and dream invasion never work on your settlements.' },
+  wayfarers: { name: 'Wayfarers', domain: 'Travel', text: 'Founding a settlement 3 or more hexes from your others gives 1 Divine Power.' },
 };
 const PEOPLE_TRAIT_COUNT = 2;
 const RACES = ['Humans', 'Elves', 'Dwarves', 'Halflings', 'Gnomes', 'Orcs', 'Goblins', 'Tieflings', 'Aasimar', 'Dragonborn', 'Firbolgs',
@@ -177,6 +212,16 @@ const ARTIFACT_EFFECTS = {
   mask: { name: 'Thief\'s mask', domain: 'Trickery', text: 'Each round, may steal an artifact from another god\'s settlement within 2 hexes (5+).' },
   lantern: { name: 'Dusk lantern', domain: 'Twilight', text: 'Your settlements within 2 hexes get +1 defense.' },
   warbanner: { name: 'War banner', domain: 'War', text: '+2 to your attacks within 3 hexes of it.' },
+  planarkey: { name: 'Planar key', domain: 'Astral', text: 'A planar rift within 3 hexes of it is bound to you: nothing comes through, and it gives you 1 Divine Power a round.' },
+  chalice: { name: 'Blood chalice', domain: 'Blood', text: 'Each round, on a 4+, sacrifices a tribe of yours next to it for 1 Divine Power.' },
+  egg: { name: 'Dragon egg', domain: 'Draconic', text: 'It hatches 3 rounds after it is made, and the dragon guards its settlement: +3 defense.' },
+  heartstone: { name: 'Heartstone', domain: 'Earth', text: 'Your settlements within 2 hexes of it are never razed: they keep standing with no walls.' },
+  phoenix: { name: 'Phoenix feather', domain: 'Flame', text: 'If its settlement would be razed, it rises from the ashes instead (with no walls), and the feather burns away.' },
+  winterheart: { name: 'Heart of winter', domain: 'Frost', text: 'Each round, turns a land hex within 2 of it to tundra (forest to taiga).' },
+  urn: { name: 'Funeral urn', domain: 'Grave', text: 'Your tombs within 3 hexes of it are worth 1 more Divine Power.' },
+  moonstone: { name: 'Moonstone', domain: 'Moon', text: 'On new moons (odd rounds), its settlement can\'t be taken.' },
+  crystal: { name: 'Mind crystal', domain: 'Psychic', text: 'Each round, on a 4+, draws 1 Divine Power from another god with a settlement within 2 hexes of it.' },
+  compass: { name: 'Wayfinder\'s compass', domain: 'Travel', text: 'You may act in 1 more hex each round.' },
 };
 
 // Choices for a god's domains: shared entries plus those of the given domains.
@@ -237,6 +282,16 @@ const AMBITIONS = {
   Trickery: { name: 'Light fingers', text: 'Steal or capture artifacts', steps: [1, 2, 3] },
   Twilight: { name: 'Hold the border', text: 'Hold settlements within 2 hexes of another god\'s', steps: [1, 3, 5] },
   War: { name: 'Conqueror', text: 'Conquer settlements by attack', steps: [1, 3, 5] },
+  Astral: { name: 'Fallen stars', text: 'Hold settlements on fallen stars or next to a planar rift', steps: [1, 2, 4] },
+  Blood: { name: 'Blood price', text: 'Sacrifice tribes in blood rites', steps: [4, 8, 14] },
+  Draconic: { name: 'Dragon\'s hoard', text: 'Hoard artifacts', steps: [2, 3, 5] },
+  Earth: { name: 'Mountain halls', text: 'Hold settlements on hills or mountains', steps: [3, 5, 8] },
+  Flame: { name: 'Burn it clean', text: 'Burn forest, taiga or jungle hexes with wildfire', steps: [2, 5, 9] },
+  Frost: { name: 'Long winter', text: 'Hold settlements in tundra or taiga', steps: [2, 4, 7] },
+  Grave: { name: 'Honored dead', text: 'Raise tombs', steps: [2, 5, 8] },
+  Moon: { name: 'Tidewater', text: 'Have hexes by the sea, a lake or a river where your peoples live', steps: [8, 14, 22] },
+  Psychic: { name: 'Many minds', text: 'Turn other gods\' tribes or draw Divine Power from them with your mind', steps: [2, 5, 9] },
+  Travel: { name: 'Far horizons', text: 'Spread out: the hexes between your two farthest settlements', steps: [9, 14, 20] },
 };
 
 // A wonder works for the god with a settlement on it or next to it, and scores for that god too.
@@ -267,11 +322,11 @@ const ACTIONS = {
   inspire: { target: 'own', name: 'Inspire your people', help: 'Your people raise the building you choose in this settlement (2 at most per settlement): a castle, temple, magic school or war camp.' },
   cult: { target: 'cult', name: 'Answer a cult', help: 'In your own settlement, stamp out a cult. In another god\'s settlement whose cult worships you, call it to rise: the town turns to you on a 3+.' },
   claim: { name: 'Claim the throne', help: 'Take the empty throne in this hex: its domain becomes yours. You need a settlement on or next to it.' },
-  ascend: { name: 'Ascension rite', help: 'Spend your whole turn in a settlement holding one of your artifacts or living legends to claim an unclaimed domain.' },
+  ascend: { name: 'Ascension rite', help: 'Spend your whole turn in a settlement holding two of your artifacts or a living legend to reach for an unclaimed domain. The gods above answer on a 4+.' },
   ley: { domain: 'Arcana', target: 'land', name: 'Bind the ley', help: 'This hex and its neighbours become ley lines, and hidden things within 2 hexes are revealed.' },
   upheaval: { domain: 'Chaos', target: 'land', name: 'Upheaval', help: 'This hex and its neighbours change to random land, and settlements there lose a wall.' },
   market: { domain: 'Commerce', target: 'own', name: 'Open a market', help: 'Worth 1 Divine Power, plus 1 for every other settlement within 2 hexes (up to 3 in all).' },
-  corrupt: { domain: 'Darkness', target: 'rival', near: 2, name: 'Corrupt', help: 'An unwalled settlement of another god within 2 hexes of yours turns to you on a 3+. No war, no broken pact.' },
+  corrupt: { domain: 'Darkness', target: 'rival', near: 2, name: 'Corrupt', help: 'A settlement of another god within 2 hexes of yours (not a capital) turns to you on a 3+, plus 1 for each of its walls. No war, no broken pact.' },
   raise: { domain: 'Death', target: 'ruins', name: 'Raise the dead', help: 'Found a settlement with 1 wall on ruins.' },
   hall: { domain: 'Forge', target: 'own', name: 'Raise a mountain hall', help: 'Add 2 walls to one of your settlements.' },
   bargain: { domain: 'Infernal', target: 'rival', near: 3, name: 'Strike a dark bargain', help: 'A settlement within 3 hexes of yours (not a capital) turns to you at once. It costs you 1 Divine Power.' },
@@ -288,6 +343,16 @@ const ACTIONS = {
   steal: { domain: 'Trickery', target: 'relic', near: 3, name: 'Steal an artifact', help: 'Take an artifact from a settlement within 3 hexes of yours on a 3+. No war, no broken pact.' },
   sanctuary: { domain: 'Twilight', target: 'town', name: 'Grant sanctuary', help: 'Any settlement gains 2 walls and can\'t be taken this round.' },
   warhost: { domain: 'War', target: 'attack', name: 'Muster a warhost', help: 'An attack that counts double.' },
+  starfall: { domain: 'Astral', target: 'empty', near: 4, name: 'Call down a star', help: 'A star falls on an empty land hex within 4 hexes of yours: it leaves a fallen star (with a relic for whoever settles it), and settlements next to it that aren\'t yours lose a wall.' },
+  bloodrite: { domain: 'Blood', target: 'own', name: 'Blood rite', help: 'Sacrifice up to 2 tribes of your people next to this settlement: +1 Divine Power each.' },
+  dragonfire: { domain: 'Draconic', target: 'rival', near: 2, name: 'Breathe fire', help: 'Costs 2 actions. A settlement within 2 hexes of yours that isn\'t yours loses all its walls; if it had none, it burns to ruin on a 4+.' },
+  upthrust: { domain: 'Earth', target: 'land', near: 3, name: 'Raise the land', help: 'A land hex within 3 hexes of yours rises a step (lowland to hills, hills to mountains). Your settlement there gains a wall; anyone else\'s loses one.' },
+  wildfire: { domain: 'Flame', target: 'land', near: 3, name: 'Set a wildfire', help: 'This hex and its neighbours burn: forest, taiga and jungle burn to grassland where your people take root, other peoples\' tribes there scatter, and settlements that aren\'t yours lose a wall.' },
+  glacier: { domain: 'Frost', target: 'land', near: 2, name: 'Spread the ice', help: 'This hex and its neighbours freeze into tundra (forest, jungle and swamp into taiga), and settlements there that aren\'t yours lose a wall.' },
+  inter: { domain: 'Grave', target: 'grave', name: 'Lay the dead to rest', help: 'Raise a tomb (worth 1 Divine Power) on ruins within 2 hexes of yours, claiming any relic there, or in one of your settlements, which gains a wall.' },
+  madden: { domain: 'Moon', target: 'rival', near: 3, name: 'Moon-madness', help: 'Another god\'s settlement within 3 hexes of yours (not a capital) goes mad. On a full moon (even rounds) it breaks free as an independent settlement on a 3+; on a new moon it loses a wall.' },
+  dream: { domain: 'Psychic', target: 'rival', near: 3, name: 'Invade dreams', help: 'Another god\'s settlement within 3 hexes of yours dreams of you: up to 3 of that god\'s tribes within 1 hex of it become your people, and it loses a wall.' },
+  waystation: { domain: 'Travel', target: 'far', name: 'Found a waystation', help: 'Found a settlement on land 3 or more hexes from all of yours, mountains too. Terrain never costs extra.' },
   custom: { name: 'Something creative', help: 'Describe anything else. The table (or Arbiter) settles what it does.' },
 };
 
@@ -301,13 +366,13 @@ const LEGEND_NAMES = ['Aldric', 'Sefa', 'Morn', 'Ilya', 'Tamsin', 'Garrow', 'Odi
 // domains and traits make a people more likely to raise a building; legend is the kind of legend that may rise from it unbidden.
 const BUILDINGS = {
   castle: { name: 'Castle', glyph: '♜', text: '+2 defense to its settlement.', legend: 'builder',
-    domains: ['War', 'Forge', 'Order', 'Twilight', 'Time'], traits: ['masons', 'mountainfolk'] },
+    domains: ['War', 'Forge', 'Order', 'Twilight', 'Time', 'Earth', 'Frost', 'Draconic'], traits: ['masons', 'mountainfolk'] },
   temple: { name: 'Temple', glyph: '⌂', text: '+1 Divine Power. No cult takes root within 2 hexes of it in its god\'s settlements.', legend: 'prophet',
-    domains: ['Spirit', 'Light', 'Life', 'Death', 'Prophecy', 'Peace'], traits: ['devout', 'ancestral'] },
+    domains: ['Spirit', 'Light', 'Life', 'Death', 'Prophecy', 'Peace', 'Grave', 'Moon', 'Astral'], traits: ['devout', 'ancestral'] },
   school: { name: 'Magic School', glyph: '✧', text: 'Making an artifact here costs 1 action less. Archmagi rise from it.', legend: 'archmage',
-    domains: ['Arcana', 'Knowledge'], traits: ['spellwrights', 'loremasters'] },
+    domains: ['Arcana', 'Knowledge', 'Psychic', 'Astral', 'Draconic'], traits: ['spellwrights', 'loremasters'] },
   camp: { name: 'War Camp', glyph: '⚑', text: '+1 to its god\'s attacks within 2 hexes, and its people may start wars on their own.', legend: 'hero',
-    domains: ['War', 'Chaos', 'Darkness', 'Infernal', 'Tempest'], traits: ['warlike', 'berserkers'] },
+    domains: ['War', 'Chaos', 'Darkness', 'Infernal', 'Tempest', 'Blood', 'Flame'], traits: ['warlike', 'berserkers'] },
 };
 const MAX_BUILDINGS = 2; // per settlement
 const CULT_ROUNDS = 2; // a cult nobody answers rises after this many rounds
@@ -355,24 +420,36 @@ const AI_STRATEGY = {
   Order: { archetype: 'Lawgiver', terrain: 'plains', people: 'Humans', legend: 'builder', plan: ['attackBetrayer', 'state', 'power', 'fortify', 'settle'] },
   Peace: { archetype: 'Mediator', terrain: 'plains', people: 'Firbolgs', legend: 'prophet', plan: ['attackAggressor', 'power', 'state', 'fortify', 'settle'] },
   Prophecy: { archetype: 'Seer', terrain: 'mountain', people: 'Kenku', legend: 'prophet', plan: ['fortifyEvent', 'power', 'settle', 'landmark'] },
-  Spirit: { archetype: 'Shepherd', terrain: 'forest', people: 'Firbolgs', legend: 'prophet', plan: ['landmark', 'power', 'legend', 'spawn', 'settle'] },
+  Spirit: { archetype: 'Shepherd', terrain: 'forest', people: 'Firbolgs', legend: 'prophet', plan: ['power', 'landmark', 'legend', 'spawn', 'settle'] },
   Tempest: { archetype: 'Stormcaller', terrain: 'island', people: 'Tritons', legend: 'hero', plan: ['settleCoast', 'power', 'attackCoast', 'fortify'] },
-  Time: { archetype: 'Patient', terrain: 'mountain', people: 'Elves', legend: 'hero', plan: ['fortify', 'state', 'settle'], late: ['attackWeakest', 'legend', 'artifact', 'power'] },
+  Time: { archetype: 'Patient', terrain: 'mountain', people: 'Elves', legend: 'hero', plan: ['fortify', 'power', 'state', 'settle'], late: ['power', 'attackWeakest', 'legend', 'artifact'] },
   Trickery: { archetype: 'Deceiver', terrain: 'swamp', people: 'Kenku', legend: 'hero', plan: ['power', 'attackArtifact', 'settle', 'landmark'] },
   Twilight: { archetype: 'Guardian', terrain: 'forest', people: 'Satyrs', legend: 'hero', plan: ['fortifyBorder', 'attackMonster', 'power', 'state', 'settle'] },
   War: { archetype: 'Conqueror', terrain: 'plains', people: 'Orcs', legend: 'tyrant', plan: ['attackNearest', 'power', 'legend', 'attackWeakest', 'settle'] },
+  Astral: { archetype: 'Stargazer', terrain: 'mountain', people: 'Aasimar', legend: 'prophet', plan: ['power', 'settleStar', 'attackMonster', 'settle'] },
+  Blood: { archetype: 'Avenger', terrain: 'swamp', people: 'Lizardfolk', legend: 'tyrant', plan: ['attackGrudge', 'power', 'spawn', 'settle', 'fortify'] },
+  Draconic: { archetype: 'Hoarder', terrain: 'mountain', people: 'Dragonborn', legend: 'tyrant', plan: ['artifact', 'power', 'settle', 'fortify'] },
+  Earth: { archetype: 'Delver', terrain: 'mountain', people: 'Deep gnomes', legend: 'builder', plan: ['settleHigh', 'power', 'fortify', 'settle'] },
+  Flame: { archetype: 'Firebrand', terrain: 'plains', people: 'Fire giants', legend: 'tyrant', plan: ['power', 'settle', 'attackNearest', 'fortify'] },
+  Frost: { archetype: 'Endurer', terrain: 'mountain', people: 'Goliaths', legend: 'hero', plan: ['settleCold', 'power', 'fortify', 'settle'] },
+  Grave: { archetype: 'Mourner', terrain: 'swamp', people: 'Humans', legend: 'hero', plan: ['power', 'legend', 'settleRuins', 'fortify'] },
+  Moon: { archetype: 'Huntress', terrain: 'forest', people: 'Moon elves', legend: 'hero', plan: ['power', 'attackWeakest', 'settleCoast', 'fortify'] },
+  Psychic: { archetype: 'Dreamer', terrain: 'island', people: 'Githzerai', legend: 'prophet', plan: ['power', 'settle', 'fortify', 'landmark'] },
+  Travel: { archetype: 'Wanderer', terrain: 'plains', people: 'Halflings', legend: 'builder', plan: ['power', 'settleFar', 'landmark', 'fortify'] },
 };
 
 // Domain pairs that make AI gods friendly or rivals (order doesn't matter). Everything else is neutral.
 const FRIENDLY_PAIRS = [['Life', 'Peace'], ['Life', 'Nature'], ['Life', 'Light'], ['Order', 'Peace'], ['Commerce', 'Peace'], ['Commerce', 'Forge'],
   ['Knowledge', 'Arcana'], ['Knowledge', 'Prophecy'], ['Forge', 'War'], ['Darkness', 'Trickery'], ['Death', 'Infernal'], ['Nature', 'Tempest'],
-  ['Spirit', 'Life'], ['Twilight', 'Peace'], ['Time', 'Prophecy']];
+  ['Spirit', 'Life'], ['Twilight', 'Peace'], ['Time', 'Prophecy'], ['Grave', 'Spirit'], ['Astral', 'Arcana'], ['Psychic', 'Knowledge'], ['Travel', 'Commerce'],
+  ['Flame', 'Forge'], ['Frost', 'Time'], ['Blood', 'War'], ['Earth', 'Forge'], ['Moon', 'Twilight'], ['Draconic', 'Chaos'], ['Earth', 'Nature']];
 const RIVAL_PAIRS = [['Light', 'Darkness'], ['Light', 'Infernal'], ['Light', 'Death'], ['Life', 'Death'], ['Order', 'Chaos'], ['Peace', 'War'],
-  ['Knowledge', 'Trickery'], ['Nature', 'Forge'], ['Spirit', 'Infernal'], ['Twilight', 'Darkness'], ['Commerce', 'Chaos']];
+  ['Knowledge', 'Trickery'], ['Nature', 'Forge'], ['Spirit', 'Infernal'], ['Twilight', 'Darkness'], ['Commerce', 'Chaos'], ['Grave', 'Death'], ['Flame', 'Frost'],
+  ['Flame', 'Nature'], ['Astral', 'Infernal'], ['Moon', 'Light'], ['Blood', 'Life'], ['Psychic', 'Trickery'], ['Draconic', 'Light'], ['Travel', 'Order']];
 
 // These gods keep pacts always, or break them on a d6 roll of at least the number.
 const PACT_KEEPERS = ['Order', 'Peace'];
-const PACT_BREAKERS = { Trickery: 5, Infernal: 5, Chaos: 4 };
+const PACT_BREAKERS = { Trickery: 5, Infernal: 5, Chaos: 4, Blood: 5 };
 
 const AI_GOD_NAMES = ['Vaelith', 'Orsk', 'Mirrade', 'Tolvan', 'Seshet', 'Kauros', 'Ilmara', 'Brann', 'Zephine', 'Hadrel', 'Nyxa', 'Corvane'];
 const AI_EPITHETS = ['the Unseen', 'the Old', 'of the Long Road', 'the Bright-Eyed', 'Who Waits', 'the Many-Handed', 'of Salt and Ash', 'the Quiet', 'the Deep', 'of the First Fire', 'the Patient', 'the Hungry'];
@@ -506,7 +583,7 @@ function generateWorld(seed, players, held = []) {
     const lat = Math.abs(cell._ny - 0.5) * 2;
     let t = 1.05 - lat * 1.1 + (tn.fbm(cell._x / 6, cell._y / 6, 2) - 0.5) * 0.25;
     t -= cell.relief === 'mountains' ? 0.22 : cell.relief === 'hills' ? 0.08 : 0;
-    t += (has('Light') ? 0.08 : 0) - (has('Darkness') ? 0.06 : 0);
+    t += (has('Light') ? 0.08 : 0) - (has('Darkness') ? 0.06 : 0) - (has('Frost') ? 0.1 : 0) + (has('Flame') ? 0.05 : 0);
     let m = (mn.fbm(cell._x / 6, cell._y / 6, 3) - 0.5) * 1.9 + 0.5;
     if (neighbors(world, cell.i).some((n) => cells[n].water) || cell.river) m += 0.15;
     m += (has('Nature') ? 0.1 : 0) + (has('Twilight') ? 0.06 : 0) - (has('Light') ? 0.05 : 0);
@@ -523,7 +600,7 @@ function generateWorld(seed, players, held = []) {
   // Features. Wonders, ruin contents and sealed evils start hidden.
   const free = (pred) => rng.shuffle(cells.filter((c) => !c.feature && pred(c)));
   const place = (n, pred, make) => free(pred).slice(0, n).forEach((c, k) => { c.feature = make(c, k); });
-  place(1 + rng.int(2), (c) => c.relief === 'mountains', (c) => { c.biome = 'volcanic'; return { type: 'volcano' }; });
+  place(1 + (has('Flame') ? 1 : 0) + rng.int(2), (c) => c.relief === 'mountains', (c) => { c.biome = 'volcanic'; return { type: 'volcano' }; });
   place(1 + (has('Darkness') ? 2 : 0) + rng.int(2), (c) => isLand(c) && c.relief !== 'mountains', () => ({ type: 'chasm' }));
   place(3 + (has('Tempest') ? 3 : 0), (c) => c.biome === 'coast' && c.temp > 0.5, () => ({ type: 'reef' }));
   const arts = rng.shuffle(ANCIENT_ARTIFACTS);
@@ -586,8 +663,12 @@ const YEARS_PER_ROUND = 50;
 const MAX_BANKED = 3; // Time gods save unspent actions up to this many
 const MAX_THREAT = 8;
 const STATE_MIN = 3; // settlements needed to found a state
+const RITE_ROLL = 4; // an ascension rite is answered on this or more (d6)
 const ART_FULL = 2; // artifacts past this many are worth 1 Divine Power each, not 2
 const FOREST = ['forest', 'taiga', 'jungle', 'swamp'];
+const WOODS = ['forest', 'taiga', 'jungle']; // what burns
+const COLD = ['tundra', 'taiga'];
+const SHIELDED = ['corrupt', 'bargain', 'steal', 'madden', 'dream']; // Mind-shielded peoples turn these aside
 
 const rngOf = (g) => makeRng(g.rng); // callers write back g.rng = rng.state() so saves resume the same dice
 
@@ -605,10 +686,8 @@ function newGame({ names, ais = 0, rounds = 8, diplomacyMin = 5, planningMin = 3
   };
   const rng = rngOf(g);
   const deck = rng.shuffle(DOMAINS);
-  // 20 cards: up to 6 gods draw 3 and keep 2. With 7 or more each is dealt 2 to keep, so there is no discard pool and no swap.
-  const big = g.players.length > 6;
-  for (const p of g.players) p.hand = deck.splice(0, big ? 2 : 3);
-  if (big) { for (const p of g.players) p.domains = [...p.hand]; g.stage = 'sheet'; }
+  // 30 cards: every god, up to 10, draws 3 and keeps 2.
+  for (const p of g.players) p.hand = deck.splice(0, 3);
   g.mapSeeds = [1, 2, 3].map(() => `${rng.int(1e6)}`);
   g.rng = rng.state();
   return g;
@@ -740,17 +819,19 @@ function actionCost(g, pid, type, hex) {
     const hard = cell.biome === 'jungle' ? !(has(g, pid, 'Nature') || trait(g, pid, 'wildfolk') || trait(g, pid, 'hardy'))
       : cell.biome === 'desert' && !cell.river ? !trait(g, pid, 'hardy') : false;
     if (hard && !trait(g, pid, 'shapechangers')) cost++;
+    if (unclaimed(g, 'Frost') && COLD.includes(cell.biome)) cost++;
     if (unclaimed(g, 'Chaos')) cost++;
   }
   if (type === 'spawn' && unclaimed(g, 'Life')) cost++;
-  if (type === 'artifact') cost = Math.max(1, 2 + (unclaimed(g, 'Forge') ? 1 : 0) - (has(g, pid, 'Forge') || has(g, pid, 'Arcana') ? 1 : 0) - (trait(g, pid, 'smiths') ? 1 : 0) - (wonderNear(g, pid, 'Arcane Well', hex, 3) ? 1 : 0) - (hasBuilding(cell, 'school') ? 1 : 0));
+  if (type === 'artifact') cost = Math.max(1, 2 + (unclaimed(g, 'Forge') ? 1 : 0) - (has(g, pid, 'Forge') || has(g, pid, 'Arcana') || has(g, pid, 'Draconic') ? 1 : 0) - (trait(g, pid, 'smiths') ? 1 : 0) - (wonderNear(g, pid, 'Arcane Well', hex, 3) ? 1 : 0) - (hasBuilding(cell, 'school') ? 1 : 0));
   if ((type === 'attack' || type === 'warhost') && unclaimed(g, 'War')) cost++;
-  if (type === 'legend') cost = 2;
+  if (type === 'legend' || type === 'dragonfire') cost = 2;
   if (type === 'ascend') cost = 3;
   return cost;
 }
 
 // Actions this god may spend this round: 3, plus an Hourglass, plus actions a Time god saved.
+const maxHexes = (g, pid) => MAX_HEXES + (has(g, pid, 'Travel') ? 1 : 0) + (hasArt(g, pid, 'compass') ? 1 : 0);
 const maxActions = (g, pid) => MAX_ACTIONS + (hasArt(g, pid, 'hourglass') ? 1 : 0) + (has(g, pid, 'Time') ? g.players[pid].banked || 0 : 0);
 
 function ordersFor(g, pid) {
@@ -781,7 +862,7 @@ function checkOrder(g, pid, type, hex) {
   const cost = actionCost(g, pid, type, hex);
   const b = budget(g, pid);
   if (b.actions + cost > b.max) return `That costs ${cost} action${cost > 1 ? 's' : ''}; you have ${b.max - b.actions} left.`;
-  if (b.hexes >= MAX_HEXES && !ordersFor(g, pid).some((o) => o.hex === hex)) return `You already act in ${MAX_HEXES} hexes.`;
+  if (b.hexes >= maxHexes(g, pid) && !ordersFor(g, pid).some((o) => o.hex === hex)) return `You already act in ${maxHexes(g, pid)} hexes.`;
   const s = cell.settlement;
   const own = s && s.god === pid;
   const reach = a.near ? nearOwn(g, pid, hex, a.near) : true;
@@ -790,7 +871,17 @@ function checkOrder(g, pid, type, hex) {
       if (!isLand(cell)) return 'Pick a land hex.';
       if (s) return 'There is already a settlement here.';
       if (isBeast(cell)) return 'Something terrible lairs here. Drive it out first.';
-      if (cell.relief === 'mountains' && type === 'settle' && !trait(g, pid, 'mountainfolk') && !trait(g, pid, 'shapechangers')) return 'Mountains block settling (shape the terrain first).';
+      if (cell.relief === 'mountains' && type === 'settle' && !trait(g, pid, 'mountainfolk') && !trait(g, pid, 'shapechangers') && !has(g, pid, 'Earth')) return 'Mountains block settling (shape the terrain first).';
+      if (type === 'settle' && unclaimed(g, 'Travel') && ownCells(g, pid).length && !nearOwn(g, pid, hex, 4)) return 'Travel is unclaimed: settle within 4 hexes of your own settlements.';
+      break;
+    case 'far':
+      if (!isLand(cell) || s) return 'Pick a land hex with no settlement.';
+      if (isBeast(cell)) return 'Something terrible lairs here. Drive it out first.';
+      if (nearOwn(g, pid, hex, 2)) return 'A waystation must be 3 or more hexes from all your settlements.';
+      break;
+    case 'grave':
+      if (cell.landmark) return 'A landmark or tomb already stands here.';
+      if (!own && !(cell.feature?.type === 'ruins' && !s && nearOwn(g, pid, hex, 2))) return 'Pick one of your settlements, or ruins within 2 hexes of yours.';
       break;
     case 'fortify': case 'artifact': case 'state': case 'own':
       if (!own) return 'Pick one of your own settlements.';
@@ -810,9 +901,11 @@ function checkOrder(g, pid, type, hex) {
       break;
     case 'shape': case 'land':
       if (!isLand(cell)) return 'Pick a land hex.';
+      if (!reach) return `It must be within ${a.near} hexes of one of your settlements.`;
       break;
     case 'empty':
       if (!isLand(cell) || s || cell.feature) return 'Pick an empty land hex.';
+      if (!reach) return `It must be within ${a.near} hexes of one of your settlements.`;
       break;
     case 'ruins':
       if (cell.feature?.type !== 'ruins' || s) return 'Pick ruins with no settlement on them.';
@@ -820,8 +913,11 @@ function checkOrder(g, pid, type, hex) {
     case 'rival':
       if (!s || own) return 'Pick a settlement that isn\'t yours.';
       if (!reach) return `It must be within ${a.near} hexes of one of your settlements.`;
-      if (type === 'corrupt' && (s.god === null || s.fort > 0 || s.capital)) return 'Corrupt works on an unwalled settlement of another god (not a capital).';
+      if (type === 'corrupt' && (s.god === null || s.capital)) return 'Corrupt works on a settlement of another god (not a capital).';
       if (type === 'bargain' && s.capital) return 'A capital won\'t bargain.';
+      if (['madden', 'dream'].includes(type) && s.god === null) return 'Pick a settlement of another god.';
+      if (type === 'madden' && s.capital) return 'A capital keeps its wits.';
+      if (SHIELDED.includes(type) && trait(g, s.god, 'telepaths')) return 'Its people are mind-shielded.';
       break;
     case 'godtown':
       if (!s || own || s.god === null) return 'Pick a settlement of another god.';
@@ -836,6 +932,7 @@ function checkOrder(g, pid, type, hex) {
     case 'relic':
       if (!s || own || !g.artifacts.some((x) => x.hex === hex)) return 'Pick another god\'s settlement that holds an artifact.';
       if (!reach) return `It must be within ${a.near} hexes of one of your settlements.`;
+      if (trait(g, s.god, 'telepaths')) return 'Its people are mind-shielded.';
       break;
     case 'town':
       if (!s) return 'Pick a settlement.';
@@ -854,7 +951,7 @@ function checkOrder(g, pid, type, hex) {
       if (!own) return 'Pick one of your own settlements.';
       if (p.domains.length >= MAX_DOMAINS) return `A god can hold at most ${MAX_DOMAINS} domains.`;
       if (!riteDomains(g).length) return 'No empty throne can be reached by ritual now.';
-      if (!g.artifacts.some((x) => x.hex === hex && x.god === pid) && !g.legends.some((l) => l.alive && l.god === pid && l.hex === hex)) return 'The rite needs one of your artifacts or a living legend in this settlement.';
+      if (g.artifacts.filter((x) => x.hex === hex && x.god === pid).length < 2 && !g.legends.some((l) => l.alive && l.god === pid && l.hex === hex)) return 'The rite needs two of your artifacts or a living legend in this settlement.';
       break;
   }
   return null;
@@ -909,8 +1006,9 @@ function breakPact(g, a, b) {
 
 // ---------- Resolution ----------
 
-const ORDER_SEQUENCE = ['claim', 'ascend', 'spawn', 'settle', 'raise', 'fortify', 'inspire', 'cult', 'hall', 'ward', 'sanctuary', 'shape', 'upheaval', 'ley', 'landmark', 'artifact',
-  'market', 'state', 'law', 'legend', 'lore', 'dawn', 'bloom', 'convert', 'corrupt', 'bargain', 'steal', 'erode', 'storm', 'beasts', 'broker', 'attack', 'warhost', 'custom'];
+const ORDER_SEQUENCE = ['claim', 'ascend', 'spawn', 'settle', 'waystation', 'raise', 'fortify', 'inspire', 'cult', 'hall', 'ward', 'sanctuary', 'shape', 'upheaval', 'upthrust', 'glacier', 'ley',
+  'landmark', 'inter', 'artifact', 'market', 'bloodrite', 'state', 'law', 'legend', 'lore', 'dawn', 'bloom', 'convert', 'corrupt', 'bargain', 'steal', 'madden', 'dream', 'erode',
+  'dragonfire', 'wildfire', 'storm', 'starfall', 'beasts', 'broker', 'attack', 'warhost', 'custom'];
 
 function resolveRound(g) {
   const rng = rngOf(g);
@@ -977,8 +1075,9 @@ function resolveOrder(g, o, out, rng) {
   const at = hexLabel(w, o.hex);
   const target = ACTIONS[o.type].target;
   if ((['fortify', 'artifact', 'state', 'ascend'].includes(o.type) || ['own', 'ownstate'].includes(target)) && (!s || s.god !== o.pid)) { out(`${name}'s ${ACTIONS[o.type].name.toLowerCase()} at ${at} has nothing to act on.`); return; }
-  if (['settle', 'spawn', 'raise'].includes(o.type) && (s || !isLand(cell) || isBeast(cell))) { out(`${name}'s ${ACTIONS[o.type].name.toLowerCase()} at ${at} fails: the hex is taken.`); return; }
+  if (['settle', 'spawn', 'raise', 'waystation'].includes(o.type) && (s || !isLand(cell) || isBeast(cell))) { out(`${name}'s ${ACTIONS[o.type].name.toLowerCase()} at ${at} fails: the hex is taken.`); return; }
   if (['rival', 'godtown', 'relic', 'town'].includes(target) && (!s || s.god === o.pid)) { out(`${name}'s ${ACTIONS[o.type].name.toLowerCase()} at ${at} finds nothing to act on.`); return; }
+  if (SHIELDED.includes(o.type) && trait(g, s.god, 'telepaths')) { out(`${name} reaches for ${s.name}, but its people are mind-shielded.`); return; }
   switch (o.type) {
     case 'spawn': {
       const first = p.chosen === null;
@@ -1091,8 +1190,8 @@ function resolveOrder(g, o, out, rng) {
       break;
     case 'corrupt': {
       const roll = rng.die(6);
-      if (s.fort === 0 && !s.capital && roll >= 3) { const was = s.god; transfer(g, o.hex, o.pid); out(`${name} corrupts ${godName(g, was)}'s ${s.name} from within (rolled ${roll}): it now serves ${name}.`, 'war'); }
-      else out(`${name} tries to corrupt ${s.name}${s.fort > 0 ? ', but its walls keep the dark out' : ` and fails (rolled ${roll})`}.`);
+      if (!s.capital && roll >= 3 + s.fort) { const was = s.god; transfer(g, o.hex, o.pid); out(`${name} corrupts ${godName(g, was)}'s ${s.name} from within (rolled ${roll}): it now serves ${name}.`, 'war'); }
+      else out(`${name} tries to corrupt ${s.name} and fails (rolled ${roll}, needed ${3 + s.fort}+).`);
       break;
     }
     case 'bargain': {
@@ -1137,6 +1236,8 @@ function resolveOrder(g, o, out, rng) {
       const opts = riteDomains(g);
       const d = opts.includes(o.detail) ? o.detail : opts[0];
       if (!d || p.domains.length >= MAX_DOMAINS) { out(`${name}'s ascension rite in ${s.name} finds no throne to climb.`); break; }
+      const roll = rng.die(6);
+      if (roll < RITE_ROLL) { out(`${name}'s ascension rite in ${s.name} goes unanswered (rolled ${roll}; it needs ${RITE_ROLL}+).`, 'throne'); break; }
       claimDomain(g, o.pid, d, out, `through an ascension rite in ${s.name}`);
       break;
     }
@@ -1156,6 +1257,95 @@ function resolveOrder(g, o, out, rng) {
       const roll = rng.die(6);
       if (roll >= 3 && !s.capital) { const was = s.god; transfer(g, o.hex, o.pid, out); out(`${name} calls the faithful of ${s.name} to rise (rolled ${roll}): it breaks from ${godName(g, was)} and turns to ${name}.`, 'mortal'); }
       else out(`${name} calls the cult in ${s.name} to rise, but the rising fails (rolled ${roll}${s.capital ? ', and a capital holds firm' : ''}).`, 'mortal');
+      break;
+    }
+    case 'waystation':
+      out(`${name}'s wanderers travel far and build a waystation at ${at}.`);
+      foundSettlement(g, o.pid, o.hex, o.detail || `${placeName(rng)} Waystation`, 0, out, rng);
+      break;
+    case 'starfall': {
+      if (cell.settlement || cell.feature) { out(`${name}'s star falls at ${at}, but something already stands there.`); break; }
+      cell.feature = { type: 'ruins', artifact: 'a Fallen Star', explored: false, known: true, star: true };
+      out(`${name} calls down a star: it falls at ${at}. Whoever settles there claims its relic.`);
+      for (const c of neighbors(w, o.hex).map((i) => w.cells[i]).filter((c) => c.settlement && c.settlement.god !== o.pid && c.settlement.fort > 0)) { c.settlement.fort--; out(`${c.settlement.name} is shaken by the starfall (−1 wall).`); }
+      break;
+    }
+    case 'bloodrite': {
+      const mine = w.peoples.filter((x) => x.god === o.pid).map((x) => x.id);
+      const tribes = neighbors(w, o.hex).map((i) => w.cells[i]).filter((c) => !c.settlement && mine.includes(c.people)).slice(0, 2);
+      for (const c of tribes) c.people = null;
+      p.favor += tribes.length;
+      tally(g, o.pid, 'blood', tribes.length);
+      out(tribes.length ? `${name}'s people spill blood at ${s.name}: ${tribes.length} tribe${tribes.length > 1 ? 's are' : ' is'} sacrificed (+${tribes.length} Divine Power).` : `${name}'s blood rite at ${s.name} finds no tribes to give.`);
+      break;
+    }
+    case 'dragonfire': {
+      if (s.fort > 0) { tally(g, o.pid, 'burnt', s.fort); out(`${name}'s dragon breathes fire on ${s.name}: all ${s.fort} wall${s.fort > 1 ? 's' : ''} burn.`, 'war'); s.fort = 0; break; }
+      const roll = rng.die(6);
+      if (roll >= 4) { tally(g, o.pid, 'burnt'); razeSettlement(g, o.hex, `${name}'s dragonfire (rolled ${roll}) burns ${s.name}`, out); }
+      else out(`${name}'s dragon scorches ${s.name}, but it stands (rolled ${roll}).`, 'war');
+      break;
+    }
+    case 'upthrust': {
+      if (cell.relief === 'mountains') { out(`${name} shakes ${at}, but it can rise no higher.`); break; }
+      cell.relief = cell.relief === 'lowland' ? 'hills' : 'mountains';
+      out(`${name} raises the land at ${at} into ${cell.relief}.`);
+      if (s?.god === o.pid) s.fort++;
+      else if (s?.fort > 0) { s.fort--; out(`${s.name} cracks as the ground heaves (−1 wall).`); }
+      break;
+    }
+    case 'wildfire': {
+      let burned = 0;
+      out(`${name} sets a wildfire at ${at}.`);
+      for (const c of [o.hex, ...neighbors(w, o.hex)].map((i) => w.cells[i]).filter(isLand)) {
+        if (WOODS.includes(c.biome)) { c.biome = 'grassland'; burned++; if (!c.settlement) c.people = chosenPeople(g, o.pid, o.hex); }
+        if (!c.settlement && c.people && w.peoples.find((x) => x.id === c.people)?.god !== o.pid) c.people = null;
+        if (c.settlement && c.settlement.god !== o.pid && c.settlement.fort > 0 && !spared(g, c, 'fire', out)) { c.settlement.fort--; out(`The fire reaches ${c.settlement.name} (−1 wall).`); }
+      }
+      tally(g, o.pid, 'burned', burned);
+      if (burned) out(`${burned} hex${burned > 1 ? 'es' : ''} of woodland burn to grassland.`);
+      break;
+    }
+    case 'glacier':
+      out(`${name} spreads the ice over ${at}.`);
+      for (const c of [o.hex, ...neighbors(w, o.hex)].map((i) => w.cells[i]).filter((c) => isLand(c) && c.biome !== 'volcanic')) {
+        c.biome = ['forest', 'jungle', 'swamp', 'taiga'].includes(c.biome) ? 'taiga' : 'tundra';
+        if (c.settlement && c.settlement.god !== o.pid && c.settlement.fort > 0) { c.settlement.fort--; out(`${c.settlement.name} freezes (−1 wall).`); }
+      }
+      break;
+    case 'inter': {
+      if (cell.landmark) { out(`A landmark already stands at ${at}.`); break; }
+      if (s?.god === o.pid) s.fort++;
+      else if (cell.feature?.type === 'ruins' && !s) {
+        const f = cell.feature;
+        const home = ownCells(g, o.pid).sort((a, b) => distance(w, a.i, o.hex) - distance(w, b.i, o.hex))[0];
+        if (f.artifact && !f.explored && home) {
+          addArtifact(g, { name: f.artifact, effect: rng.pick(['ward', 'banner', 'crown', 'beacon', 'harvest']), god: o.pid, hex: home.i, origin: 'Grave goods from a tomb', round: g.round });
+          out(`${name}'s mourners carry ${f.artifact} from the ruins to ${home.settlement.name}. ${ARTIFACT_TEXT(g.artifacts[g.artifacts.length - 1].effect)}`, 'artifact');
+        }
+        cell.feature = null; // laid to rest: the dead here can't be raised
+      } else { out(`${name}'s mourners find no one to lay to rest at ${at}.`); break; }
+      cell.landmark = { name: o.detail || `Tomb of ${placeName(rng)}`, god: o.pid, round: g.round, tomb: true };
+      out(`${name} lays the dead to rest at ${at}: ${cell.landmark.name} rises.`);
+      break;
+    }
+    case 'madden':
+      if (s.capital) { out(`${s.name} keeps its wits.`); break; }
+      if (g.round % 2 === 0) {
+        const roll = rng.die(6);
+        if (roll >= 3) { const was = s.god; transfer(g, o.hex, null); tally(g, o.pid, 'freed'); out(`Under the full moon ${s.name} goes mad (rolled ${roll}) and breaks free of ${godName(g, was)}.`, 'war'); }
+        else out(`${name}'s moon-madness passes over ${s.name} (rolled ${roll}).`);
+      } else if (s.fort > 0) { s.fort--; out(`Under the new moon, ${s.name} tears down its own wall in a frenzy (−1 wall).`); }
+      else out(`Under the new moon, ${s.name} stirs uneasily.`);
+      break;
+    case 'dream': {
+      const theirs = w.peoples.filter((x) => x.god === s.god).map((x) => x.id);
+      const tribes = [cell, ...neighbors(w, o.hex).map((i) => w.cells[i])].filter((c) => !c.settlement && theirs.includes(c.people)).slice(0, 3);
+      const mine = chosenPeople(g, o.pid, o.hex);
+      for (const c of tribes) c.people = mine;
+      tally(g, o.pid, 'minds', tribes.length);
+      if (s.fort > 0) s.fort--;
+      out(`${name} walks in the dreams of ${s.name}: ${tribes.length ? `${tribes.length} tribe${tribes.length > 1 ? 's' : ''} wake as ${peopleName(g, mine)}` : 'no tribes follow'}, and the town's walls are left unmanned.`);
       break;
     }
     case 'custom':
@@ -1194,6 +1384,16 @@ const AMBITION_MEASURE = {
   Trickery: T('stolen'),
   Twilight: (g, pid) => ownCells(g, pid).filter((c) => onBorder(g, pid, c)).length,
   War: T('conquered'),
+  Astral: (g, pid) => ownCells(g, pid).filter((c) => c.feature?.star || neighbors(g.world, c.i).some((n) => g.world.cells[n].feature?.type === 'rift')).length,
+  Blood: T('blood'),
+  Draconic: (g, pid) => g.artifacts.filter((a) => a.god === pid && a.hex !== null && !a.lost).length,
+  Earth: (g, pid) => ownCells(g, pid).filter((c) => c.relief !== 'lowland').length,
+  Flame: T('burned'),
+  Frost: (g, pid) => ownCells(g, pid).filter((c) => COLD.includes(c.biome)).length,
+  Grave: (g, pid) => g.world.cells.filter((c) => c.landmark?.tomb && c.landmark.god === pid).length,
+  Moon: (g, pid) => peopleCells(g, pid).filter((c) => c.river || neighbors(g.world, c.i).some((n) => g.world.cells[n].water)).length,
+  Psychic: T('minds'),
+  Travel: (g, pid) => { const own = ownCells(g, pid); return Math.max(0, ...own.flatMap((a) => own.map((b) => distance(g.world, a.i, b.i)))); },
 };
 
 // Where a god stands on each of its Ambitions: the count now, the steps reached (kept once reached) and the next target.
@@ -1292,6 +1492,7 @@ function foundSettlement(g, pid, hex, sName, fort, out, rng) {
   cell.settlement = { name: sName, god: pid, people, fort, state: null, capital: false, founded: g.round };
   cell.people = people;
   out(`${name} founds ${sName} at ${hexLabel(w, hex)} (${BIOMES[cell.biome].name.toLowerCase()}).`);
+  if (trait(g, pid, 'wayfarers') && ownCells(g, pid).length > 1 && !ownCells(g, pid).some((c) => c.i !== hex && distance(w, c.i, hex) <= 2)) { g.players[pid].favor++; out(`${name}'s wayfarers reach far lands (+1 Divine Power).`); }
   const start = g.artifacts.find((a) => a.god === pid && a.hex === null && a.origin === 'Starting artifact');
   if (start) { start.hex = hex; if (start.effect === 'orb') placeOrb(g, hex); out(`${start.name} is enshrined in ${sName}.`, 'artifact'); }
   joinNearbyState(g, hex, pid);
@@ -1320,11 +1521,23 @@ function defense(g, hex) {
   if (trait(g, q, 'mountainfolk') && c.relief !== 'lowland') d++;
   if (trait(g, q, 'hellborn') && ['desert', 'volcanic'].includes(c.biome)) d++;
   if (trait(g, q, 'berserkers')) d--;
+  const holds = g.artifacts.some((a) => a.hex === hex && a.god === q && !a.lost);
+  if (holds) d += (has(g, q, 'Draconic') ? 1 : 0) + (trait(g, q, 'dragonblooded') ? 1 : 0);
+  if (g.artifacts.some((a) => a.hex === hex && a.god === q && a.effect === 'egg' && !a.dormant && a.round <= g.round - 3)) d += 3;
+  if (has(g, q, 'Frost') && COLD.includes(c.biome)) d += 2;
+  if (trait(g, q, 'delvers') && c.relief !== 'lowland') d++;
+  if (trait(g, q, 'winterfolk') && (COLD.includes(c.biome) || c.relief !== 'lowland')) d++;
+  if (trait(g, q, 'kinfolk') && neighbors(w, hex).some((n) => w.cells[n].settlement?.god === q)) d++;
+  if (trait(g, q, 'tombkeepers') && nearTomb(g, hex)) d++;
   if (g.artifacts.some((a) => a.hex === hex && a.god === q && a.effect === 'ward' && !a.dormant)) d += 2;
   if (artNear(g, q, 'lantern', hex, 2)) d++;
   if (hasBuilding(c, 'castle')) d += 2;
   return d;
 }
+
+const nearTomb = (g, hex) => [hex, ...neighbors(g.world, hex)].some((n) => g.world.cells[n].landmark?.tomb);
+const fullMoon = (g) => g.round % 2 === 0;
+const moonstoned = (g, hex, q) => !fullMoon(g) && g.artifacts.some((a) => a.hex === hex && a.god === q && a.effect === 'moonstone' && !a.dormant);
 
 // One god's attack roll on a hex: a die, its strength and every bonus that applies.
 function attackRoll(g, pid, hex, strength, rng) {
@@ -1334,7 +1547,8 @@ function attackRoll(g, pid, hex, strength, rng) {
   const die = has(g, pid, 'Chaos') ? 10 : 6;
   let v = rng.die(die);
   if (hasArt(g, pid, 'dice')) v = Math.max(v, rng.die(die));
-  v += strength + (neighbors(w, hex).some((n) => w.cells[n].settlement?.god === pid) ? 1 : 0);
+  v += strength + (has(g, pid, 'Astral') || neighbors(w, hex).some((n) => w.cells[n].settlement?.god === pid) ? 1 : 0);
+  if (fullMoon(g)) v += (has(g, pid, 'Moon') ? 2 : 0) + (trait(g, pid, 'werefolk') ? 2 : 0);
   v += (has(g, pid, 'War') ? 1 : 0) + (trait(g, pid, 'warlike') ? 1 : 0) + (trait(g, pid, 'berserkers') ? 2 : 0);
   if (artNear(g, pid, 'banner', hex, 2)) v++;
   if (artNear(g, pid, 'warbanner', hex, 3)) v += 2;
@@ -1342,10 +1556,13 @@ function attackRoll(g, pid, hex, strength, rng) {
   if (g.legends.some((l) => l.alive && l.god === pid && l.kind === 'tyrant' && distance(w, l.hex, hex) <= 3)) v += 2;
   if (isBeast(cell)) {
     v += (has(g, pid, 'Light') ? 2 : 0) + (trait(g, pid, 'sunborn') ? 2 : 0) + (hasArt(g, pid, 'sunblade') ? 3 : 0);
+    if (trait(g, pid, 'starsworn') && ['rift', 'pretender'].includes(cell.feature.type)) v += 3;
   } else if (s) {
     const q = s.god;
     if (has(g, pid, 'Light') && q !== null && isDark(g, q)) v += 2;
     if (has(g, pid, 'Death') && s.fort === 0) v++;
+    if (s.fort > 0) v += (has(g, pid, 'Flame') ? 1 : 0) + (trait(g, pid, 'firebrands') ? 1 : 0);
+    if (has(g, pid, 'Blood') && q !== null && (g.grudges || []).some((x) => x.by === q && x.on === pid && x.round >= g.round - 2)) v += 2;
     if ((has(g, pid, 'Tempest') || trait(g, pid, 'stormriders')) && coastal(w, cell)) v++;
     if (q !== null) {
       v -= (has(g, q, 'Darkness') ? 1 : 0) + (trait(g, q, 'stealthy') ? 1 : 0) + (artNear(g, q, 'veil', hex, 2) ? 2 : 0);
@@ -1370,6 +1587,7 @@ function resolveAttack(g, a, out, rng) {
     if (hasPact(g, a.pid, s.god)) { breakPact(g, a.pid, s.god); out(`${name} breaks the pact with ${godName(g, s.god)}!`, 'war'); }
   }
   if (s.sanctuary === g.round) { out(`${name} attacks ${target} ${s.name}, but sanctuary holds it this round.`, 'war'); return; }
+  if (moonstoned(g, a.hex, s.god)) { out(`${name} attacks ${target} ${s.name}, but under the new moon its moonstone hides it.`, 'war'); return; }
   if (atk <= def) {
     const wall = s.fort > 0 ? (s.fort--, ', but knocks down a wall') : '';
     out(`${name} attacks ${target} ${s.name} (${atk} vs ${def}) and is repelled${wall}.${war}`, 'war');
@@ -1383,6 +1601,7 @@ function resolveAttack(g, a, out, rng) {
   s.fort = 0;
   for (const l of g.legends.filter((x) => x.alive && x.hex === a.hex)) { l.alive = false; out(`The ${l.kind} ${l.name} falls with ${s.name}.`, 'legend'); }
   transfer(g, a.hex, a.pid, out);
+  if (has(g, a.pid, 'Flame')) for (const n of neighbors(w, a.hex).map((i) => w.cells[i]).filter((c) => c.settlement && c.settlement.god !== a.pid && c.settlement.fort > 0)) { n.settlement.fort--; out(`The fire spreads to ${n.settlement.name} (−1 wall).`, 'war'); }
 }
 
 // Moves a settlement (and the artifacts in it) to another god, or to no god.
@@ -1585,6 +1804,8 @@ function spared(g, c, cause, out) {
   if (['storm', 'eruption', 'event'].includes(cause) && wonderNear(g, q, 'Weather Stone', c.i, 3)) { out(`The Weather Stone shields ${s.name}.`); return true; }
   if (['plague', 'undead'].includes(cause) && wonderNear(g, q, 'Healing Gardens', c.i, 3)) { out(`The Healing Gardens keep ${s.name} whole.`); return true; }
   if (cause === 'eruption' && trait(g, q, 'hellborn')) { out(`${s.name}'s hellborn folk walk unharmed through the ash.`); return true; }
+  if (cause === 'storm' && trait(g, q, 'winterfolk')) { out(`${s.name}'s winterfolk weather the storm.`); return true; }
+  if (cause === 'undead' && trait(g, q, 'tombkeepers') && nearTomb(g, c.i)) { out(`The tombs of ${s.name} keep the dead at rest.`); return true; }
   return false;
 }
 
@@ -1623,12 +1844,15 @@ function endOfRound(g, out, rng) {
   wondersAct(g, out);
   riftsAct(g, out, rng);
   unclaimedEffects(g, out, rng);
+  psychicLeech(g, out);
   mortalsAct(g, out, rng);
   // Settlements of a people spread their tribes into neighbouring land.
+  const spread = unclaimed(g, 'Blood') ? 0.25 : 0.5;
   for (const c of w.cells.filter((x) => x.settlement)) {
     const n = rng.pick(neighbors(w, c.i).map((i) => w.cells[i]).filter((x) => isLand(x) && !x.people && !x.settlement));
-    const always = has(g, c.settlement.god, 'Life') || trait(g, c.settlement.god, 'fertile');
-    if (n && (always || rng.next() < 0.5)) n.people = c.settlement.people;
+    const q = c.settlement.god;
+    const always = has(g, q, 'Life') || trait(g, q, 'fertile') || (has(g, q, 'Moon') && !fullMoon(g));
+    if (n && (always || rng.next() < spread)) n.people = c.settlement.people;
   }
   checkAmbitions(g, out);
   if (!g.rounds || g.round < g.rounds) rollOmen(g, rng);
@@ -1680,7 +1904,7 @@ function legendsAct(g, out, rng) {
         const atk = attackRoll(g, l.god, prey.i, 1, rng);
         const def = rng.die(6) + defense(g, prey.i);
         if (ps.god !== null) (g.grudges ||= []).push({ by: l.god, on: ps.god, round: g.round });
-        if (atk > def && ps.sanctuary !== g.round) { tally(g, l.god, 'conquered'); out(`The tyrant ${l.name} marches on ${ps.name} (${atk} vs ${def}) and takes it for ${name}.`, 'legend'); ps.fort = 0; transfer(g, prey.i, l.god, out); }
+        if (atk > def && ps.sanctuary !== g.round && !moonstoned(g, prey.i, ps.god)) { tally(g, l.god, 'conquered'); out(`The tyrant ${l.name} marches on ${ps.name} (${atk} vs ${def}) and takes it for ${name}.`, 'legend'); ps.fort = 0; transfer(g, prey.i, l.god, out); }
         else out(`The tyrant ${l.name} marches on ${ps.name} (${atk} vs ${def}) and is driven back.`, 'legend');
       } else out(`The tyrant ${l.name} drills the armies of ${s.name}.`, 'legend');
     }
@@ -1688,6 +1912,7 @@ function legendsAct(g, out, rng) {
   for (const l of g.legends.filter((x) => x.alive && x.dies <= g.round)) {
     l.alive = false;
     const home = w.cells[l.hex].settlement;
+    if (has(g, l.god, 'Grave') && home?.god === l.god && !w.cells[l.hex].landmark) { w.cells[l.hex].landmark = { name: `Tomb of ${l.name}`, god: l.god, round: g.round, tomb: true }; out(`${l.name} is laid to rest in a tomb in ${home.name}.`, 'legend'); }
     if (l.kind === 'hero' && home?.god === l.god) {
       addArtifact(g, { name: `the Blade of ${l.name}`, effect: 'ward', god: l.god, hex: l.hex, origin: `Left behind by the hero ${l.name}`, round: g.round });
       out(`The hero ${l.name} dies, leaving a myth and the Blade of ${l.name} behind (a ward: +2 defense to ${home.name}).`, 'legend');
@@ -1855,6 +2080,21 @@ function artifactsAct(g, out, rng) {
         break;
       }
       case 'anvil': if (s.fort < 5) { s.fort++; out(`${a.name} strengthens ${s.name} (+1 wall).`, 'artifact'); } break;
+      case 'chalice': {
+        const t = neighbors(w, a.hex).map((i) => w.cells[i]).find((c) => !c.settlement && c.people && w.peoples.find((x) => x.id === c.people)?.god === pid);
+        if (t && rng.die(6) >= 4) { t.people = null; g.players[pid].favor++; tally(g, pid, 'blood'); out(`${a.name} drinks: a tribe is given up (+1 Divine Power).`, 'artifact'); }
+        break;
+      }
+      case 'crystal': {
+        const t = w.cells.find((c) => c.settlement && c.settlement.god !== null && c.settlement.god !== pid && distance(w, c.i, a.hex) <= 2);
+        if (t && rng.die(6) >= 4) { g.players[t.settlement.god].favor--; g.players[pid].favor++; tally(g, pid, 'minds'); out(`${a.name} draws 1 Divine Power from ${godName(g, t.settlement.god)}.`, 'artifact'); }
+        break;
+      }
+      case 'winterheart': {
+        const t = w.cells.find((c) => isLand(c) && !COLD.includes(c.biome) && c.biome !== 'volcanic' && distance(w, c.i, a.hex) <= 2);
+        if (t) { t.biome = ['forest', 'jungle', 'swamp'].includes(t.biome) ? 'taiga' : 'tundra'; out(`${a.name} freezes ${hexLabel(w, t.i)}.`, 'artifact'); }
+        break;
+      }
       case 'codex': { const h = hiddenThings(g, pid)[0]; if (h) { learn(g, pid, h); out(`${a.name} reveals a secret to ${godName(g, pid)}.`, 'artifact'); } break; }
       case 'bonebanner': {
         const r = w.cells.find((c) => c.feature?.type === 'ruins' && !c.settlement && isLand(c) && distance(w, c.i, a.hex) <= 3);
@@ -1865,9 +2105,9 @@ function artifactsAct(g, out, rng) {
         const r = { brand: 1, olive: 3, mask: 2, horn: 3, totem: 2 }[a.effect];
         const near = w.cells.filter((c) => distance(w, c.i, a.hex) <= r && c.i !== a.hex);
         const pick = {
-          brand: () => near.find((c) => c.settlement && c.settlement.god !== null && c.settlement.god !== pid && c.settlement.fort === 0 && !c.settlement.capital),
+          brand: () => near.find((c) => c.settlement && c.settlement.god !== null && c.settlement.god !== pid && c.settlement.fort === 0 && !c.settlement.capital && !trait(g, c.settlement.god, 'telepaths')),
           olive: () => near.find((c) => c.settlement?.god === null),
-          mask: () => near.find((c) => c.settlement && c.settlement.god !== pid && g.artifacts.some((x) => x.hex === c.i)),
+          mask: () => near.find((c) => c.settlement && c.settlement.god !== pid && g.artifacts.some((x) => x.hex === c.i) && !trait(g, c.settlement.god, 'telepaths')),
           horn: () => near.find((c) => c.settlement && c.settlement.god !== pid && c.settlement.god !== null && c.settlement.fort > 0 && coastal(w, c)),
           totem: () => near.find((c) => !c.settlement && c.people && c.people !== s.people),
         }[a.effect]();
@@ -1901,7 +2141,7 @@ function riftsAct(g, out, rng) {
   const w = g.world;
   for (const r of w.cells.filter((c) => c.feature?.type === 'rift')) {
     const at = hexLabel(w, r.i);
-    const binder = g.players.find((p) => (has(g, p.id, 'Infernal') || has(g, p.id, 'Arcana')) && nearOwn(g, p.id, r.i, 1));
+    const binder = g.players.find((p) => ((has(g, p.id, 'Infernal') || has(g, p.id, 'Arcana')) && nearOwn(g, p.id, r.i, 1)) || artNear(g, p.id, 'planarkey', r.i, 3));
     if (binder) { binder.favor++; out(`${godName(g, binder.id)} holds the rift at ${at} bound (+1 Divine Power).`); continue; }
     const wild = unclaimed(g, 'Infernal');
     if (!wild && rng.die(6) < 4) continue;
@@ -1944,12 +2184,49 @@ function unclaimedEffects(g, out, rng) {
     const c = rng.pick(towns.filter((x) => defense(g, x.i) === low));
     batter(g, c, 'raid', 'Twilight is unclaimed: a dusk raid', out, rng, 6);
   }
+  if (unclaimed(g, 'Flame')) {
+    const c = rng.pick(w.cells.filter((x) => x.settlement).filter((x) => neighbors(w, x.i).some((n) => WOODS.includes(w.cells[n].biome))));
+    if (c) {
+      const f = rng.pick(neighbors(w, c.i).map((n) => w.cells[n]).filter((x) => WOODS.includes(x.biome)));
+      f.biome = 'grassland';
+      batter(g, c, 'fire', `Flame is unclaimed: a wildfire sweeps ${hexLabel(w, f.i)} and`, out, rng);
+    }
+  }
+  if (unclaimed(g, 'Moon') && fullMoon(g) && w.cells.filter((c) => c.feature?.type === 'monster' && c.feature.wild).length < 4) {
+    const c = rng.pick(empty().filter((x) => FOREST.includes(x.biome) && w.cells.filter((x) => x.settlement).some((t) => distance(w, t.i, x.i) === 2)));
+    if (c) { c.feature = { type: 'monster', name: 'werebeast lair', wild: true }; out(`Moon is unclaimed: under the full moon, werebeasts make a lair at ${hexLabel(w, c.i)}.`, 'war'); }
+  }
+  if (unclaimed(g, 'Draconic') && g.round >= 3 && rng.die(6) === 6 && !w.cells.some((c) => c.feature?.name === 'wild dragon')) {
+    const hoard = w.cells.filter((x) => x.settlement).map((c) => ({ c, n: g.artifacts.filter((a) => a.hex === c.i && !a.lost).length })).filter((x) => x.n).sort((a, b) => b.n - a.n)[0];
+    const spot = hoard && rng.pick(neighbors(w, hoard.c.i).map((n) => w.cells[n]).filter((x) => isLand(x) && !x.settlement && !x.feature));
+    if (spot) { spot.feature = { type: 'monster', name: 'wild dragon' }; out(`Draconic is unclaimed: a wild dragon smells the hoard of ${hoard.c.settlement.name} and lairs at ${hexLabel(w, spot.i)}.`, 'war'); }
+  }
+  if (unclaimed(g, 'Psychic') && rng.die(6) === 1) {
+    const l = rng.pick(g.legends.filter((x) => x.alive));
+    if (l) { l.alive = false; out(`Psychic is unclaimed: the ${l.kind} ${l.name} goes mad and wanders off, lost.`, 'legend'); }
+  }
 }
 
-function razeSettlement(g, hex, text, out) {
+// Psychic gods draw Divine Power from a leader near them.
+function psychicLeech(g, out) {
+  const s = scores(g);
+  const top = s.slice().sort((a, b) => b.power - a.power)[0];
+  for (const p of g.players.filter((q) => has(g, q.id, 'Psychic') && q.id !== top.id)) {
+    if (top.power - s[p.id].power < 5) continue;
+    g.players[top.id].favor--; p.favor++; tally(g, p.id, 'minds');
+    out(`${godName(g, p.id)} draws 1 Divine Power from the mind of ${godName(g, top.id)}.`);
+  }
+}
+
+// sure: nothing can save it (the land itself is gone).
+function razeSettlement(g, hex, text, out, sure = false) {
   const w = g.world;
   const c = w.cells[hex];
   const s = c.settlement;
+  const q = s.god;
+  const feather = !sure && q !== null && g.artifacts.find((a) => a.hex === hex && a.god === q && a.effect === 'phoenix' && !a.dormant);
+  if (feather) { s.fort = 0; feather.god = null; feather.lost = true; out(`${text}, but ${s.name} rises from the ashes as ${feather.name} burns away.`, 'war'); return; }
+  if (!sure && q !== null && artNear(g, q, 'heartstone', hex, 2)) { s.fort = 0; out(`${text}, but the Heartstone holds ${s.name} standing.`, 'war'); return; }
   if (s.capital && s.state !== null) collapseState(g, g.states[s.state], out);
   for (const a of g.artifacts.filter((x) => x.hex === hex)) {
     // A god's signature artifact is carried to its nearest settlement; others are lost in the ruins.
@@ -1968,7 +2245,7 @@ function razeSettlement(g, hex, text, out) {
 
 function rollOmen(g, rng, next = g.round + 1) {
   const w = g.world;
-  const deck = [...EVENT_DECKS[era(g, next)], ...(unclaimed(g, 'Death') ? ['undead'] : [])];
+  const deck = [...EVENT_DECKS[era(g, next)], ...(unclaimed(g, 'Death') ? ['undead'] : []), ...(unclaimed(g, 'Astral') ? ['rift'] : []), ...(unclaimed(g, 'Earth') ? ['quake'] : [])];
   const land = w.cells.filter(isLand);
   const settled = land.filter((c) => c.settlement);
   const cell = settled.length && rng.next() < 0.6 ? rng.pick(settled) : rng.pick(land);
@@ -2049,6 +2326,7 @@ function applyEvent(g, id, cell, out, rng) {
       if (!isLand(cell)) break;
       cell.relief = cell.relief === 'lowland' ? 'hills' : 'mountains';
       out(`${hexLabel(w, cell.i)} rises into ${cell.relief}.`);
+      if (unclaimed(g, 'Earth')) for (const c of near(1)) wallLoss(c);
       break;
     case 'rift': {
       const spot = !cell.settlement && !cell.feature && isLand(cell) ? cell : rng.pick(neighbors(w, cell.i).map((n) => w.cells[n]).filter((x) => isLand(x) && !x.settlement && !x.feature));
@@ -2102,7 +2380,7 @@ function applyEvent(g, id, cell, out, rng) {
       wakeEvil(g, null, out, rng);
       break;
     case 'cataclysm':
-      if (cell.settlement) razeSettlement(g, cell.i, `The sea swallows ${cell.settlement.name}`, out);
+      if (cell.settlement) razeSettlement(g, cell.i, `The sea swallows ${cell.settlement.name}`, out, true);
       if (cell.feature?.type === 'throne') { const t = cell.feature; const to = rng.pick(w.cells.filter((c) => isLand(c) && !c.feature && c !== cell)); if (to) to.feature = t; }
       Object.assign(cell, { water: 'ocean', biome: 'coast', relief: 'lowland', river: false, people: null, state: null, landmark: null, feature: null });
       out(`${hexLabel(w, cell.i)} sinks beneath the waves.`);
@@ -2143,12 +2421,15 @@ function scores(g) {
     const artifacts = arts.length;
     const landmarks = w.cells.filter((c) => c.landmark?.god === pid).length;
     const held = wonders(g).filter((c) => wonderHolder(g, c) === pid).length;
+    const legendPower = g.legends.filter((l) => l.god === pid).reduce((t, l) => t + (l.alive || !unclaimed(g, 'Grave') ? 3 : 1), 0);
     const legends = g.legends.filter((l) => l.god === pid).length;
     const evils = g.evilsDefeated.filter((e) => e.god === pid).length;
     const thrones = Math.max(0, p.domains.length - 2);
     const followers = w.cells.filter((c) => c.settlement?.god === pid || (c.people && w.peoples.find((x) => x.id === c.people)?.god === pid)).length;
     const pacts = pactCount(g, pid);
     const landmarkValue = unclaimed(g, 'Spirit') ? 0 : 1 + (trait(g, pid, 'ancestral') ? 1 : 0);
+    const marks = w.cells.filter((c) => c.landmark?.god === pid).reduce((t, c) => t + landmarkValue + (c.landmark.tomb && artNear(g, pid, 'urn', c.i, 3) ? 1 : 0), 0);
+    const high = mine.filter((c) => c.relief !== 'lowland').length;
     const stateValue = 3 + (has(g, pid, 'Order') ? 2 : 0) + (trait(g, pid, 'lawbound') ? 2 : 0) + (hasArt(g, pid, 'lawcode') ? 1 : 0);
     const markets = noTrade ? 0 : mine.filter((c) => c.settlement.market).reduce((s, c) => s + Math.min(3, 1 + w.cells.filter((x) => x.settlement && x.i !== c.i && distance(w, x.i, c.i) <= 2).length), 0);
     const trade = noTrade ? 0 : pacts * (1 + (trait(g, pid, 'merchants') ? 1 : 0) + (hasArt(g, pid, 'scales') ? 1 : 0));
@@ -2156,16 +2437,22 @@ function scores(g) {
     const mythic = w.peoples.filter((x) => x.god === pid).map((x) => x.id);
     const domain = (has(g, pid, 'Commerce') ? Math.floor(mine.filter((c) => c.river || coastal(w, c)).length / 4) : 0)
       + (has(g, pid, 'Spirit') && !unclaimed(g, 'Spirit') ? Math.floor(landmarks / 3) : 0)
-      + (has(g, pid, 'Twilight') ? Math.floor(mine.filter((c) => w.cells.some((x) => x.settlement && x.settlement.god !== null && x.settlement.god !== pid && distance(w, x.i, c.i) <= 2)).length * 2 / 3) : 0)
+      + (has(g, pid, 'Twilight') ? mine.filter((c) => onBorder(g, pid, c)).length : 0)
       + (has(g, pid, 'Nature') ? Math.floor(w.cells.filter((c) => FOREST.includes(c.biome) && mythic.includes(c.people)).length / 4) : 0)
       + (has(g, pid, 'Infernal') ? mine.filter((c) => c.biome === 'volcanic' || w.cells.some((x) => ['volcano', 'chasm', 'rift'].includes(x.feature?.type) && distance(w, x.i, c.i) <= 2)).length : 0)
+      + (has(g, pid, 'Astral') ? mine.filter((c) => c.feature?.star).length * 2 : 0)
+      + (has(g, pid, 'Earth') ? Math.floor(high / 4) : 0)
+      + (has(g, pid, 'Chaos') ? Math.floor(new Set(mine.map((c) => c.biome)).size / 2) : 0) 
+      + (has(g, pid, 'Darkness') ? p.tally?.taken || 0 : 0) + (has(g, pid, 'Trickery') ? p.tally?.stolen || 0 : 0)
+      + (has(g, pid, 'Frost') ? Math.floor(mine.filter((c) => COLD.includes(c.biome)).length / 3) : 0)
       + (trait(g, pid, 'devout') ? Math.floor(settlements / 4) : 0) + ley;
     const faith = Math.floor(followers / 5) + mine.filter((c) => hasBuilding(c, 'temple')).length;
     const ambition = Object.values(p.ambitions || {}).reduce((s, n) => s + n, 0) * AMBITION_POWER;
     const bonus = { trade: trade + markets, domain, faith, favor: p.favor || 0, ambition };
     // shortcut: draft point values from PD section 2 and first-guess bonuses; balance after playtests.
-    const power = settlements + states.length * stateValue + Math.min(artifacts, ART_FULL) * 2 + Math.max(0, artifacts - ART_FULL) + arts.filter((a) => a.effect === 'crown' && !a.dormant).length + landmarks * landmarkValue
-      + held * 2 + legends * 3 + evils * 3 + thrones * 3 + bonus.trade + bonus.domain + bonus.faith + bonus.favor + ambition;
+    const artPower = has(g, pid, 'Draconic') ? artifacts * 2 : Math.min(artifacts, ART_FULL) * 2 + Math.max(0, artifacts - ART_FULL);
+    const power = settlements + states.length * stateValue + artPower + arts.filter((a) => a.effect === 'crown' && !a.dormant).length + marks
+      + held * 2 + legendPower + evils * 3 + thrones * 3 + bonus.trade + bonus.domain + bonus.faith + bonus.favor + ambition;
     return { id: pid, settlements, states: states.length, territory, share: territory / land, artifacts, landmarks, wonders: held, legends, evils, thrones, followers, ...bonus, power };
   });
 }
@@ -2189,7 +2476,7 @@ function checkVictory(g) {
   return { id: best.id, path: 'divine power', text: `${godName(g, best.id)} ends the Age of Gods with the most Divine Power (${best.power}).` };
 }
 
-return { MAX_ACTIONS, MAX_HEXES, YEARS_PER_ROUND, newGame, migrate, keepDomains, finishKeep, resolveSwap, finishDraft, heldNatural, previewWorld, mapPicker, chooseMap, ENDLESS_TARGET, era, years, godName, has, trait, coastal, isBeast, hasArt, wonderHolder, riteDomains, actionCost, maxActions, ordersFor, budget, actionsFor, checkOrder, addOrder, findClashes, rollOff, hasPact, makePact, breakPact, resolveRound, AMBITION_MEASURE, ambitions, previewOrder, LEGEND_TEXT, defense, hasBuilding, buildingWeights, rollEvent, nextPhase, scores, endAge, checkVictory };
+return { MAX_ACTIONS, MAX_HEXES, YEARS_PER_ROUND, newGame, migrate, keepDomains, finishKeep, resolveSwap, finishDraft, heldNatural, previewWorld, mapPicker, chooseMap, ENDLESS_TARGET, era, years, godName, has, trait, coastal, isBeast, hasArt, wonderHolder, riteDomains, actionCost, maxHexes, maxActions, ordersFor, budget, actionsFor, checkOrder, addOrder, findClashes, rollOff, hasPact, makePact, breakPact, resolveRound, AMBITION_MEASURE, ambitions, previewOrder, LEGEND_TEXT, defense, hasBuilding, buildingWeights, rollEvent, nextPhase, scores, endAge, checkVictory };
 })();
 M.ai = (() => {
 // AI gods for solo play (PD section 8): hidden domains, a 2+1 action split from the domain priority table,
@@ -2368,6 +2655,9 @@ const INTENTS = {
   settleUnder: (x) => settleIntent(x, (c) => (c.relief === 'hills' || c.feature?.type === 'chasm' || neighbors(x.w, c.i).some((n) => x.w.cells[n].relief === 'mountains') ? 3 : 0)),
   settleRuins: (x) => settleIntent(x, (c) => (c.feature?.type === 'ruins' && !c.feature.explored ? 5 : neighbors(x.w, c.i).some((n) => x.w.cells[n].feature?.type === 'ruins') ? 2 : 0)),
   settleFar: (x) => settleIntent(x, (c) => Math.min(6, x.dist(c.i))),
+  settleStar: (x) => settleIntent(x, (c) => (c.feature?.star ? 6 : neighbors(x.w, c.i).some((n) => x.w.cells[n].feature?.type === 'rift') ? 3 : 0)),
+  settleHigh: (x) => settleIntent(x, (c) => (c.relief !== 'lowland' ? 3 : 0)),
+  settleCold: (x) => settleIntent(x, (c) => (['tundra', 'taiga'].includes(c.biome) ? 3 : 0)),
   spawn: (x) => ({
     type: 'spawn', cands: x.p.chosen === null || (x.p.domains.includes('Life') && x.g.round % 2) ? x.w.cells.filter((c) => isLand(c) && !c.settlement && !c.people && !x.orderedHexes().has(c.i)) : [],
     goal: (c) => (x.dist(c.i) <= 2 ? 1 : 0), detail: () => (x.p.chosen === null ? x.p.followers : x.rng.pick(RACES.slice(0, -1))),
@@ -2462,7 +2752,7 @@ const POWER_GOAL = {
   upheaval: (x, c) => [c, ...neighbors(x.w, c.i).map((n) => x.w.cells[n])].filter((y) => y.settlement && y.settlement.god !== x.pid && y.settlement.fort > 0).length
     - [c, ...neighbors(x.w, c.i).map((n) => x.w.cells[n])].filter((y) => y.settlement?.god === x.pid).length * 2,
   market: (x, c) => x.w.cells.filter((y) => y.settlement && distance(x.w, y.i, c.i) <= 2).length - 1,
-  corrupt: () => 3, bargain: (x, c) => (x.p.favor > -4 && x.g.round % 2 ? (c.settlement.god === null ? 3 : 2) : 0), raise: (x, c) => 3 - x.dist(c.i) / 2,
+  corrupt: (x, c) => 3 - c.settlement.fort, bargain: (x, c) => (x.p.favor > -4 && x.g.round % 2 ? (c.settlement.god === null ? 3 : 2) : 0), raise: (x, c) => 3 - x.dist(c.i) / 2,
   hall: (x, c) => (x.targetsNear(c, 2) || dangers(x).some((d) => distance(x.w, d, c.i) <= 2) ? 3 : 0) - c.settlement.fort,
   lore: (x, c) => (c.settlement?.god === x.pid && x.g.round % 2 ? 1 : 0),
   bloom: (x, c) => neighbors(x.w, c.i).filter((n) => isLand(x.w.cells[n]) && !x.w.cells[n].people).length - 1,
@@ -2474,9 +2764,20 @@ const POWER_GOAL = {
   convert: (x, c) => (c.settlement ? 3 : 1),
   storm: (x, c) => [c, ...neighbors(x.w, c.i).map((n) => x.w.cells[n])].filter((y) => y.settlement && y.settlement.god !== x.pid).length
     - ([c, ...neighbors(x.w, c.i).map((n) => x.w.cells[n])].some((y) => y.settlement?.god === x.pid) ? 9 : 0),
-  erode: (x, c) => c.settlement.fort - 1, steal: () => 3,
+  erode: (x, c) => c.settlement.fort, steal: () => 3,
   sanctuary: (x, c) => (c.settlement.god === x.pid && (x.targetsNear(c, 2) || dangers(x).some((d) => distance(x.w, d, c.i) <= 2)) ? 2 : 0),
   warhost: (x, c) => (x.targets.includes(c) ? 2 - G.defense(x.g, c.i) / 3 : 0),
+  starfall: (x, c) => (x.w.cells.some((y) => y.feature?.star && !y.settlement && x.dist(y.i) <= 3) ? 0 : (x.dist(c.i) <= 2 ? 2 : 1)
+    + neighbors(x.w, c.i).filter((n) => { const s = x.w.cells[n].settlement; return s && s.god !== x.pid && s.fort > 0; }).length),
+  bloodrite: (x, c) => neighbors(x.w, c.i).filter((n) => { const y = x.w.cells[n]; return !y.settlement && y.people && x.w.peoples.find((q) => q.id === y.people)?.god === x.pid; }).length - 1,
+  dragonfire: (x, c) => (c.settlement.god === null ? 0 : Math.max(1, c.settlement.fort)),
+  upthrust: (x, c) => (c.relief === 'mountains' || !c.settlement ? 0 : c.settlement.god === x.pid ? 2 : c.settlement.fort > 0 ? 1 : 0),
+  wildfire: (x, c) => { const area = [c, ...neighbors(x.w, c.i).map((n) => x.w.cells[n])]; return area.filter((y) => y.settlement && y.settlement.god !== x.pid && y.settlement.fort > 0).length + Math.floor(area.filter((y) => ['forest', 'taiga', 'jungle'].includes(y.biome)).length / 2); },
+  glacier: (x, c) => [c, ...neighbors(x.w, c.i).map((n) => x.w.cells[n])].reduce((t, y) => t + (y.settlement?.god === x.pid && !['tundra', 'taiga', 'volcanic'].includes(y.biome) ? 2 : y.settlement && y.settlement.fort > 0 && y.settlement.god !== x.pid ? 1 : 0), 0),
+  inter: (x, c) => (c.feature?.type === 'ruins' ? 3 : 1),
+  madden: (x, c) => (x.g.round % 2 === 0 ? 3 : c.settlement.fort > 0 ? 1 : 0),
+  dream: (x, c) => [c, ...neighbors(x.w, c.i).map((n) => x.w.cells[n])].filter((y) => !y.settlement && y.people && x.w.peoples.find((q) => q.id === y.people)?.god === c.settlement.god).length,
+  waystation: () => 2,
 };
 
 function powerIntent(x, domain) {
@@ -3435,7 +3736,7 @@ function planningPanel() {
     <details><summary>Your powers</summary><ul class="powers">${p.domains.map((d) => `<li><strong>${esc(d)}.</strong> ${esc(DOMAIN_POWERS[d].passive)} <em>${esc(ACTIONS[DOMAIN_POWERS[d].action].name)}:</em> ${esc(ACTIONS[DOMAIN_POWERS[d].action].help)}</li>`).join('')}
       ${p.traits.map((t) => `<li><strong>${esc(PEOPLE_TRAITS[t].name)}.</strong> ${esc(PEOPLE_TRAITS[t].text)}</li>`).join('')}</ul></details>
     ${p.secrets.length ? `<details open><summary>Your secrets</summary><ul>${p.secrets.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></details>` : ''}
-    <p><strong>Actions ${b.actions}/${b.max}</strong>${b.max > G.MAX_ACTIONS ? ' (extra from saved time or an hourglass)' : ''} · Hexes ${b.hexes}/${G.MAX_HEXES}</p>
+    <p><strong>Actions ${b.actions}/${b.max}</strong>${b.max > G.MAX_ACTIONS ? ' (extra from saved time or an hourglass)' : ''} · Hexes ${b.hexes}/${G.maxHexes(g, pid)}</p>
     <ol class="orders">${orders.map((o, k) => `<li>${esc(ACTIONS[o.type].name)} at ${hexLabel(g.world, o.hex)}${o.detail ? `: ${esc(o.type === 'artifact' ? o.detail.replace(/^(\w+)\|/, (m, e) => `${ARTIFACT_EFFECTS[e]?.name || e}, `) : o.detail)}` : ''}${o.cost > 1 ? ` (${o.cost} actions)` : ''}
       <button class="ghost" data-del="${k}" aria-label="Remove order ${k + 1}">✕</button></li>`).join('')}</ol>
     ${sel === null ? '<p>Select a hex on the map to give an order there.</p>' : `
@@ -3498,7 +3799,7 @@ function bindPhase() {
     document.getElementById('oeffect').hidden = t !== 'artifact';
     document.getElementById('obuild').hidden = t !== 'inspire';
     document.getElementById('orite').hidden = t !== 'ascend';
-    document.getElementById('odetail').hidden = !['settle', 'spawn', 'landmark', 'state', 'artifact', 'legend', 'raise', 'custom'].includes(t);
+    document.getElementById('odetail').hidden = !['settle', 'spawn', 'landmark', 'state', 'artifact', 'legend', 'raise', 'waystation', 'inter', 'custom'].includes(t);
   };
   type.onchange = sync; sync();
   form.onsubmit = (e) => {

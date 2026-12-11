@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as G from '../js/game.js';
-import { isLand, neighbors } from '../js/world.js';
+import { isLand, neighbors, distance } from '../js/world.js';
 
 function setup(seed, domains) {
   const g = G.newGame({ names: ['Ana', 'Bo', 'Cy'], rounds: 8, seed });
@@ -21,7 +21,7 @@ test('a first settlement never wakes an evil, and a woken evil strikes only from
   const g = setup('wake');
   const land = flat(g);
   const [a] = land;
-  const b = land.find((c) => Math.abs(c.c - a.c) + Math.abs(c.r - a.r) > 6);
+  const b = land.find((c) => distance(g.world, c.i, a.i) === 4); // far from the Hunger, yet in reach if Travel is unclaimed
   ring(g, a)[0].feature = { type: 'evil', name: 'the Hunger', hidden: true };
   G.addOrder(g, 0, 'settle', a.i, 'Home');
   assert.doesNotMatch(resolve(g), /WAKES/);

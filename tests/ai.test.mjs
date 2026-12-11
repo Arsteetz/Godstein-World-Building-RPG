@@ -61,6 +61,7 @@ for (const [ais, seed] of [[2, 'solo-a'], [3, 'solo-b'], [5, 'solo-c']]) {
 test('pact keepers never attack a pact partner; anti-runaway targets the leader', () => {
   const g = soloGame(3, 'pact');
   g.players[1].domains = ['Order', 'War'];
+  g.unclaimed = g.unclaimed.filter((d) => !['Order', 'War'].includes(d));
   AI.advance(g); // to planning
   const w = g.world;
   // Give the human a big lead next to the AI's settlement.
