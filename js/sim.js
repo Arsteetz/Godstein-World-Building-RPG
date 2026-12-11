@@ -83,6 +83,10 @@ export const MORTAL = [
   ['Legends risen unbidden', /^Unbidden, an? /], ['Cults formed', /a cult of .* takes root/], ['Cults that rose', /^The cult of .* rises in/],
   ['Cults stamped out', /stamps out the cult/], ['Cults called to rise by their god', /calls the faithful of/],
   ['Wars started by peoples, won', /^With no god's word, .* and take it/], ['Wars started by peoples, lost', /^With no god's word, .* are driven back/],
+  ['Deeds: raise walls', /raise new walls for/], ['Deeds: migration', /settle down and build|sets out and founds the hamlet/], ['Deeds: baby boom', /^A baby boom/],
+  ['Deeds: pilgrimage', /^Pilgrims of/], ['Deeds: expedition', /^Explorers set out/], ['Deeds: festival', /holds a great festival/], ['Deeds: saint', /^A saint of/], ['Deeds: tithes', /pay tithes to/], ['Deeds: spoils', /bring home spoils/],
+  ['Deeds: intermarriage', /people wed the people of/], ['Deeds: caravan', /^Caravans of/], ['Deeds: petition', /petitions to join/],
+  ['Deeds: schism', /^A schism splits/], ['Deeds: feud', /^A feud breaks out/], ['Deeds: bandits', /^Bandits raid/], ['Deeds: rebellion', /^Rebellion!|^Unrest in/], ['Apostasy', /^Apostasy!/],
 ];
 
 const count = (obj, k, n = 1) => { obj[k] = (obj[k] || 0) + n; };

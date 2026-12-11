@@ -1,7 +1,7 @@
 // The web player UI: lobby, domain draft, map vote, round loop and export. Hot-seat: one device is passed around.
 import * as G from './game.js';
 import * as AI from './ai.js';
-import { BUILDINGS, AMBITIONS, AMBITION_POWER, ALIGNMENTS, ACTIONS, BIOMES, RELIEF, UNCLAIMED_EFFECTS, LEGEND_KINDS, DOMAIN_INFO, DOMAIN_POWERS, PEOPLE_TRAITS, PEOPLE_TRAIT_COUNT,
+import { BUILDINGS, DEVOTION, AMBITIONS, AMBITION_POWER, ALIGNMENTS, ACTIONS, BIOMES, RELIEF, UNCLAIMED_EFFECTS, LEGEND_KINDS, DOMAIN_INFO, DOMAIN_POWERS, PEOPLE_TRAITS, PEOPLE_TRAIT_COUNT,
   ARTIFACT_EFFECTS, RACES, choicesFor, RACE_TRAITS, ALL_TRAITS, raceTrait } from './data.js';
 import { renderMap, describeHex, hexFacts, MAP_KEY } from './map.js';
 import { hexLabel } from './world.js';
@@ -603,13 +603,15 @@ function previewText(r) {
   return `If it works: ${[power, ...moves].join(' · ')}.${!r.power && !moves.length ? ' It may still pay off later, or guard what you have.' : ''}`;
 }
 
+const devotionText = (p) => { const d = G.devotion(g, p.id); return `${d}${d >= DEVOTION.fervent ? ' <span class="hint">Fervent</span>' : d <= DEVOTION.restless ? ' <span class="hint">Restless</span>' : ''}`; };
+
 function scoreboard() {
   const s = G.scores(g);
   const top = Math.max(1, ...g.players.map((p) => s[p.id].power));
-  return `<section class="card tight"><h3>Divine Power</h3><table class="scores"><thead><tr><th scope="col">God</th><th scope="col">Power</th><th scope="col">Settl.</th><th scope="col">States</th><th scope="col" title="Divine Power from Ambition steps">Amb.</th><th scope="col">Legacy</th><th scope="col">Land</th></tr></thead><tbody>
+  return `<section class="card tight"><h3>Divine Power</h3><table class="scores"><thead><tr><th scope="col">God</th><th scope="col">Power</th><th scope="col">Settl.</th><th scope="col">States</th><th scope="col" title="Divine Power from Ambition steps">Amb.</th><th scope="col" title="Devotion, 0 to 10: how the god's peoples feel about it">Dev.</th><th scope="col">Legacy</th><th scope="col">Land</th></tr></thead><tbody>
     ${g.players.map((p) => { const x = s[p.id]; const legacy = `${x.artifacts} artifacts, ${x.legends} legends, ${x.wonders} wonders, ${x.evils} evils fought down, ${x.thrones} thrones claimed; bonus power: Ambitions ${x.ambition}, trade ${x.trade}, domains ${x.domain}, faith ${x.faith}, favor ${x.favor}`;
-      return `<tr><th scope="row">${chip(p)} ${esc(p.godName)}</th><td><span class="bar" style="--c:${p.color};--w:${(x.power / top) * 100}%">${x.power}</span></td><td>${x.settlements}</td><td>${x.states}</td><td>${x.ambition}</td><td title="${esc(legacy)}">${x.artifacts + x.legends + x.wonders + x.evils + x.thrones}</td><td>${Math.round(x.share * 100)}%</td></tr>`; }).join('')}
-    </tbody></table><p class="hint">A god whose states hold 25% of the land wins by dominance. Legacy counts artifacts, legends, wonders, evils fought down and thrones claimed (point at it for the full breakdown).</p></section>`;
+      return `<tr><th scope="row">${chip(p)} ${esc(p.godName)}</th><td><span class="bar" style="--c:${p.color};--w:${(x.power / top) * 100}%">${x.power}</span></td><td>${x.settlements}</td><td>${x.states}</td><td>${x.ambition}</td><td>${devotionText(p)}</td><td title="${esc(legacy)}">${x.artifacts + x.legends + x.wonders + x.evils + x.thrones}</td><td>${Math.round(x.share * 100)}%</td></tr>`; }).join('')}
+    </tbody></table><p class="hint">A god whose states hold 25% of the land wins by dominance. Legacy counts artifacts, legends, wonders, evils fought down and thrones claimed (point at it for the full breakdown). Devotion of 8 or more (Fervent) gives a god's peoples 2 deeds a round; 3 or less (Restless) brings trouble; at 0 a town forsakes its god.</p></section>`;
 }
 
 function chronicle() {

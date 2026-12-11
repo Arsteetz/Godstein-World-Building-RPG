@@ -89,11 +89,11 @@ test('warlike peoples march on weak neighbours with no god\'s word, but not acro
   town(g, 1, b);
   G.makePact(g, 0, 1);
   let out = '';
-  for (let k = 0; k < 8; k++) { b.settlement.fort = 0; out += resolve(g); }
+  for (let k = 0; k < 8; k++) { b.settlement.fort = 0; delete a.settlement.cult; out += resolve(g); }
   assert.doesNotMatch(out, /With no god's word/);
   G.breakPact(g, 0, 1);
-  for (let k = 0; k < 12 && b.settlement.god === 1; k++) { b.settlement.fort = 0; out += resolve(g); }
-  assert.match(out, /With no god's word, the .* march .* on God Bo's T\d+/);
+  for (let k = 0; k < 12 && b.settlement.god === 1; k++) { b.settlement.fort = 0; g.bonds = []; delete a.settlement.cult; out += resolve(g); }
+  assert.match(out, /With no god's word, the .* march .* on God Bo's \w+/);
   // A Peace god's people never start a war.
   const g2 = setup('peace', [['Peace', 'War'], ['Life', 'Nature'], ['Order', 'Forge']]);
   const [c] = flat(g2);
@@ -102,5 +102,42 @@ test('warlike peoples march on weak neighbours with no god\'s word, but not acro
   town(g2, 1, d);
   let out2 = '';
   for (let k = 0; k < 12; k++) out2 += resolve(g2);
-  assert.doesNotMatch(out2, /of T\d+ march .* on God Bo's/);
+  assert.doesNotMatch(out2, /of \w+ march .* on God Bo's/);
+});
+
+test('Devotion: losses lower it, deeds pick by it, and at 0 a town forsakes its god', () => {
+  const g = setup('devotion');
+  const [a, b] = flat(g).filter((c, k, all) => all.every((x) => x === c || distance(g.world, x.i, c.i) > 0)).slice(0, 2);
+  town(g, 0, a, 0).settlement.capital = true;
+  town(g, 0, b, 0);
+  assert.equal(G.devotion(g, 0), 5);
+  // Restless peoples lean to trouble; Fervent ones rarely make it.
+  const places = { feud: a, festival: a };
+  g.players[0].devotion = 2;
+  const restless = G.deedWeights(g, 0, places);
+  g.players[0].devotion = 9;
+  const fervent = G.deedWeights(g, 0, places);
+  assert.ok(restless.feud / restless.festival > 8 * (fervent.feud / fervent.festival));
+  // At 0, the least-defended town that isn't a capital breaks away, and Devotion steadies at 3.
+  g.players[0].devotion = 0;
+  const out = resolve(g);
+  assert.match(out, new RegExp(`Apostasy! The people of ${b.settlement.name} forsake God Ana`));
+  assert.equal(b.settlement.god, null);
+  assert.equal(a.settlement.god, 0, 'the capital stays');
+  assert.ok(G.devotion(g, 0) >= 3);
+});
+
+test('a spawned people settles down into a hamlet of its own', () => {
+  const g = setup('migrate', [['Life', 'Travel'], ['Peace', 'Order'], ['Peace', 'Order']]);
+  const land = flat(g);
+  const home = town(g, 0, land[0], 3);
+  g.players[0].chosen = 'humans-north';
+  G.addOrder(g, 0, 'spawn', home.i === land[1].i ? land[2].i : land[1].i, 'Goliaths');
+  let out = resolve(g);
+  const people = g.world.peoples.find((p) => p.god === 0 && p.race === 'Goliaths');
+  assert.ok(people, 'the spawned people exists');
+  for (let k = 0; k < 15 && !g.world.cells.some((c) => c.settlement?.people === people.id); k++) out += resolve(g);
+  assert.match(out, /Goliaths tribes settle down and build/);
+  const hamlet = g.world.cells.find((c) => c.settlement?.people === people.id);
+  assert.equal(hamlet.settlement.god, 0, 'the hamlet is its god\'s');
 });

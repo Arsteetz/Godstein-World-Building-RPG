@@ -107,10 +107,9 @@ test('Astral calls down a star; Blood sacrifices tribes; Draconic burns walls', 
   const star = g.world.cells.find((c) => isLand(c) && !c.feature && !c.settlement && distance(g.world, c.i, a.i) === 3);
   G.addOrder(g, 0, 'starfall', star.i);
   G.addOrder(g, 0, 'bloodrite', a.i);
-  const before = g.players[0].favor;
-  resolve(g);
+  const out = resolve(g);
   assert.ok(star.feature?.star);
-  assert.equal(g.players[0].favor - before, 1);
+  assert.match(out, /2 tribes are sacrificed \(\+1 Divine Power\)/);
   const c = g.world.cells.find((x) => isLand(x) && !x.settlement && !x.feature && distance(g.world, x.i, a.i) === 2);
   town(g, 1, c);
   a.settlement.fort = 3;

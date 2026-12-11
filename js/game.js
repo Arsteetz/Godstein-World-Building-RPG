@@ -1,7 +1,7 @@
 // Game rules: setup, orders, simultaneous resolution, events and scoring. No DOM here.
 import { makeRng, hashString } from './rng.js';
 import { DOMAINS, NATURAL_DOMAINS, GOD_COLORS, BIOMES, RELIEF, ACTIONS, LEGEND_KINDS, EVENTS, EVENT_DECKS, MAX_DOMAINS, LEGEND_ROUNDS, ARTIFACT_EFFECTS, AMBITIONS, AMBITION_POWER,
-  BUILDINGS, MAX_BUILDINGS, CULT_ROUNDS, PEACEFUL, LEGEND_NAMES, raceTrait } from './data.js';
+  BUILDINGS, MAX_BUILDINGS, CULT_ROUNDS, PEACEFUL, LEGEND_NAMES, DEVOTION, DEEDS, raceTrait } from './data.js';
 import { generateWorld, neighbors, distance, isLand, hexLabel } from './world.js';
 
 export const MAX_ACTIONS = 3;
@@ -31,7 +31,7 @@ export function newGame({ names, ais = 0, rounds = 8, diplomacyMin = 5, planning
     rounds, diplomacyMin, planningMin, skipTimers, solo: ais > 0, pacts: [], grudges: [], round: 0, phase: null, event: null, omen: null,
     players: names.map((name, id) => ({ id, name, color: GOD_COLORS[id], letter: (name.trim()[0] || String(id + 1)).toUpperCase(),
       hand: [], domains: [], godName: '', alignment: '', followers: '', people: { name: '', race: '' }, traits: [], artifact: '', artifactEffect: '',
-      lore: '', chosen: null, secrets: [], known: [], favor: 0, tally: {}, ambitions: {}, banked: 0, swap: null, ai: id >= names.length - ais })),
+      lore: '', chosen: null, secrets: [], known: [], favor: 0, tally: {}, ambitions: {}, banked: 0, devotion: DEVOTION.start, swap: null, ai: id >= names.length - ais })),
     pool: [], lost: [], unclaimed: [], world: null, mapSeeds: [], orders: {}, planIndex: 0, clashes: [], log: [], artifacts: [], states: [], legends: [], evilsDefeated: [],
   };
   const rng = rngOf(g);
@@ -46,7 +46,7 @@ export function newGame({ names, ais = 0, rounds = 8, diplomacyMin = 5, planning
 // Fills fields added after a save was made, so older save files still load.
 export function migrate(g) {
   for (const p of g.players) {
-    p.traits ||= []; p.known ||= []; p.favor ||= 0; p.tally ||= {}; p.ambitions ||= {}; p.banked ||= 0; p.secrets ||= [];
+    p.traits ||= []; p.known ||= []; p.favor ||= 0; p.tally ||= {}; p.ambitions ||= {}; p.banked ||= 0; p.secrets ||= []; p.devotion ??= DEVOTION.start;
     p.people ||= { name: p.followers || '', race: '' };
     // A save file is untrusted, and colours and letters go into HTML and SVG as they are: keep them to what newGame makes.
     p.color = GOD_COLORS[p.id]; p.letter = String(p.letter || p.id + 1).slice(0, 1);
@@ -360,6 +360,7 @@ export function makePact(g, a, b) {
 export function breakPact(g, a, b) {
   g.pacts = g.pacts.filter((x) => !samePact(x, a, b));
   (g.betrayers ||= []).push(a);
+  devote(g, a, -1);
 }
 
 // ---------- Resolution ----------
@@ -493,6 +494,7 @@ function resolveOrder(g, o, out, rng) {
       break;
     case 'landmark':
       cell.landmark = { name: o.detail || `${name}'s Mark`, god: o.pid, round: g.round };
+      devote(g, o.pid, 1);
       out(`${name} raises ${cell.landmark.name} at ${at}.`);
       break;
     case 'artifact': {
@@ -606,7 +608,7 @@ function resolveOrder(g, o, out, rng) {
       const have = s.buildings || [];
       const b = BUILDINGS[o.detail] && !have.includes(o.detail) ? o.detail : Object.keys(BUILDINGS).find((k) => !have.includes(k));
       if (!b || have.length >= MAX_BUILDINGS) { out(`${name} inspires the people of ${s.name}, but they have no room to build.`); break; }
-      addBuilding(s, b);
+      addBuilding(g, s, b);
       out(`${name} inspires the people of ${s.name} to raise a ${BUILDINGS[b].name.toLowerCase()}. ${BUILDINGS[b].text}`, 'mortal');
       break;
     }
@@ -846,11 +848,11 @@ function chosenPeople(g, pid, hex) {
   return p.chosen;
 }
 
-function foundSettlement(g, pid, hex, sName, fort, out, rng) {
+function foundSettlement(g, pid, hex, sName, fort, out, rng, people = null) {
   const w = g.world;
   const cell = w.cells[hex];
   const name = godName(g, pid);
-  const people = chosenPeople(g, pid, hex);
+  people ??= chosenPeople(g, pid, hex);
   cell.settlement = { name: sName, god: pid, people, fort, state: null, capital: false, founded: g.round };
   cell.people = people;
   out(`${name} founds ${sName} at ${hexLabel(w, hex)} (${BIOMES[cell.biome].name.toLowerCase()}).`);
@@ -997,7 +999,8 @@ function transfer(g, hex, to, out) {
     if (s.capital) collapseState(g, st, out || (() => {}));
     else { for (const c of w.cells) if (c.state === st.id && distance(w, c.i, hex) <= 1 && !c.settlement?.capital) c.state = null; }
   }
-  if (to !== null && s.god !== null && s.god !== to) tally(g, to, 'taken');
+  if (to !== null && s.god !== null && s.god !== to) { tally(g, to, 'taken'); s.taken = g.round; }
+  if (s.god !== null && s.god !== to) devote(g, s.god, -1);
   for (const art of g.artifacts.filter((x) => x.hex === hex && x.god !== to)) { if (to !== null) tally(g, to, 'stolen'); art.god = to; if (out && to !== null) out(`${godName(g, to)} captures ${art.name}.`, 'war'); }
   s.god = to; s.state = null; s.capital = false;
   if (s.cult && s.cult.god === to) delete s.cult;
@@ -1046,7 +1049,7 @@ function beastFalls(g, hex, rolls, out, text) {
     out(`${text} and ${rolls.length > 1 ? 'close' : 'closes'} the planar rift! ${rolls.length > 1 ? 'Each god who fought gains' : 'That is worth'} 3 Divine Power.`, 'war');
   } else if (f.type === 'evil') {
     f.awake = false; f.sealed = true;
-    for (const r of rolls) g.evilsDefeated.push({ name: f.name, god: r.pid, round: g.round });
+    for (const r of rolls) { g.evilsDefeated.push({ name: f.name, god: r.pid, round: g.round }); devote(g, r.pid, 1); }
     out(`${text} and ${rolls.length > 1 ? 'seal' : 'seals'} it away again! ${rolls.length > 1 ? 'Each god who fought gains' : 'That is worth'} 3 Divine Power.`, 'evil');
   } else if (f.type === 'pretender') {
     const best = rolls.slice().sort((a, b) => b.v - a.v)[0].pid;
@@ -1272,13 +1275,14 @@ function legendsAct(g, out, rng) {
       if (spot) foundSettlement(g, l.god, spot.i, placeName(rng, g), 0, out, rng);
     } else if (l.kind === 'prophet') {
       g.players[l.god].favor++;
+      devote(g, l.god, 1);
       const tribes = w.cells.filter((x) => !x.settlement && x.people && x.people !== s.people && distance(w, x.i, l.hex) <= 2).slice(0, 2);
       for (const t of tribes) t.people = s.people;
       out(`The prophet ${l.name} preaches ${name}'s word: +1 Divine Power${tribes.length ? `, and ${tribes.length} tribe${tribes.length > 1 ? 's' : ''} convert` : ''}.`, 'legend');
     } else if (l.kind === 'archmage') {
       s.ward = true;
       const school = !hasBuilding(c, 'school') && (s.buildings || []).length < MAX_BUILDINGS;
-      if (school) addBuilding(s, 'school');
+      if (school) addBuilding(g, s, 'school');
       out(`The archmage ${l.name} weaves a ward over ${s.name}${school ? ' and founds a magic school there' : ''}.`, 'legend');
       reveal(g, l.hex, 3, out, name);
     } else if (l.kind === 'tyrant') {
@@ -1317,7 +1321,7 @@ function legendsAct(g, out, rng) {
 // ---------- Mortal agency: peoples act on their own (PD section 5) ----------
 
 export const hasBuilding = (c, b) => !!c.settlement?.buildings?.includes(b);
-function addBuilding(s, b) { (s.buildings ||= []).push(b); }
+function addBuilding(g, s, b) { (s.buildings ||= []).push(b); if (b === 'temple') devote(g, s.god, 1); }
 const peopleOf = (g, s) => peopleName(g, s.people);
 
 // How much a god's people lean toward raising each building: their god's domains, their traits and the place.
@@ -1356,7 +1360,7 @@ function mortalsAct(g, out, rng) {
     if (ready.length && rng.next() < 0.5) {
       const c = ready.sort((a, b) => a.settlement.founded - b.settlement.founded || (b.settlement.fort - a.settlement.fort))[0];
       const b = pickWeighted(rng, buildingWeights(g, pid, c));
-      if (b) { addBuilding(c.settlement, b); out(`The ${peopleOf(g, c.settlement)} of ${c.settlement.name} raise a ${BUILDINGS[b].name.toLowerCase()}, with no god's word.`, 'mortal'); }
+      if (b) { addBuilding(g, c.settlement, b); out(`The ${peopleOf(g, c.settlement)} of ${c.settlement.name} raise a ${BUILDINGS[b].name.toLowerCase()}, with no god's word.`, 'mortal'); }
     }
     // Legends rise unbidden from buildings: schools give archmagi, temples prophets, castles builders, war camps heroes or tyrants.
     const homes = mine.filter((c) => (c.settlement.buildings || []).length && !g.legends.some((l) => l.alive && l.hex === c.i));
@@ -1371,6 +1375,124 @@ function mortalsAct(g, out, rng) {
     }
     newCult(g, pid, mine, out, rng);
     mortalWar(g, pid, mine, out, rng);
+    apostasy(g, pid, out);
+    for (let k = devotion(g, pid) >= DEVOTION.fervent ? 2 : 1; k > 0; k--) mortalDeed(g, pid, out, rng);
+  }
+}
+
+// ---------- Devotion and mortal deeds (PD section 5) ----------
+
+export const devotion = (g, pid) => g.players[pid]?.devotion ?? DEVOTION.start;
+function devote(g, pid, n) {
+  const p = pid === null || pid === undefined ? null : g.players[pid];
+  if (p) p.devotion = Math.max(0, Math.min(DEVOTION.max, (p.devotion ?? DEVOTION.start) + n));
+}
+const bonded = (g, a, b) => (g.bonds || []).some((x) => x.until >= g.round && ((x.a === a && x.b === b) || (x.a === b && x.b === a)));
+
+// At 0 Devotion the least-defended town (not a capital) forsakes its god, and the rest of the faithful steady at 3.
+function apostasy(g, pid, out) {
+  if (devotion(g, pid) > 0) return;
+  const c = ownCells(g, pid).filter((x) => !x.settlement.capital).sort((a, b) => defense(g, a.i) - defense(g, b.i))[0];
+  if (c) { transfer(g, c.i, null, out); out(`Apostasy! The people of ${c.settlement.name} forsake ${godName(g, pid)} and stand alone.`, 'mortal'); }
+  g.players[pid].devotion = DEVOTION.apostasyReset;
+}
+
+// Where each deed could happen for this god now; a deed with no place can't be rolled.
+function deedPlaces(g, pid, rng) {
+  const w = g.world;
+  const mine = ownCells(g, pid);
+  const near = (c, r) => mine.some((m) => distance(w, m.i, c.i) <= r);
+  const free = (c) => isLand(c) && !c.settlement && !c.feature && !isBeast(c) && c.relief !== 'mountains';
+  const spawned = w.peoples.filter((x) => x.god === pid && x.id !== g.players[pid].chosen).map((x) => x.id);
+  const weakest = mine.slice().sort((a, b) => a.settlement.fort - b.settlement.fort)[0];
+  return {
+    walls: weakest,
+    // A spawned people may settle down any round; the chosen people found a hamlet at most once every 3 rounds.
+    migration: w.cells.find((c) => free(c) && spawned.includes(c.people)) || (g.round - (g.players[pid].hamlet ?? -9) >= 3 ? rng.pick(w.cells.filter((c) => free(c) && !c.people && near(c, 3) && !near(c, 1))) : null),
+    boom: mine.some((c) => neighbors(w, c.i).some((n) => isLand(w.cells[n]) && !w.cells[n].people && !w.cells[n].settlement)) ? mine : null,
+    pilgrimage: w.cells.find((c) => c.feature?.type === 'wonder' && near(c, 4) && (c.feature.hidden || wonderHolder(g, c) !== pid)),
+    expedition: mine.find((c) => w.cells.some((x) => x.feature?.hidden && distance(w, x.i, c.i) <= 3)),
+    festival: mine[0], saint: mine[0],
+    tithes: mine.find((c) => c.settlement.state !== null),
+    spoils: mine.find((c) => hasBuilding(c, 'camp') || (c.settlement.taken ?? -9) >= g.round - 2),
+    intermarriage: w.cells.filter((c) => c.settlement && c.settlement.god !== null && c.settlement.god !== pid && near(c, 3))[0],
+    caravan: !unclaimed(g, 'Commerce') && (pactCount(g, pid) || mine.some((c) => c.settlement.market)) ? mine[0] : null,
+    petition: w.cells.find((c) => c.settlement?.god === null && mine.some((m) => m.settlement.state !== null && distance(w, m.i, c.i) <= 2)),
+    schism: devotion(g, pid) < DEVOTION.fervent ? mine.find((c) => !c.settlement.cult && !c.settlement.capital && cultSources(g, c, pid).length) : null,
+    feud: mine.find((c) => mine.some((m) => m !== c && distance(w, m.i, c.i) <= 2) && c.settlement.fort > 0),
+    bandits: weakest && !hasBuilding(weakest, 'castle') && weakest.settlement.fort > 0 ? weakest : null,
+    rebellion: devotion(g, pid) <= DEVOTION.restless ? mine.filter((c) => !c.settlement.capital && c.settlement.fort < 2).sort((a, b) => defense(g, a.i) - defense(g, b.i))[0] : null,
+  };
+}
+
+// How likely each deed is: its domains and traits, then Devotion (Fervent peoples rarely make trouble; Restless ones often do).
+export function deedWeights(g, pid, places) {
+  const dv = devotion(g, pid);
+  const wt = {};
+  for (const [k, d] of Object.entries(DEEDS)) {
+    if (!places[k]) { wt[k] = 0; continue; }
+    const lean = d.domains.filter((x) => has(g, pid, x)).length * 3 + d.traits.filter((t) => trait(g, pid, t)).length * 2;
+    if (d.bad) wt[k] = (0.5 + lean / 2) * (dv >= DEVOTION.fervent ? 0.25 : dv <= DEVOTION.restless ? 4 : 1);
+    else wt[k] = (1 + lean) * (dv <= DEVOTION.restless ? 0.5 : 1);
+  }
+  return wt;
+}
+
+function mortalDeed(g, pid, out, rng) {
+  const w = g.world;
+  const p = g.players[pid];
+  const name = godName(g, pid);
+  const places = deedPlaces(g, pid, rng);
+  const k = pickWeighted(rng, deedWeights(g, pid, places));
+  if (!k) return;
+  const c = places[k];
+  const s = c.settlement;
+  const say = (t) => out(t, 'mortal');
+  tally(g, pid, 'deeds');
+  switch (k) {
+    case 'walls': s.fort++; say(`The people of ${s.name} raise new walls for ${name} (+1 wall).`); break;
+    case 'migration': {
+      const people = c.people && c.people !== p.chosen ? c.people : null;
+      const hamlet = placeName(rng, g);
+      if (!people) p.hamlet = g.round;
+      say(people ? `The ${peopleName(g, people)} tribes settle down and build ${hamlet}.` : `A band of ${name}'s people sets out and founds the hamlet of ${hamlet}.`);
+      foundSettlement(g, pid, c.i, hamlet, 0, out, rng, people);
+      break;
+    }
+    case 'boom': {
+      let n = 0;
+      for (const t of c) for (const x of neighbors(w, t.i).map((i) => w.cells[i])) if (n < 2 && isLand(x) && !x.people && !x.settlement && !isBeast(x)) { x.people = t.settlement.people; n++; }
+      say(`A baby boom: ${name}'s people spread into ${n} new hex${n === 1 ? '' : 'es'}.`);
+      break;
+    }
+    case 'pilgrimage':
+      p.favor++;
+      if (c.feature.hidden) { c.feature.hidden = false; c.feature.foundBy ??= pid; }
+      say(`Pilgrims of ${name} journey to the ${c.feature.name} at ${hexLabel(w, c.i)} (+1 Divine Power).`);
+      break;
+    case 'expedition': say(`Explorers set out from ${s.name}.`); reveal(g, c.i, 3, out, name); break;
+    case 'festival': p.favor++; devote(g, pid, 1); say(`${s.name} holds a great festival for ${name} (+1 Divine Power, +1 Devotion).`); break;
+    case 'saint': devote(g, pid, 2); say(`A saint of ${name}, ${legendName(g, rng)}, is honoured in ${s.name} (+2 Devotion).`); break;
+    case 'tithes': p.favor++; say(`The towns of ${g.states[s.state].name} pay tithes to ${name} (+1 Divine Power).`); break;
+    case 'spoils': p.favor++; say(`${name}'s warriors bring home spoils to ${s.name} (+1 Divine Power).`); break;
+    case 'intermarriage': {
+      const q = s.god;
+      p.favor++; g.players[q].favor++;
+      (g.bonds ||= []).push({ a: pid, b: q, until: g.round + 2 });
+      say(`${name}'s people wed the people of ${s.name}: ${name} and ${godName(g, q)} each gain 1 Divine Power, and their peoples keep the peace for 2 rounds.`);
+      break;
+    }
+    case 'caravan': p.favor++; say(`Caravans of ${name}'s people ply the trade roads (+1 Divine Power).`); break;
+    case 'petition': say(`The independent ${s.name} petitions to join ${name}'s realm.`); transfer(g, c.i, pid, out); break;
+    case 'schism': say(`A schism splits ${name}'s people.`); newCult(g, pid, ownCells(g, pid), out, rng, true); break;
+    case 'feud': s.fort--; say(`A feud breaks out between ${name}'s towns: ${s.name} loses a wall.`); break;
+    case 'bandits': s.fort--; say(`Bandits raid ${s.name} (−1 wall).`); break;
+    case 'rebellion': {
+      const roll = rng.die(6);
+      if (roll >= 5) { say(`Rebellion! ${s.name} rises against ${name} (rolled ${roll}) and breaks free.`); transfer(g, c.i, null, out); }
+      else say(`Unrest in ${s.name}: a rebellion against ${name} is put down (rolled ${roll}).`);
+      break;
+    }
   }
 }
 
@@ -1389,17 +1511,18 @@ function cultSources(g, c, pid) {
   return src;
 }
 
-function newCult(g, pid, mine, out, rng) {
+function newCult(g, pid, mine, out, rng, sure = false) {
   const w = g.world;
-  if (rng.next() >= 0.3) return;
+  if (!sure && rng.next() >= 0.3) return false;
   const guarded = (c) => w.cells.some((x) => x.settlement?.god === pid && hasBuilding(x, 'temple') && distance(w, x.i, c.i) <= 2);
   const cands = mine.filter((c) => !c.settlement.cult && !c.settlement.capital && !guarded(c)).map((c) => ({ c, src: cultSources(g, c, pid) })).filter((x) => x.src.length);
-  if (!cands.length) return;
+  if (!cands.length) return false;
   const { c, src } = rng.pick(cands);
   const s = c.settlement;
   const from = rng.pick(src);
   s.cult = { god: from.god, evil: from.evil, name: from.name, round: g.round };
   out(`Drawn by ${from.why}, a cult of ${from.name} takes root in ${godName(g, pid)}'s ${s.name}. Unless answered, it rises in ${CULT_ROUNDS} rounds.`, 'mortal');
+  return true;
 }
 
 // Cults nobody answered rise up: the town turns to the god they worship, or breaks away in an evil's name and feeds it.
@@ -1412,6 +1535,7 @@ function risingCults(g, out) {
     delete s.cult;
     if (cult.god !== null) {
       transfer(g, c.i, cult.god, out);
+      devote(g, was, -1);
       out(`The cult of ${cult.name} rises in ${s.name}: it casts off ${godName(g, was)} and turns to ${cult.name}.`, 'mortal');
       continue;
     }
@@ -1433,7 +1557,7 @@ function mortalWar(g, pid, mine, out, rng) {
   if (rng.next() >= chance) return;
   const near = (c) => mine.filter((m) => distance(w, m.i, c.i) <= 2);
   const prey = w.cells.filter((c) => c.settlement && c.settlement.god !== pid && c.settlement.sanctuary !== g.round && near(c).length
-    && !(c.settlement.god !== null && hasPact(g, pid, c.settlement.god)))
+    && !(c.settlement.god !== null && (hasPact(g, pid, c.settlement.god) || bonded(g, pid, c.settlement.god))))
     .sort((a, b) => grudge.includes(b.settlement.god) - grudge.includes(a.settlement.god) || defense(g, a.i) - defense(g, b.i))[0];
   if (!prey) return;
   const from = near(prey).sort((a, b) => hasBuilding(b, 'camp') - hasBuilding(a, 'camp'))[0].settlement;
@@ -1626,6 +1750,7 @@ function razeSettlement(g, hex, text, out, sure = false) {
     else { a.god = null; a.lost = true; }
   }
   for (const l of g.legends.filter((x) => x.alive && x.hex === hex)) l.alive = false;
+  if (q !== null) devote(g, q, -1);
   c.settlement = null;
   c.feature = c.feature || { type: 'ruins', artifact: null, explored: true, of: s.name };
   out(`${text}; it falls to ruin.`, 'war');
