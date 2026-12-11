@@ -1,6 +1,6 @@
 // Game rules: setup, orders, simultaneous resolution, events and scoring. No DOM here.
 import { makeRng, hashString } from './rng.js';
-import { DOMAINS, NATURAL_DOMAINS, GOD_COLORS, BIOMES, RELIEF, ACTIONS, LEGEND_KINDS, EVENTS, EVENT_DECKS, MAX_DOMAINS, LEGEND_ROUNDS, ARTIFACT_EFFECTS } from './data.js';
+import { DOMAINS, NATURAL_DOMAINS, GOD_COLORS, BIOMES, RELIEF, ACTIONS, LEGEND_KINDS, EVENTS, EVENT_DECKS, MAX_DOMAINS, LEGEND_ROUNDS, ARTIFACT_EFFECTS, AMBITIONS, AMBITION_POWER } from './data.js';
 import { generateWorld, neighbors, distance, isLand, hexLabel } from './world.js';
 
 export const MAX_ACTIONS = 3;
@@ -23,7 +23,7 @@ export function newGame({ names, ais = 0, rounds = 8, diplomacyMin = 5, planning
     rounds, diplomacyMin, planningMin, skipTimers, solo: ais > 0, pacts: [], grudges: [], round: 0, phase: null, event: null, omen: null,
     players: names.map((name, id) => ({ id, name, color: GOD_COLORS[id], letter: (name.trim()[0] || String(id + 1)).toUpperCase(),
       hand: [], domains: [], godName: '', alignment: '', followers: '', people: { name: '', race: '' }, traits: [], artifact: '', artifactEffect: '',
-      strong: '', weak: '', lore: '', chosen: null, secrets: [], known: [], favor: 0, banked: 0, swap: null, ai: id >= names.length - ais })),
+      strong: '', weak: '', lore: '', chosen: null, secrets: [], known: [], favor: 0, tally: {}, ambitions: {}, banked: 0, swap: null, ai: id >= names.length - ais })),
     pool: [], lost: [], unclaimed: [], world: null, mapSeeds: [], orders: {}, planIndex: 0, clashes: [], log: [], artifacts: [], states: [], legends: [], evilsDefeated: [],
   };
   const rng = rngOf(g);
@@ -37,7 +37,7 @@ export function newGame({ names, ais = 0, rounds = 8, diplomacyMin = 5, planning
 // Fills fields added after a save was made, so older save files still load.
 export function migrate(g) {
   for (const p of g.players) {
-    p.traits ||= []; p.known ||= []; p.favor ||= 0; p.banked ||= 0; p.secrets ||= [];
+    p.traits ||= []; p.known ||= []; p.favor ||= 0; p.tally ||= {}; p.ambitions ||= {}; p.banked ||= 0; p.secrets ||= [];
     p.people ||= { name: p.followers || '', race: '' };
   }
   g.pool ||= []; g.lost ||= [];
@@ -561,6 +561,83 @@ function resolveOrder(g, o, out, rng) {
   }
 }
 
+// ---------- Ambitions ----------
+
+const tally = (g, pid, k, n = 1) => { if (pid === null || pid === undefined) return; const p = g.players[pid]; (p.tally ||= {})[k] = (p.tally[k] || 0) + n; };
+const ownCells = (g, pid) => g.world.cells.filter((c) => c.settlement?.god === pid);
+const peopleCells = (g, pid) => { const w = g.world; const mine = w.peoples.filter((x) => x.god === pid).map((x) => x.id); return w.cells.filter((c) => c.settlement?.god === pid || mine.includes(c.people)); };
+const nearInfernal = (g, c) => c.biome === 'volcanic' || g.world.cells.some((x) => ['volcano', 'chasm', 'rift'].includes(x.feature?.type) && distance(g.world, x.i, c.i) <= 2);
+const onBorder = (g, pid, c) => g.world.cells.some((x) => x.settlement && x.settlement.god !== null && x.settlement.god !== pid && distance(g.world, x.i, c.i) <= 2);
+const T = (k) => (g, pid) => g.players[pid].tally?.[k] || 0;
+// How far a god has come toward each domain's Ambition (data.js, AMBITIONS).
+export const AMBITION_MEASURE = {
+  Arcana: (g, pid) => g.artifacts.filter((a) => a.god === pid && a.hex !== null && !a.lost).length,
+  Chaos: (g, pid) => new Set(ownCells(g, pid).map((c) => c.biome)).size,
+  Commerce: (g, pid) => ownCells(g, pid).filter((c) => c.river || coastal(g.world, c)).length,
+  Darkness: T('taken'),
+  Death: (g, pid) => ownCells(g, pid).filter((c) => [c, ...neighbors(g.world, c.i).map((n) => g.world.cells[n])].some((x) => x.feature?.type === 'ruins')).length,
+  Forge: (g, pid) => ownCells(g, pid).reduce((s, c) => s + c.settlement.fort, 0),
+  Infernal: (g, pid) => ownCells(g, pid).filter((c) => nearInfernal(g, c)).length,
+  Knowledge: (g, pid) => g.players[pid].known.length + g.world.cells.filter((c) => c.feature?.foundBy === pid).length,
+  Life: (g, pid) => peopleCells(g, pid).length,
+  Light: T('foes'),
+  Nature: (g, pid) => peopleCells(g, pid).filter((c) => FOREST.includes(c.biome)).length,
+  Order: (g, pid) => ownCells(g, pid).filter((c) => c.settlement.state !== null && g.states[c.settlement.state]?.god === pid).length,
+  Peace: (g, pid) => pactCount(g, pid),
+  Prophecy: T('foreseen'),
+  Spirit: (g, pid) => g.world.cells.filter((c) => c.landmark?.god === pid).length,
+  Tempest: (g, pid) => ownCells(g, pid).filter((c) => coastal(g.world, c)).length,
+  Time: (g, pid) => ownCells(g, pid).filter((c) => c.settlement.founded <= g.round - 4).length,
+  Trickery: T('stolen'),
+  Twilight: (g, pid) => ownCells(g, pid).filter((c) => onBorder(g, pid, c)).length,
+  War: T('conquered'),
+};
+
+// Where a god stands on each of its Ambitions: the count now, the steps reached (kept once reached) and the next target.
+export function ambitions(g, pid) {
+  const p = g.players[pid];
+  return p.domains.map((d) => {
+    const a = AMBITIONS[d];
+    const now = AMBITION_MEASURE[d](g, pid);
+    const reached = Math.max(p.ambitions?.[d] || 0, a.steps.filter((t) => now >= t).length);
+    return { domain: d, ...a, now, reached, next: a.steps[reached] ?? null };
+  });
+}
+
+function checkAmbitions(g, out) {
+  for (const p of g.players) for (const a of ambitions(g, p.id)) {
+    const was = p.ambitions[a.domain] || 0;
+    if (a.reached <= was) continue;
+    p.ambitions[a.domain] = a.reached;
+    out(`${godName(g, p.id)} reaches step ${a.reached} of 3 of the ${a.domain} Ambition, ${a.name} (${a.text.toLowerCase()}: ${a.steps[a.reached - 1]}). +${(a.reached - was) * AMBITION_POWER} Divine Power.`, 'ambition');
+  }
+}
+
+// What an order would bring if it works: the change in Divine Power now (Ambition steps included) and in each Ambition.
+// It plays the order on a copy of the game, assuming an attack wins and any roll goes its way.
+export function previewOrder(g, pid, type, hex, detail = '') {
+  const h = structuredClone(g);
+  const rng = makeRng(1);
+  const none = () => {};
+  const before = ambitions(h, pid);
+  const power0 = scores(h)[pid].power;
+  try {
+    const cell = h.world.cells[hex];
+    if (type === 'attack' || type === 'warhost') {
+      if (isBeast(cell)) beastFalls(h, hex, [{ pid, v: 99 }], none, '');
+      else if (cell.settlement && cell.settlement.god !== pid) { tally(h, pid, 'conquered'); if (cell.settlement.god !== null) { h.players[pid].favor++; h.players[cell.settlement.god].favor--; } cell.settlement.fort = 0; transfer(h, hex, pid); }
+    } else if (['corrupt', 'steal'].includes(type)) {
+      if (type === 'corrupt') transfer(h, hex, pid); else stealArtifact(h, hex, pid, none, '');
+    } else resolveOrder(h, { type, hex, detail, pid, cost: 1 }, none, rng);
+  } catch { return null; }
+  const after = ambitions(h, pid);
+  const steps = after.reduce((s, a, k) => s + Math.max(0, a.reached - before[k].reached), 0);
+  return {
+    power: scores(h)[pid].power - power0 + steps * AMBITION_POWER,
+    ambitions: after.map((a, k) => ({ domain: a.domain, name: a.name, text: a.text, from: before[k].now, to: a.now, next: before[k].next, step: a.reached > before[k].reached })),
+  };
+}
+
 export const LEGEND_TEXT = {
   hero: 'Each round the hero fights the nearest evil, monster or would-be god within 3 hexes, or trains the walls.',
   builder: 'Each round the builder adds a wall and founds a new town nearby.',
@@ -695,6 +772,7 @@ function resolveAttack(g, a, out, rng) {
     return;
   }
   out(`${name} conquers ${target} ${s.name} (${atk} vs ${def}).${war}`, 'war');
+  tally(g, a.pid, 'conquered');
   if (s.god !== null) { g.players[a.pid].favor++; g.players[s.god].favor--; out(`${name} takes 1 Divine Power from ${godName(g, s.god)} in the conquest.`); }
   s.fort = 0;
   for (const l of g.legends.filter((x) => x.alive && x.hex === a.hex)) { l.alive = false; out(`The ${l.kind} ${l.name} falls with ${s.name}.`, 'legend'); }
@@ -710,7 +788,8 @@ function transfer(g, hex, to, out) {
     if (s.capital) collapseState(g, st, out || (() => {}));
     else { for (const c of w.cells) if (c.state === st.id && distance(w, c.i, hex) <= 1 && !c.settlement?.capital) c.state = null; }
   }
-  for (const art of g.artifacts.filter((x) => x.hex === hex && x.god !== to)) { art.god = to; if (out && to !== null) out(`${godName(g, to)} captures ${art.name}.`, 'war'); }
+  if (to !== null && s.god !== null && s.god !== to) tally(g, to, 'taken');
+  for (const art of g.artifacts.filter((x) => x.hex === hex && x.god !== to)) { if (to !== null) tally(g, to, 'stolen'); art.god = to; if (out && to !== null) out(`${godName(g, to)} captures ${art.name}.`, 'war'); }
   s.god = to; s.state = null; s.capital = false;
   if (to !== null) joinNearbyState(g, hex, to);
 }
@@ -721,6 +800,7 @@ function stealArtifact(g, hex, pid, out, how) {
   const home = w.cells.filter((c) => c.settlement?.god === pid).sort((a, b) => distance(w, a.i, hex) - distance(w, b.i, hex))[0];
   if (!art || !home) return;
   art.god = pid; art.hex = home.i;
+  tally(g, pid, 'stolen');
   if (art.effect === 'orb') placeOrb(g, home.i);
   out(`${how} ${art.name} from ${w.cells[hex].settlement.name}, carrying it to ${home.settlement.name}.`, 'artifact');
 }
@@ -751,7 +831,8 @@ function beastFalls(g, hex, rolls, out, text) {
   const cell = w.cells[hex];
   const f = cell.feature;
   for (const pid of new Set(rolls.map((r) => r.pid))) {
-    if (has(g, pid, 'Light')) { g.players[pid].favor += 2; out(`${godName(g, pid)}'s light drives back the dark (+2 Divine Power).`); }
+    tally(g, pid, 'foes');
+    if (has(g, pid, 'Light')) { g.players[pid].favor++; out(`${godName(g, pid)}'s light drives back the dark (+1 Divine Power).`); }
     if (has(g, pid, 'Twilight')) { g.players[pid].favor++; out(`${godName(g, pid)} guards the threshold (+1 Divine Power).`); }
   }
   if (f.type === 'rift') {
@@ -941,6 +1022,7 @@ function endOfRound(g, out, rng) {
     const always = has(g, c.settlement.god, 'Life') || trait(g, c.settlement.god, 'fertile');
     if (n && (always || rng.next() < 0.5)) n.people = c.settlement.people;
   }
+  checkAmbitions(g, out);
   if (!g.rounds || g.round < g.rounds) rollOmen(g, rng);
 }
 
@@ -984,7 +1066,7 @@ function legendsAct(g, out, rng) {
         const atk = attackRoll(g, l.god, prey.i, 1, rng);
         const def = rng.die(6) + defense(g, prey.i);
         if (ps.god !== null) (g.grudges ||= []).push({ by: l.god, on: ps.god, round: g.round });
-        if (atk > def && ps.sanctuary !== g.round) { out(`The tyrant ${l.name} marches on ${ps.name} (${atk} vs ${def}) and takes it for ${name}.`, 'legend'); ps.fort = 0; transfer(g, prey.i, l.god, out); }
+        if (atk > def && ps.sanctuary !== g.round) { tally(g, l.god, 'conquered'); out(`The tyrant ${l.name} marches on ${ps.name} (${atk} vs ${def}) and takes it for ${name}.`, 'legend'); ps.fort = 0; transfer(g, prey.i, l.god, out); }
         else out(`The tyrant ${l.name} marches on ${ps.name} (${atk} vs ${def}) and is driven back.`, 'legend');
       } else out(`The tyrant ${l.name} drills the armies of ${s.name}.`, 'legend');
     }
@@ -1152,7 +1234,7 @@ export function rollEvent(g) {
   log(g, `Event: ${EVENTS[id].name} at ${hexLabel(w, hex)}.`, 'event');
   const struck = w.cells.filter((c) => c.settlement && c.settlement.god !== null && distance(w, c.i, hex) <= 1).map((c) => c.settlement.god);
   applyEvent(g, id, w.cells[hex], out, rng);
-  for (const p of g.players.filter((q) => has(g, q.id, 'Prophecy') && struck.some((x) => x !== q.id))) { p.favor++; out(`${godName(g, p.id)} foresaw it (+1 Divine Power).`); }
+  for (const p of g.players.filter((q) => has(g, q.id, 'Prophecy') && struck.some((x) => x !== q.id))) { p.favor++; tally(g, p.id, 'foreseen'); out(`${godName(g, p.id)} foresaw it (+1 Divine Power).`); }
   if (unclaimed(g, 'Prophecy') && rng.die(3) === 1) {
     const id2 = rng.pick(EVENT_DECKS[era(g)].filter((x) => x !== id));
     const cell2 = rng.pick(w.cells.filter(isLand));
@@ -1325,10 +1407,11 @@ export function scores(g) {
       + (has(g, pid, 'Infernal') ? mine.filter((c) => c.biome === 'volcanic' || w.cells.some((x) => ['volcano', 'chasm', 'rift'].includes(x.feature?.type) && distance(w, x.i, c.i) <= 2)).length : 0)
       + (trait(g, pid, 'devout') ? Math.floor(settlements / 4) : 0) + ley;
     const faith = Math.floor(followers / 5);
-    const bonus = { trade: trade + markets, domain, faith, favor: p.favor || 0 };
+    const ambition = Object.values(p.ambitions || {}).reduce((s, n) => s + n, 0) * AMBITION_POWER;
+    const bonus = { trade: trade + markets, domain, faith, favor: p.favor || 0, ambition };
     // shortcut: draft point values from PD section 2 and first-guess bonuses; balance after playtests.
     const power = settlements + states.length * stateValue + Math.min(artifacts, ART_FULL) * 2 + Math.max(0, artifacts - ART_FULL) + arts.filter((a) => a.effect === 'crown' && !a.dormant).length + landmarks * landmarkValue
-      + held * 2 + legends * 3 + evils * 3 + thrones * 3 + bonus.trade + bonus.domain + bonus.faith + bonus.favor;
+      + held * 2 + legends * 3 + evils * 3 + thrones * 3 + bonus.trade + bonus.domain + bonus.faith + bonus.favor + ambition;
     return { id: pid, settlements, states: states.length, territory, share: territory / land, artifacts, landmarks, wonders: held, legends, evils, thrones, followers, ...bonus, power };
   });
 }

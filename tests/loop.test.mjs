@@ -106,3 +106,31 @@ test('wild magic never stills artifacts in round 1', () => {
   for (const [k, c] of flat(g).slice(0, 3).entries()) G.addOrder(g, k, 'settle', c.i, `Home ${k}`);
   assert.doesNotMatch(resolve(g), /Wild magic/);
 });
+
+test('an Ambition step scores once reached, and is kept', () => {
+  const g = setup('ambition', [['Spirit', 'Peace']]);
+  const [a, b, c] = flat(g);
+  town(g, 0, a);
+  const base = G.scores(g)[0].power;
+  for (const x of [a, b, c]) x.landmark = { name: 'Stone', god: 0, round: 1 };
+  assert.equal(G.ambitions(g, 0).find((x) => x.domain === 'Spirit').now, 3);
+  assert.match(resolve(g), /step 1 of 3 of the Spirit Ambition/);
+  assert.equal(G.scores(g)[0].ambition, 3);
+  for (const x of [a, b, c]) x.landmark = null;
+  assert.equal(G.scores(g)[0].ambition, 3, 'a step stays reached');
+  assert.ok(G.scores(g)[0].power >= base + 3 - 1);
+});
+
+test('an order preview shows the Divine Power and Ambition progress it would bring, without changing the game', () => {
+  const g = setup('preview', [['Spirit', 'Peace']]);
+  const [a, b] = flat(g);
+  town(g, 0, a);
+  const before = JSON.stringify(g);
+  const r = G.previewOrder(g, 0, 'landmark', b.i, 'Stone');
+  assert.equal(JSON.stringify(g), before);
+  assert.equal(r.power, 1);
+  const spirit = r.ambitions.find((x) => x.domain === 'Spirit');
+  assert.deepEqual([spirit.from, spirit.to], [0, 1]);
+  const foe = town(g, 1, flat(g)[5]);
+  assert.ok(G.previewOrder(g, 0, 'attack', foe.i).power >= 2, 'a won attack takes a settlement and 1 Divine Power');
+});

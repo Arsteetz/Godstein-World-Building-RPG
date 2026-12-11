@@ -2,6 +2,11 @@
 
 Dec 11, 2026 · @Andrew
 
+## What changed with Ambitions
+
+- **Ambitions (section 2):** each domain gives its god a goal in 3 steps, worth 3 Divine Power a step and kept once reached. The god sheet shows how far along each one is, and every order on the planning screen previews the Divine Power and Ambition progress it would bring if it works. With Ambitions, 300 AI test games (10 rounds) give every domain a win rate between 9% and 28%.
+- **Light** now gains 1 Divine Power, not 2, for each foe it helps bring down, because it ran away in long games.
+
 ## What changed in the core-loop update
 
 Playtests and 300 AI test games showed random losses with no counterplay, features that did nothing, and win rates by domain from 4% to 44%. This update fixes those; with it, the same 300 AI games give every domain a win rate between 10% and 28%.
@@ -79,7 +84,38 @@ A full game runs 4 to 6 hours and is played to a finish in one sitting.
 - **Dominance (built):** a god whose states cover a quarter of the world's land wins at once.
 - **Divine Power (built):** otherwise, the god with the most Divine Power after the last round wins.
 - **The god above all gods (endless mode only):** the first god to reach 60 Divine Power wins.
-- **Faith, legacy and secret goals (not built yet):** followers already count toward Divine Power through faith, and artifacts, wonders and legends through their points. Separate win paths for them, and a secret goal for each god based on its domains, are still to design.
+- **Faith, legacy and secret goals (not built yet):** followers already count toward Divine Power through faith, and artifacts, wonders and legends through their points. Separate win paths for them, and secret goals, are still to design. Ambitions (below) are public goals for each god based on its domains.
+
+### Ambitions (as built)
+
+Each domain a god holds gives it an Ambition: one thing to grow, in 3 steps. A god scores **3 Divine Power for each step** it reaches, checked at the end of every round, and keeps a step once reached even if it later loses ground. A claimed third domain brings its Ambition too. Ambitions are open: they tell each player, and their rivals, what that god is playing for.
+
+**Each round, in short:** read the omen and the threats on the map, check how far each Ambition has come, talk, then spend 3 actions on what moves an Ambition or protects it. On the planning screen, every order shows what it would bring if it works, for example "If it works: +2 Divine Power now · Commerce Ambition 4 → 5 (next step at 5), a step reached".
+
+| Domain | Ambition | Steps |
+| --- | --- | --- |
+| Arcana | **Hoard of wonders:** Hold artifacts | 1, 2, 4 |
+| Chaos | **Many lands:** Hold settlements in different biomes | 2, 3, 4 |
+| Commerce | **Ports and rivers:** Hold settlements on a coast or river | 5, 8, 12 |
+| Darkness | **Shadow's reach:** Take settlements from other gods, by any means | 1, 2, 3 |
+| Death | **City of the dead:** Hold settlements on or next to ruins | 1, 2, 4 |
+| Forge | **Walls of stone:** Have walls across your settlements | 5, 10, 15 |
+| Infernal | **Fire below:** Hold settlements on volcanic land or within 2 hexes of a volcano, chasm or rift | 1, 2, 4 |
+| Knowledge | **Keeper of secrets:** Learn secrets or discover wonders | 2, 5, 8 |
+| Life | **Fill the world:** Have hexes where your peoples live | 25, 45, 70 |
+| Light | **Drive back the dark:** Bring down evils, monsters, rifts or would-be gods | 1, 2, 4 |
+| Nature | **Wild places:** Have forest, taiga, jungle or swamp hexes where your peoples live | 10, 20, 30 |
+| Order | **Rule of law:** Hold settlements inside your states | 3, 6, 10 |
+| Peace | **Web of peace:** Hold pacts with other gods | 2, 3, 4 |
+| Prophecy | **Fate foretold:** Foresee events that strike other gods | 2, 4, 7 |
+| Spirit | **Sacred places:** Raise landmarks | 3, 5, 8 |
+| Tempest | **Lords of the shore:** Hold coastal settlements | 4, 7, 10 |
+| Time | **Old cities:** Hold settlements founded 4 or more rounds ago | 4, 7, 10 |
+| Trickery | **Light fingers:** Steal or capture artifacts | 1, 2, 3 |
+| Twilight | **Hold the border:** Hold settlements within 2 hexes of another god's | 1, 3, 5 |
+| War | **Conqueror:** Conquer settlements by attack | 1, 3, 5 |
+
+The step targets are first guesses, tuned so that AI gods of every domain reach about 1 to 2 steps of each Ambition in a 10-round game.
 
 ### Divine Power (draft values, as built)
 
@@ -93,6 +129,7 @@ A full game runs 4 to 6 hours and is played to a finish in one sitting.
 | Legend raised | 3 each, living or dead |
 | Ancient evil sealed | 3 for each god who fought in the winning strike |
 | Throne claimed (a third domain) | 3 |
+| Ambition step reached | 3 each, kept once reached |
 | Pacts | 1 per pact (+1 for Merchant clans, +1 for Golden scales); none while Commerce is unclaimed |
 | Markets | 1 per market, +1 for each other settlement within 2 hexes, up to 3; none while Commerce is unclaimed |
 | Faith | 1 for every 5 hexes your people live in |
@@ -186,7 +223,7 @@ Each domain has a **passive**, a **unique action** (1 action, only for a god who
 | ♆ Infernal | Fire below, pacts and demons | +1 Divine Power for each of your settlements on volcanic land or within 2 hexes of a volcano, chasm or rift. Binds a rift next to its settlement (section 7). | **Strike a dark bargain:** a settlement within 3 hexes of yours (not a capital) turns to you at once, for 1 Divine Power. | The pit is unguarded: every open planar rift spews a demon horde beside it each round. |
 | ❦ Knowledge | Lore, secrets and discovery | Your settlements uncover wonders, ruins and thrones within 1 hex. | **Seek lore:** learn in secret where the 2 nearest hidden wonders, thrones or evils lie, and explore ruins in the hex. | Secrets stay buried: prophets fall silent. |
 | ❀ Life | Birth, growth and healing | Your peoples spread every round, and plague never razes your settlements. | **Bloom:** your people fill every free land hex around your settlement, and it gains a wall. | Peoples grow slowly: spawning a people costs 1 extra action. |
-| ☀ Light | Sun, truth and revelation | +2 to attacks on evils, monsters, rifts, would-be gods and gods of Darkness, Death or Infernal. +2 Divine Power for each of those foes it helps bring down. | **Dawn:** reveal every hidden wonder, ruin, throne and evil within 3 hexes, to everyone. | The world lies in shadow: settlements of Darkness, Death and Infernal gods get +1 defense. |
+| ☀ Light | Sun, truth and revelation | +2 to attacks on evils, monsters, rifts, would-be gods and gods of Darkness, Death or Infernal. +1 Divine Power for each of those foes it helps bring down. | **Dawn:** reveal every hidden wonder, ruin, throne and evil within 3 hexes, to everyone. | The world lies in shadow: settlements of Darkness, Death and Infernal gods get +1 defense. |
 | ❧ Nature | Wild lands, beasts and the shape of the world | You pick the world. Your settlements in forest, taiga, jungle and swamp get +1 defense; settling jungle costs no extra. +1 Divine Power for every 4 forest, taiga, jungle or swamp hexes its peoples live in. | **Loose the beasts:** a beast lair rises on empty land and batters settlements that aren't yours (see lairs in section 7). | Terrain is wild: a beast lair appears in the wilds each round (2 to 3 hexes from the nearest town). |
 | ⚜ Order | Law, oaths and pacts | Each of your states is worth 2 more Divine Power. | **Proclaim the law:** a state claims all land within 2 hexes of your settlement. | No law binds the gods: even gods sworn to keep pacts may break them (on a 6). |
 | ☮ Peace | Harmony, treaties and rest | Your settlements get +1 defense for each pact you hold (up to +2). | **Broker a peace:** swear a pact at once with the god of a settlement; you both gain 1 Divine Power. | Every other round starts with a border clash: two gods' nearest settlements skirmish, and the loser loses a wall (or 1 Divine Power). |

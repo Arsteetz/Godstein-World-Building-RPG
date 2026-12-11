@@ -1,7 +1,7 @@
 // The web player UI: lobby, domain draft, map vote, round loop and export. Hot-seat: one device is passed around.
 import * as G from './game.js';
 import * as AI from './ai.js';
-import { ALIGNMENTS, GOD_TERRAINS, ACTIONS, BIOMES, RELIEF, UNCLAIMED_EFFECTS, LEGEND_KINDS, DOMAIN_INFO, DOMAIN_POWERS, PEOPLE_TRAITS, PEOPLE_TRAIT_COUNT,
+import { AMBITIONS, AMBITION_POWER, ALIGNMENTS, GOD_TERRAINS, ACTIONS, BIOMES, RELIEF, UNCLAIMED_EFFECTS, LEGEND_KINDS, DOMAIN_INFO, DOMAIN_POWERS, PEOPLE_TRAITS, PEOPLE_TRAIT_COUNT,
   ARTIFACT_EFFECTS, RACES, choicesFor } from './data.js';
 import { renderMap, describeHex, hexFacts, MAP_KEY } from './map.js';
 import { hexLabel } from './world.js';
@@ -191,7 +191,7 @@ function curtain(name, what, onGo) {
 // ---------- Domain draft and god sheet ----------
 
 const domainCard = (d, input) => `<label class="domain">${input}<span class="sigil" aria-hidden="true">${DOMAIN_INFO[d]?.[0] || '✦'}</span><span class="dname">${esc(d)}</span><span class="dline">${esc(DOMAIN_INFO[d]?.[1] || '')}</span>
-  <span class="dpower"><strong>Passive:</strong> ${esc(DOMAIN_POWERS[d].passive)}<br><strong>${esc(ACTIONS[DOMAIN_POWERS[d].action].name)}:</strong> ${esc(ACTIONS[DOMAIN_POWERS[d].action].help)}</span></label>`;
+  <span class="dpower"><strong>Ambition:</strong> ${esc(AMBITIONS[d].text)}: ${AMBITIONS[d].steps.join(', then ')} (+${AMBITION_POWER} Divine Power a step)<br><strong>Passive:</strong> ${esc(DOMAIN_POWERS[d].passive)}<br><strong>${esc(ACTIONS[DOMAIN_POWERS[d].action].name)}:</strong> ${esc(ACTIONS[DOMAIN_POWERS[d].action].help)}</span></label>`;
 
 // Step 1: keep 2 of 3 cards. The discards form a shared pool.
 function renderDraft() {
@@ -481,6 +481,7 @@ function planningPanel() {
   const traits = p.traits.map((t) => PEOPLE_TRAITS[t]?.name).filter(Boolean);
   return `<h2>${chip(p)} ${esc(p.godName)}: plan in secret</h2>
     <p class="hint">${esc(p.name)} · Domains: <strong>${p.domains.map(esc).join(' & ')}</strong> · Strongest ${esc(p.strong)}, weakest ${esc(p.weak)}${p.chosen ? ` · Chosen people: ${esc(g.world.peoples.find((x) => x.id === p.chosen)?.name)}` : ''}${traits.length ? ` (${traits.map(esc).join(', ')})` : ''}</p>
+    <section class="ambitions" aria-label="Your Ambitions"><h3>Your Ambitions</h3><ul>${G.ambitions(g, pid).map((a) => `<li><strong>${esc(a.domain)}: ${esc(a.name)}.</strong> ${esc(a.text)}: <strong>${a.now}</strong>${a.next !== null ? ` of ${a.next} for the next step` : ', every step reached'}. <span class="hint">Steps ${a.steps.join(' / ')}, reached ${a.reached} of 3, +${AMBITION_POWER} Divine Power each.</span></li>`).join('')}</ul></section>
     <details><summary>Your powers</summary><ul class="powers">${p.domains.map((d) => `<li><strong>${esc(d)}.</strong> ${esc(DOMAIN_POWERS[d].passive)} <em>${esc(ACTIONS[DOMAIN_POWERS[d].action].name)}:</em> ${esc(ACTIONS[DOMAIN_POWERS[d].action].help)}</li>`).join('')}
       ${p.traits.map((t) => `<li><strong>${esc(PEOPLE_TRAITS[t].name)}.</strong> ${esc(PEOPLE_TRAITS[t].text)}</li>`).join('')}</ul></details>
     ${p.secrets.length ? `<details open><summary>Your secrets</summary><ul>${p.secrets.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></details>` : ''}
@@ -492,6 +493,7 @@ function planningPanel() {
       <p>Order at <strong>${hexLabel(g.world, sel)}</strong></p>
       <label>Action <select name="type" id="otype">${G.actionsFor(g, pid).map((k) => { const a = ACTIONS[k]; const err = G.checkOrder(g, pid, k, sel); return `<option value="${k}" ${err ? 'disabled' : ''} title="${esc(err || a.help)}">${esc(a.name)}${a.domain ? ` [${esc(a.domain)}]` : ''} (${G.actionCost(g, pid, k, sel)})${err ? ' — not here' : ''}</option>`; }).join('')}</select></label>
       <p class="hint" id="ohelp"></p>
+      <p class="hint" id="opreview" aria-live="polite"></p>
       <label id="odetail">Name or details <input name="detail" maxlength="200"></label>
       <label id="oshape" hidden>Shape into <select name="shape">${shapeOpts}</select></label>
       <label id="olegend" hidden>Kind <select name="kind">${LEGEND_KINDS.map((k) => `<option>${k}</option>`).join('')}</select></label>
@@ -539,6 +541,7 @@ function bindPhase() {
   const sync = () => {
     const t = type.value;
     document.getElementById('ohelp').textContent = ACTIONS[t]?.help || 'You have no actions left for this hex.';
+    document.getElementById('opreview').textContent = t ? previewText(G.previewOrder(g, g.planIndex, t, ui.selected)) : '';
     document.getElementById('oshape').hidden = t !== 'shape';
     document.getElementById('olegend').hidden = t !== 'legend';
     document.getElementById('oeffect').hidden = t !== 'artifact';
@@ -559,12 +562,20 @@ function bindPhase() {
   };
 }
 
+// What an order brings if it works, in Divine Power and Ambition progress.
+function previewText(r) {
+  if (!r) return '';
+  const moves = r.ambitions.filter((a) => a.to !== a.from).map((a) => `${a.domain} Ambition ${a.from} → ${a.to}${a.next !== null ? ` (next step at ${a.next})` : ''}${a.step ? ', a step reached' : ''}`);
+  const power = r.power ? `${r.power > 0 ? '+' : ''}${r.power} Divine Power now` : 'no Divine Power now';
+  return `If it works: ${[power, ...moves].join(' · ')}.${!r.power && !moves.length ? ' It may still pay off later, or guard what you have.' : ''}`;
+}
+
 function scoreboard() {
   const s = G.scores(g);
   const top = Math.max(1, ...g.players.map((p) => s[p.id].power));
-  return `<section class="card tight"><h3>Divine Power</h3><table class="scores"><thead><tr><th scope="col">God</th><th scope="col">Power</th><th scope="col">Settl.</th><th scope="col">States</th><th scope="col">Legacy</th><th scope="col">Land</th></tr></thead><tbody>
-    ${g.players.map((p) => { const x = s[p.id]; const legacy = `${x.artifacts} artifacts, ${x.legends} legends, ${x.wonders} wonders, ${x.evils} evils fought down, ${x.thrones} thrones claimed; bonus power: trade ${x.trade}, domains ${x.domain}, faith ${x.faith}, favor ${x.favor}`;
-      return `<tr><th scope="row">${chip(p)} ${esc(p.godName)}</th><td><span class="bar" style="--c:${p.color};--w:${(x.power / top) * 100}%">${x.power}</span></td><td>${x.settlements}</td><td>${x.states}</td><td title="${esc(legacy)}">${x.artifacts + x.legends + x.wonders + x.evils + x.thrones}</td><td>${Math.round(x.share * 100)}%</td></tr>`; }).join('')}
+  return `<section class="card tight"><h3>Divine Power</h3><table class="scores"><thead><tr><th scope="col">God</th><th scope="col">Power</th><th scope="col">Settl.</th><th scope="col">States</th><th scope="col" title="Divine Power from Ambition steps">Amb.</th><th scope="col">Legacy</th><th scope="col">Land</th></tr></thead><tbody>
+    ${g.players.map((p) => { const x = s[p.id]; const legacy = `${x.artifacts} artifacts, ${x.legends} legends, ${x.wonders} wonders, ${x.evils} evils fought down, ${x.thrones} thrones claimed; bonus power: Ambitions ${x.ambition}, trade ${x.trade}, domains ${x.domain}, faith ${x.faith}, favor ${x.favor}`;
+      return `<tr><th scope="row">${chip(p)} ${esc(p.godName)}</th><td><span class="bar" style="--c:${p.color};--w:${(x.power / top) * 100}%">${x.power}</span></td><td>${x.settlements}</td><td>${x.states}</td><td>${x.ambition}</td><td title="${esc(legacy)}">${x.artifacts + x.legends + x.wonders + x.evils + x.thrones}</td><td>${Math.round(x.share * 100)}%</td></tr>`; }).join('')}
     </tbody></table><p class="hint">A god whose states hold 25% of the land wins by dominance. Legacy counts artifacts, legends, wonders, evils fought down and thrones claimed (point at it for the full breakdown).</p></section>`;
 }
 
