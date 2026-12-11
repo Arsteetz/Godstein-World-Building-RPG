@@ -1765,7 +1765,8 @@ function unclaimedEffects(g, out, rng) {
     }
   }
   if (unclaimed(g, 'Moon') && fullMoon(g) && w.cells.filter((c) => c.feature?.type === 'monster' && c.feature.wild).length < 4) {
-    const c = rng.pick(empty().filter((x) => FOREST.includes(x.biome) && w.cells.filter((x) => x.settlement).some((t) => distance(w, t.i, x.i) === 2)));
+    const towns = w.cells.filter((x) => x.settlement);
+    const c = rng.pick(empty().filter((x) => FOREST.includes(x.biome) && towns.some((t) => distance(w, t.i, x.i) === 2)));
     if (c) { c.feature = { type: 'monster', name: 'werebeast lair', wild: true }; out(`Moon is unclaimed: under the full moon, werebeasts make a lair at ${hexLabel(w, c.i)}.`, 'war'); }
   }
   if (unclaimed(g, 'Draconic') && g.round >= 3 && rng.die(6) === 6 && !w.cells.some((c) => c.feature?.name === 'wild dragon')) {
@@ -1986,15 +1987,26 @@ export function scores(g) {
   const w = g.world;
   const land = w.cells.filter(isLand).length;
   const noTrade = unclaimed(g, 'Commerce');
+  // One pass over the map, bucketed by god: the per-god filters below made big games slow.
+  const peopleGod = new Map(w.peoples.map((x) => [x.id, x.god]));
+  const by = g.players.map(() => ({ mine: [], territory: 0, marks: [], followers: 0 }));
+  for (const c of w.cells) {
+    const sg = c.settlement?.god;
+    if (by[sg]) by[sg].mine.push(c);
+    if (c.state !== null && by[g.states[c.state].god]) by[g.states[c.state].god].territory++;
+    if (by[c.landmark?.god]) by[c.landmark.god].marks.push(c);
+    const pg = c.people ? peopleGod.get(c.people) : undefined;
+    if (by[sg]) by[sg].followers++;
+    if (by[pg] && pg !== sg) by[pg].followers++;
+  }
   return g.players.map((p) => {
     const pid = p.id;
-    const mine = w.cells.filter((c) => c.settlement?.god === pid);
+    const { mine, territory, followers } = by[pid];
     const settlements = mine.length;
     const states = g.states.filter((s) => s.god === pid && s.fallen === null);
-    const territory = w.cells.filter((c) => c.state !== null && g.states[c.state].god === pid).length;
     const arts = g.artifacts.filter((a) => a.god === pid && a.hex !== null && !a.lost);
     const artifacts = arts.length;
-    const landmarks = w.cells.filter((c) => c.landmark?.god === pid).length;
+    const landmarks = by[pid].marks.length;
     const held = wonders(g).filter((c) => wonderHolder(g, c) === pid).length;
     const legendPower = g.legends.filter((l) => l.god === pid).reduce((t, l) => t + (l.alive || !unclaimed(g, 'Grave') ? POWER.legend : POWER.deadLegend), 0);
     const legends = g.legends.filter((l) => l.god === pid).length;
@@ -2002,10 +2014,9 @@ export function scores(g) {
     const navel = states.filter((st) => wonderNear(g, pid, 'Navel of the World', st.capital, 3)).length * 2;
     const evils = g.evilsDefeated.filter((e) => e.god === pid).length;
     const thrones = Math.max(0, p.domains.length - 2);
-    const followers = w.cells.filter((c) => c.settlement?.god === pid || (c.people && w.peoples.find((x) => x.id === c.people)?.god === pid)).length;
     const pacts = pactCount(g, pid);
     const landmarkValue = unclaimed(g, 'Spirit') ? 0 : POWER.landmark + (trait(g, pid, 'ancestral') ? 1 : 0);
-    const marks = w.cells.filter((c) => c.landmark?.god === pid).reduce((t, c) => t + landmarkValue + (c.landmark.tomb && artNear(g, pid, 'urn', c.i, 3) ? 1 : 0), 0);
+    const marks = by[pid].marks.reduce((t, c) => t + landmarkValue + (c.landmark.tomb && artNear(g, pid, 'urn', c.i, 3) ? 1 : 0), 0);
     const high = mine.filter((c) => c.relief !== 'lowland').length;
     const stateValue = POWER.state + (has(g, pid, 'Order') ? 2 : 0) + (trait(g, pid, 'lawbound') ? 2 : 0) + (hasArt(g, pid, 'lawcode') ? 1 : 0);
     const markets = noTrade ? 0 : mine.filter((c) => c.settlement.market).reduce((s, c) => s + Math.min(3, 1 + w.cells.filter((x) => x.settlement && x.i !== c.i && distance(w, x.i, c.i) <= 2).length), 0);
