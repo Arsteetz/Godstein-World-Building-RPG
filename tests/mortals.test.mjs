@@ -96,10 +96,10 @@ test('warlike peoples march on weak neighbours with no god\'s word, but not acro
   G.makePact(g, 0, 1);
   let out = '';
   // No god orders anything here, so every prayer goes unanswered: hold Devotion steady so apostasy doesn't free a town.
-  for (let k = 0; k < 8; k++) { b.settlement.fort = 0; delete a.settlement.cult; for (const p of g.players) p.devotion = 5; out += resolve(g); }
+  for (let k = 0; k < 8; k++) { b.settlement.fort = 0; delete a.settlement.cult; delete b.settlement.cult; for (const p of g.players) p.devotion = 5; out += resolve(g); }
   assert.doesNotMatch(out, /With no god's word/);
   G.breakPact(g, 0, 1);
-  for (let k = 0; k < 20 && b.settlement.god === 1; k++) { b.settlement.fort = 0; g.bonds = []; delete a.settlement.cult; for (const p of g.players) p.devotion = 5; out += resolve(g); }
+  for (let k = 0; k < 20 && b.settlement.god === 1; k++) { b.settlement.fort = 0; g.bonds = []; delete a.settlement.cult; delete b.settlement.cult; for (const p of g.players) p.devotion = 5; out += resolve(g); }
   assert.match(out, /With no god's word, the .* march .* on God Bo's \w+/);
   // A Peace god's people never start a war.
   const g2 = setup('peace', [['Peace', 'War'], ['Life', 'Nature'], ['Order', 'Forge']]);

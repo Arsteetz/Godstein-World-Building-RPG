@@ -198,12 +198,20 @@ export function generateWorld(seed, players, held = []) {
     dragon: (c) => neighbors(world, c.i).some((n) => cells[n].feature?.type === 'volcano') || (c.relief === 'mountains' && c.temp < 0.4),
     trickster: (c) => c.river && neighbors(world, c.i).filter((n) => cells[n].river).length >= 2,
     ancestors: (c) => neighbors(world, c.i).some((n) => cells[n].feature?.type === 'ruins'),
+    genie: (c) => c.biome === 'desert',
+    moonpool: (c) => c.river && ['forest', 'taiga'].includes(c.biome),
+    mother: (c) => ['grassland', 'savanna'].includes(c.biome),
+    isle: (c) => neighbors(world, c.i).some((n) => cells[n].water === 'ocean'),
+    mound: (c) => c.relief === 'hills',
+    hive: (c) => c.biome === 'tundra',
+    colossus: (c) => c.relief === 'lowland' && neighbors(world, c.i).some((n) => cells[n].relief === 'mountains'),
+    primordial: (c) => c.biome === 'volcanic',
   };
   let powers = Math.max(1, Math.floor(players / 3));
   for (const kind of rng.shuffle(Object.keys(powerSite))) {
     if (!powers) break;
     const c = free((x) => isLand(x) && powerSite[kind](x))[0];
-    if (c) { c.feature = { type: 'power', kind, name: LESSER_POWERS[kind].title, favor: {}, patron: null }; powers--; }
+    if (c) { c.feature = { type: 'power', kind, name: LESSER_POWERS[kind].titles ? rng.pick(LESSER_POWERS[kind].titles) : LESSER_POWERS[kind].title, favor: {}, patron: null }; powers--; }
   }
 
   for (let l = 0; l < 2; l++) {

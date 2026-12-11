@@ -164,6 +164,8 @@ export function hexFacts(world, i, { players = [], states = [], artifacts = [], 
     rows.push({ svg: FEATURE[f.type] ? swatch('feature', { type: f.type }) : '', head: names[f.type] || f.type, text: notes[f.type] || '' });
   }
   if (c.landmark) rows.push({ svg: swatch('landmark'), head: `Landmark: ${c.landmark.name}`, text: '' });
+  if (c.ore) rows.push({ svg: swatch('relic'), head: 'Star-ore', text: 'The first god to settle here gains 1 Divine Power.' });
+  if (s?.sick) rows.push({ svg: swatch('cult', { color: '#888888' }), head: 'The Shaking Plague', text: 'Loses a wall each round until a Life god holds a settlement within 3 hexes.' });
   for (const a of artifacts.filter((x) => x.hex === i && !x.lost)) {
     const e = ARTIFACT_EFFECTS[a.effect];
     rows.push({ svg: swatch('relic'), head: `Artifact: ${a.name}`, text: `${e ? `${e.name}: ${e.text}` : ''}${a.dormant ? ' (dormant this round)' : ''} Held by ${god(a.god)}.` });
