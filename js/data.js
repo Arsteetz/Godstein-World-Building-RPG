@@ -274,7 +274,11 @@ export const RELIEF = {
   mountains: { name: 'Mountains', defense: 2 },
 };
 
-export const WONDERS = ['Weather Stone', 'Fountain of Youth', 'Healing Gardens', 'Dream Grove', 'Arcane Well'];
+export const WONDERS = ['Weather Stone', 'Fountain of Youth', 'Healing Gardens', 'Dream Grove', 'Arcane Well',
+  'World Tree', 'Mountain at the Center of the World', 'River of the Dead', 'Bridge of Judgment', 'Hidden Kingdom',
+  'Navel of the World', 'Hall of the Fallen', 'Fields of the Blessed', 'Well of Wisdom'];
+// A map gets this many wonders, plus 1 for every 2 gods, drawn from WONDERS. Each stands on its own kind of site (world.js).
+export const WONDER_BASE = 5;
 // Ambitions: each domain's goal in 3 steps. A god scores AMBITION_POWER for every step it reaches, and keeps a step once reached.
 // steps are the counts to reach; the game measures each one (game.js, AMBITION_MEASURE).
 export const AMBITION_POWER = 3;
@@ -318,6 +322,27 @@ export const WONDER_TEXT = {
   'Healing Gardens': 'Plague and the dead spare your settlements within 3 hexes, and those within 2 regain a wall each round (up to 2).',
   'Dream Grove': 'You learn what next round\'s event is and where it strikes.',
   'Arcane Well': 'Your artifacts within 3 hexes never fall dormant, and making an artifact within 3 hexes costs 1 action less.',
+  'World Tree': 'Each round your peoples spread from your settlements within 3 hexes into a free hex beside them. Legends you raise within 2 hexes live 1 round longer.',
+  'Mountain at the Center of the World': 'Your ascension rites within 2 hexes are answered on a 3+, not a 4+.',
+  'River of the Dead': 'You gain 1 Divine Power each time a settlement within 3 hexes is razed.',
+  'Bridge of Judgment': 'A god who breaks a pact loses 2 Divine Power, and you gain 1 (unless you broke it).',
+  'Hidden Kingdom': 'Your settlements within 2 hexes can be attacked only by gods with a settlement within 3 hexes of them.',
+  'Navel of the World': 'Your states whose capital is within 3 hexes are worth 2 more Divine Power, and a state founded there needs 1 settlement fewer.',
+  'Hall of the Fallen': 'Your attacks on hexes within 3 get +1, and you gain 1 Divine Power whenever you lose a settlement within 3 hexes.',
+  'Fields of the Blessed': 'Your legends that died within 3 hexes are worth 1 more Divine Power.',
+  'Well of Wisdom': 'Each round you learn where one hidden thing lies.',
+};
+// Where each wonder's idea comes from. The game uses only the generic names, with no gods or figures from living faiths.
+export const WONDER_LORE = {
+  'World Tree': 'Yggdrasil (Norse), and world trees in many cultures',
+  'Mountain at the Center of the World': 'Mount Meru (Hindu, Buddhist, Jain), Kunlun (Chinese), Hara Berezaiti (Zoroastrian)',
+  'River of the Dead': 'the Sanzu River (Japanese Buddhist), Gjöll (Norse)',
+  'Bridge of Judgment': 'the Chinvat Bridge (Zoroastrian)',
+  'Hidden Kingdom': 'Shambhala (Tibetan Buddhist)',
+  'Navel of the World': 'the omphalos stone (Greek)',
+  'Hall of the Fallen': 'Valhalla (Norse)',
+  'Fields of the Blessed': 'Elysium and the Fortunate Isles (Greek)',
+  'Well of Wisdom': 'Mímisbrunnr (Norse), the Well of Segais (Irish)',
 };
 
 export const ANCIENT_ARTIFACTS = ['the Shattered Crown', 'the Ninth Key', 'a Starmetal Blade', 'the Drowned Bell', 'the Mirror of Ages',

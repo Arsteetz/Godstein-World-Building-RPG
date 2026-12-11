@@ -15,7 +15,7 @@ test('worlds have the features the PD asks for', () => {
     assert.ok(land.length > w.cells.length * 0.3, 'enough land');
     assert.ok(w.cells.some((c) => c.water === 'ocean'));
     assert.ok(land.some((c) => c.relief === 'mountains'));
-    assert.equal(w.cells.filter((c) => c.feature?.type === 'wonder').length, 5);
+    assert.equal(w.cells.filter((c) => c.feature?.type === 'wonder').length, 5 + Math.floor((3 + (s % 4)) / 2), '5 wonders and 1 for every 2 gods');
     assert.ok(w.cells.some((c) => c.feature?.type === 'evil'));
     assert.equal(w.peoples.length, 2);
     // Every river either flows on or ends in water.

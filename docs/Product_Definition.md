@@ -292,7 +292,7 @@ Each domain adds one people trait and one artifact effect to the builders of any
 1. **Map:** the web player generates 3 candidate worlds from random seeds (see Map generation below), and the table can reroll them. If a player holds Nature, that player picks one. If not, the players vote.
 2. **Natural domains** (Light, Darkness, Time, Tempest, Nature, Twilight, Frost and Flame) each push the starting terrain if a player holds them. For example, Tempest makes more sea, Time more mountains, Frost a colder world and Flame a volcano.
 3. **Map tools:** the web player shows the hex map and updates it as orders resolve. For tabletop play without the app, use a hex overlay in a virtual tabletop such as Roll20.
-4. **Hidden sites:** world generation hides 5 wonders, ruins (some holding ancient artifacts) and 1 to 3 sealed ancient evils. Thrones lost in the swap are hidden when the map is chosen.
+4. **Hidden sites:** world generation hides 5 wonders plus 1 for every 2 gods, ruins (some holding ancient artifacts) and 1 to 3 sealed ancient evils. Thrones lost in the swap are hidden when the map is chosen.
 5. **Events:** each era has its own event deck. One event, and where it strikes, is rolled at the start of every round except the first.
 
 ### Map generation (as built)
@@ -341,7 +341,7 @@ If Death is unclaimed, The Dead Walk joins every deck. If Astral is unclaimed, P
 
 ### Wonders
 
-**Starter wonder list:** Weather Stone, Fountain of Youth, Healing Gardens, Dream Grove, Arcane Well. A wonder is hidden until a people settles on it (or next to it, with Knowledge or Loremasters) or a god reveals it, and it works for, and is worth 2 Divine Power to, the god with a settlement on it or next to it, so wonders are worth fighting over.
+**Wonder list:** 14 wonders: the 5 starters (Weather Stone, Fountain of Youth, Healing Gardens, Dream Grove, Arcane Well) and 9 drawn from world myth. A map gets 5 wonders plus 1 for every 2 gods (8 with 6 gods), drawn at random, and each myth wonder stands only on its own kind of site. The game uses generic names only, and the wiki says where each idea comes from. A wonder is hidden until a people settles on it (or next to it, with Knowledge or Loremasters) or a god reveals it, and it works for, and is worth 2 Divine Power to, the god with a settlement on it or next to it, so wonders are worth fighting over.
 
 | Wonder | Effect for the god holding it |
 | --- | --- |
@@ -350,6 +350,15 @@ If Death is unclaimed, The Dead Walk joins every deck. If Astral is unclaimed, P
 | Healing Gardens | Plague and the dead spare its settlements within 3 hexes, and those within 2 regain a wall each round (up to 2). |
 | Dream Grove | It learns what next round's event is and where it strikes. |
 | Arcane Well | Its artifacts within 3 hexes never fall dormant, and making an artifact within 3 hexes costs 1 action less. |
+| World Tree (site: forest; from Yggdrasil (Norse), world trees in many cultures) | Each round its peoples spread from its settlements within 3 hexes into a free hex beside them; legends it raises within 2 hexes live 1 round longer. |
+| Mountain at the Center of the World (site: mountains; from Mount Meru, Kunlun, Hara Berezaiti) | Its ascension rites within 2 hexes are answered on a 3+, not a 4+. |
+| River of the Dead (site: river; from the Sanzu River, Gjöll) | +1 Divine Power each time a settlement within 3 hexes is razed. |
+| Bridge of Judgment (site: any land; from the Chinvat Bridge) | A god who breaks a pact loses 2 Divine Power, and the holder gains 1. |
+| Hidden Kingdom (site: beside mountains; from Shambhala) | Its settlements within 2 hexes can be attacked only by gods with a settlement within 3 hexes of them. |
+| Navel of the World (site: grassland; from the omphalos (Greek)) | Its states whose capital is within 3 hexes are worth 2 more Divine Power, and a state founded there needs 1 settlement fewer. |
+| Hall of the Fallen (site: hills; from Valhalla (Norse)) | Its attacks on hexes within 3 get +1, and it gains 1 Divine Power whenever it loses a settlement within 3 hexes. |
+| Fields of the Blessed (site: grassland or savanna; from Elysium, the Fortunate Isles) | Its legends that died within 3 hexes are worth 1 more Divine Power. |
+| Well of Wisdom (site: beside a lake; from Mímisbrunnr, the Well of Segais) | Each round it learns where one hidden thing lies. |
 
 Knowledge about a wonder can be split between gods: one god learns where it is and another learns what it does, which creates bargaining.
 

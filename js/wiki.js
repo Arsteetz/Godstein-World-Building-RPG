@@ -1,6 +1,6 @@
 // The in-game wiki: every rule a player can look up, built from the rules tables so it changes when they do.
 import { DOMAINS, DOMAIN_INFO, DOMAIN_POWERS, UNCLAIMED_EFFECTS, NATURAL_DOMAINS, PEOPLE_TRAITS, PEOPLE_TRAIT_COUNT, RACES, ARTIFACT_EFFECTS, ANCIENT_ARTIFACTS, VICTORIES, RELIC_TYPES, CURSE_TEXT, CURSE_CHANCE,
-  ANCIENT_EVILS, AMBITIONS, AMBITION_POWER, ACTIONS, MAX_DOMAINS, LEGEND_KINDS, LEGEND_ROUNDS, EVENTS, EVENT_DECKS, WONDERS, WONDER_TEXT, BIOMES, RELIEF,
+  ANCIENT_EVILS, AMBITIONS, AMBITION_POWER, ACTIONS, MAX_DOMAINS, LEGEND_KINDS, LEGEND_ROUNDS, EVENTS, EVENT_DECKS, WONDERS, WONDER_TEXT, WONDER_LORE, BIOMES, RELIEF,
   BUILDINGS, MAX_BUILDINGS, CULT_ROUNDS, RACE_TRAITS, DEEDS, DEVOTION } from './data.js';
 import { MAX_ACTIONS, MAX_HEXES, YEARS_PER_ROUND, ENDLESS_TARGET, LEGEND_TEXT, POWER, ART_FULL } from './game.js';
 import { swatch, FEATURE, FEATURE_NOTE } from './map.js';
@@ -108,7 +108,7 @@ export function wikiSections() {
     ] },
     { id: 'wonders', title: 'Wonders', entries: [
       entry('Finding wonders', p(FEATURE_NOTE.wonder), { svg: feat('wonder') }),
-      ...WONDERS.map((w) => entry(w, p(WONDER_TEXT[w]))),
+      ...WONDERS.map((w) => entry(w, p(`${WONDER_TEXT[w]}${WONDER_LORE[w] ? ` Inspired by ${WONDER_LORE[w]}.` : ''}`))),
     ] },
     { id: 'terrain', title: 'Terrain', entries: [
       ...Object.values(BIOMES).map((b) => entry(b.name, p(`${b.note || (b.water ? 'Water: no settlements.' : '')}${b.defense ? ` Defense +${b.defense}.` : ''}`), { svg: swatch('biome', { color: b.color }) })),

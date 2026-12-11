@@ -137,7 +137,7 @@ let live = 0;
 const fire = (g, pid, t) => { if (live) { g.fired ||= {}; g.fired[t] = (g.fired[t] || 0) + 1; } return true; };
 const playing = (f) => (...a) => { live++; try { return f(...a); } finally { live--; } };
 export const trait = (g, pid, t) => pid !== null && pid !== undefined && ((g.players[pid].traits || []).includes(t) || raceTrait(g.players[pid].people?.race) === t);
-const stateMin = (g, pid) => STATE_MIN - (trait(g, pid, 'founders') ? 1 : 0);
+const stateMin = (g, pid, hex) => STATE_MIN - (trait(g, pid, 'founders') ? 1 : 0) - (wonderNear(g, pid, 'Navel of the World', hex, 3) ? 1 : 0);
 export const coastal = (w, c) => isLand(c) && neighbors(w, c.i).some((n) => w.cells[n].water === 'ocean');
 const DARK = ['Darkness', 'Death', 'Infernal'];
 const isDark = (g, pid) => DARK.some((d) => has(g, pid, d));
@@ -252,7 +252,7 @@ export function checkOrder(g, pid, type, hex) {
       if (!own) return 'Pick one of your own settlements.';
       if (type === 'state' && s.state !== null) return 'This settlement already belongs to a state.';
       if (type === 'inspire' && (s.buildings || []).length >= MAX_BUILDINGS) return `A settlement holds at most ${MAX_BUILDINGS} buildings.`;
-      if (type === 'state' && stateMembers(g, hex, pid).length < stateMin(g, pid)) return `A state needs ${stateMin(g, pid)} or more of your settlements, each within 3 hexes of another.`;
+      if (type === 'state' && stateMembers(g, hex, pid).length < stateMin(g, pid, hex)) return `A state needs ${stateMin(g, pid, hex)} or more of your settlements, each within 3 hexes of another.`;
       break;
     case 'ownstate':
       if (!own || s.state === null) return 'Pick one of your settlements inside a state.';
@@ -263,6 +263,7 @@ export function checkOrder(g, pid, type, hex) {
       break;
     case 'attack':
       if (!attackable(g, pid, cell)) return 'Attack another god\'s or an independent settlement, a monster lair, a would-be god or an awakened evil.';
+      if (cell.settlement && wonderNear(g, cell.settlement.god, 'Hidden Kingdom', hex, 2) && !nearOwn(g, pid, hex, 3)) return 'The Hidden Kingdom hides this settlement: only a god with a settlement within 3 hexes can find it to attack.';
       break;
     case 'shape': case 'land':
       if (!isLand(cell)) return 'Pick a land hex.';
@@ -369,6 +370,12 @@ export function breakPact(g, a, b) {
   g.pacts = g.pacts.filter((x) => !samePact(x, a, b));
   (g.betrayers ||= []).push(a);
   devote(g, a, -1);
+  for (const c of wonders(g, 'Bridge of Judgment')) {
+    const judge = wonderHolder(g, c);
+    if (judge === null || judge === a) continue;
+    g.players[a].favor -= 2; g.players[judge].favor++;
+    log(g, `The Bridge of Judgment weighs ${godName(g, a)}'s broken oath: −2 Divine Power, and ${godName(g, judge)} gains 1.`, 'note');
+  }
 }
 
 // ---------- Resolution ----------
@@ -532,7 +539,7 @@ function resolveOrder(g, o, out, rng) {
       // A legend raised among tribes makes its home in the god's nearest settlement, since legends live and die with their home.
       const home = s?.god === o.pid ? cell : ownCells(g, o.pid).sort((a, b) => distance(w, a.i, o.hex) - distance(w, b.i, o.hex))[0];
       if (!home) { out(`${name}'s legend at ${at} finds no settlement to call home.`); break; }
-      const life = LEGEND_ROUNDS + (trait(g, o.pid, 'longlived') ? 2 : 0) + (trait(g, o.pid, 'elvish') && fire(g, o.pid, 'elvish') ? 1 : 0) + (wonderNear(g, o.pid, 'Fountain of Youth', o.hex, 2) ? 2 : 0);
+      const life = LEGEND_ROUNDS + (trait(g, o.pid, 'longlived') ? 2 : 0) + (trait(g, o.pid, 'elvish') && fire(g, o.pid, 'elvish') ? 1 : 0) + (wonderNear(g, o.pid, 'Fountain of Youth', o.hex, 2) ? 2 : 0) + (wonderNear(g, o.pid, 'World Tree', o.hex, 2) ? 1 : 0);
       g.legends.push({ name: lname, kind: k, god: o.pid, hex: home.i, born: g.round, dies: g.round + life - 1, alive: true }); // it acts this round too
       out(`${/^[aeiou]/.test(k) ? 'An' : 'A'} ${k}, ${lname}, rises among ${name}'s people at ${at}${home === cell ? '' : ` and makes their home in ${home.settlement.name}`}, for ${life} rounds. ${LEGEND_TEXT[k]}`, 'legend');
       break;
@@ -608,8 +615,8 @@ function resolveOrder(g, o, out, rng) {
       const opts = riteDomains(g);
       const d = opts.includes(o.detail) ? o.detail : opts[0];
       if (!d || p.domains.length >= MAX_DOMAINS) { out(`${name}'s ascension rite in ${s.name} finds no throne to climb.`); break; }
-      const roll = rng.die(6);
-      if (roll < RITE_ROLL) { out(`${name}'s ascension rite in ${s.name} goes unanswered (rolled ${roll}; it needs ${RITE_ROLL}+).`, 'throne'); break; }
+      const roll = rng.die(6), need = RITE_ROLL - (wonderNear(g, o.pid, 'Mountain at the Center of the World', o.hex, 2) ? 1 : 0);
+      if (roll < need) { out(`${name}'s ascension rite in ${s.name} goes unanswered (rolled ${roll}; it needs ${need}+).`, 'throne'); break; }
       claimDomain(g, o.pid, d, out, `through an ascension rite in ${s.name}`);
       break;
     }
@@ -948,6 +955,7 @@ function attackRoll(g, pid, hex, strength, rng) {
   if (fullMoon(g)) v += (has(g, pid, 'Moon') ? 2 : 0) + (trait(g, pid, 'werefolk') ? 2 : 0);
   v += (has(g, pid, 'War') ? 1 : 0) + (trait(g, pid, 'warlike') ? 1 : 0) + (trait(g, pid, 'berserkers') ? 2 : 0);
   if (artNear(g, pid, 'banner', hex, 2)) v++;
+  if (wonderNear(g, pid, 'Hall of the Fallen', hex, 3)) v++;
   if (artNear(g, pid, 'warbanner', hex, 3)) v += 2;
   v += relicPower(g, pid, 'weapon', hex, 1) + (isBeast(cell) ? 2 * relicPower(g, pid, 'key', hex, 3) : 0);
   if (w.cells.some((x) => x.settlement?.god === pid && hasBuilding(x, 'camp') && distance(w, x.i, hex) <= 2)) v++;
@@ -1018,6 +1026,7 @@ function transfer(g, hex, to, out) {
   }
   if (to !== null && s.god !== null && s.god !== to) { tally(g, to, 'taken'); s.taken = g.round; }
   if (s.god !== null && s.god !== to) devote(g, s.god, -1);
+  if (s.god !== null && s.god !== to && wonderNear(g, s.god, 'Hall of the Fallen', hex, 3)) { g.players[s.god].favor++; out?.(`The fallen of ${s.name} go to the Hall: ${godName(g, s.god)} gains 1 Divine Power.`, 'note'); }
   for (const art of g.artifacts.filter((x) => x.hex === hex && x.god !== to)) { if (to !== null) tally(g, to, 'stolen'); art.god = to; if (out && to !== null) out(`${godName(g, to)} captures ${art.name}.`, 'war'); }
   s.god = to; s.state = null; s.capital = false;
   if (s.cult && s.cult.god === to) delete s.cult;
@@ -1160,7 +1169,7 @@ function stateMembers(g, hex, pid) {
 function foundState(g, hex, pid, detail, out) {
   const w = g.world;
   const members = stateMembers(g, hex, pid);
-  if (members.length < stateMin(g, pid)) { out(`${godName(g, pid)} tries to found a state at ${w.cells[hex].settlement.name}, but too few settlements stand near it.`); return; }
+  if (members.length < stateMin(g, pid, hex)) { out(`${godName(g, pid)} tries to found a state at ${w.cells[hex].settlement.name}, but too few settlements stand near it.`); return; }
   if (members.length < STATE_MIN) fire(g, pid, 'founders');
   const base = detail || `Realm of ${peopleName(g, w.cells[hex].settlement.people)}`;
   const st = { id: g.states.length, name: g.states.some((x) => x.name === base) ? `${base} of ${w.cells[hex].settlement.name}` : base, god: pid, capital: hex, people: w.cells[hex].settlement.people, founded: g.round, fallen: null };
@@ -1678,6 +1687,21 @@ function wondersAct(g, out) {
     for (const x of mended) x.settlement.fort++;
     if (mended.length) out(`The Healing Gardens mend ${mended.map((x) => x.settlement.name).join(', ')} (+1 wall).`);
   }
+  for (const c of wonders(g, 'World Tree')) {
+    const pid = wonderHolder(g, c);
+    if (pid === null) continue;
+    let n = 0;
+    for (const t of w.cells.filter((x) => x.settlement?.god === pid && distance(w, x.i, c.i) <= 3)) {
+      const spot = neighbors(w, t.i).map((i) => w.cells[i]).find((x) => isLand(x) && !x.settlement && !x.people && !isBeast(x));
+      if (spot) { spot.people = t.settlement.people; n++; }
+    }
+    if (n) out(`The roots of the World Tree carry ${godName(g, pid)}'s peoples into ${n} new hex${n > 1 ? 'es' : ''}.`);
+  }
+  for (const c of wonders(g, 'Well of Wisdom')) {
+    const pid = wonderHolder(g, c);
+    const h = pid === null ? null : hiddenThings(g, pid)[0];
+    if (h) { learn(g, pid, h); out(`${godName(g, pid)} drinks from the Well of Wisdom and learns a secret.`); }
+  }
 }
 
 // An open rift lets things through until a god closes it (attack it) or an Infernal or Arcana god binds it (a settlement next to it).
@@ -1786,6 +1810,7 @@ function razeSettlement(g, hex, text, out, sure = false) {
   out(`${text}; it falls to ruin.`, 'war');
   if (trait(g, q, 'raven') && fire(g, q, 'raven')) { g.players[q].favor++; out(`The Raven Queen takes her due from ${s.name}: ${godName(g, q)} gains 1 Divine Power.`, 'note'); }
   for (const p of g.players.filter((q) => has(g, q.id, 'Death') && nearOwn(g, q.id, hex, 3))) { p.favor++; out(`${godName(g, p.id)} gathers the souls of ${s.name} (+1 Divine Power).`, 'note'); }
+  for (const p of g.players.filter((q) => wonderNear(g, q.id, 'River of the Dead', hex, 3))) { p.favor++; out(`The souls of ${s.name} cross the River of the Dead: ${godName(g, p.id)} gains 1 Divine Power.`, 'note'); }
 }
 
 // ---------- Events ----------
@@ -1970,6 +1995,8 @@ export function scores(g) {
     const held = wonders(g).filter((c) => wonderHolder(g, c) === pid).length;
     const legendPower = g.legends.filter((l) => l.god === pid).reduce((t, l) => t + (l.alive || !unclaimed(g, 'Grave') ? POWER.legend : POWER.deadLegend), 0);
     const legends = g.legends.filter((l) => l.god === pid).length;
+    const blessed = g.legends.filter((l) => l.god === pid && !l.alive && wonderNear(g, pid, 'Fields of the Blessed', l.hex, 3)).length;
+    const navel = states.filter((st) => wonderNear(g, pid, 'Navel of the World', st.capital, 3)).length * 2;
     const evils = g.evilsDefeated.filter((e) => e.god === pid).length;
     const thrones = Math.max(0, p.domains.length - 2);
     const followers = w.cells.filter((c) => c.settlement?.god === pid || (c.people && w.peoples.find((x) => x.id === c.people)?.god === pid)).length;
@@ -2001,7 +2028,7 @@ export function scores(g) {
     const artPower = has(g, pid, 'Draconic') ? artifacts * POWER.artifact : Math.min(artifacts, ART_FULL) * POWER.artifact + Math.max(0, artifacts - ART_FULL);
     const relics = liveArts(g, pid).reduce((t, a) => t + (a.cursed ? 2 : 1) * ((a.type === 'jewel' ? 1 : 0) + (a.type === 'regalia' && w.cells[a.hex].settlement.capital ? 1 : 0)), 0);
     const power = settlements * POWER.settlement + states.length * stateValue + artPower + relics + arts.filter((a) => a.effect === 'crown' && !a.dormant).length + marks
-      + held * POWER.wonder + legendPower + evils * POWER.evil + thrones * POWER.throne + bonus.trade + bonus.domain + bonus.faith + bonus.favor + ambition;
+      + held * POWER.wonder + legendPower + blessed + navel + evils * POWER.evil + thrones * POWER.throne + bonus.trade + bonus.domain + bonus.faith + bonus.favor + ambition;
     return { id: pid, settlements, states: states.length, territory, share: territory / land, artifacts, landmarks, wonders: held, legends, evils, thrones, followers, ...bonus, power };
   });
 }
