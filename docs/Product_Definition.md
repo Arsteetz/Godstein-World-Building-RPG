@@ -2,54 +2,23 @@
 
 Dec 11, 2026 · @Andrew
 
-## What changed with racial traits
-
-- **Every race has a trait of its own (section 5):** the chosen people's race now brings one racial trait, on top of the 2 picked traits. For example, Humans found states with 2 settlements, Dwarves build stronger walls in the hills, and Orcs knock down 2 walls even when repelled. The god sheet shows the trait when you pick a race. The trait also appears on the planning screen, in hover cards, in the wiki and in the export. The traits are small on purpose: with them, 400 AI test games still give every domain a win rate between 8% and 30%.
-
-## What changed with mortal agency
-
-- **Peoples act on their own (section 5):** at the end of every round, with no god's order, peoples raise buildings (castles, temples, magic schools and war camps, each with a game effect), legends rise unbidden from those buildings, cults take root near rival temples, landmarks, prophets and awakened evils, and warlike peoples march on weak neighbours. All of it is written into the chronicle, the map, the hover cards, the map key and the setting export.
-- **Archmage**, a fifth kind of legend: wards its home, reveals what is hidden nearby, founds a magic school, and leaves a staff behind.
-- **Two new actions for every god:** **Inspire your people** raises the building you pick, and **Answer a cult** stamps out a cult in your own town or calls one that worships you to rise in a rival's. AI gods use both.
-- **More legends in AI games:** AI gods of every domain now raise legends now and then, so prophets and builders show up as often as heroes. In 300 AI test games on the 30-domain deck (6 gods, 10 rounds), legends raised went from 132 (no builders, 5 prophets) to about 2,530 (685 builders, 636 prophets, 371 archmagi), and domain win rates run from 8% to 27% (9% to 27% before).
-
-## What changed with the 30-domain deck
-
-- **10 new domains (section 3):** Astral, Blood, Draconic, Earth, Flame, Frost, Grave, Moon, Psychic and Travel. Each has a passive, a unique action, an unclaimed effect, a people trait, an artifact effect, an AI archetype and an Ambition. Grave lays the dead to rest in tombs, where Death raises them. Moon works in phases (full moon on even rounds, new moon on odd ones), where Darkness hides and Twilight guards.
-- **The full draft for up to 10 gods:** with 30 cards, every god draws 3 and keeps 2, and the swap pool works in every game.
-- **More unclaimed domains:** in a 6-god game, 18 of 30 domains start unclaimed, not 8 of 20, so each unclaimed effect is in play more often. The new ones are mostly mild.
-- **Balance pass (from a 400-game run on the Ambitions build):** ascension rites need two artifacts or a living legend and succeed on a 4+ (they had happened 1,476 times in 400 games). Darkness scores each settlement it takes and Trickery each artifact it steals. Corrupt works on walled towns at 1 harder per wall. Twilight scores each border settlement. Chaos scores its spread of biomes. AI gods now use Win hearts and Weather the ages. With these changes, 400 AI test games (6 gods, 10 rounds) give every domain a win rate between 8% and 30%. A follow-up made Blood rites worth 1 Divine Power for 2 tribes, gave Frost +1 defense (not +2) in the cold, and has Flame score 1 for every 6 woodland hexes it burns.
-
-## What changed with Ambitions
-
-- **Ambitions (section 2):** each domain gives its god a goal in 3 steps, worth 3 Divine Power a step and kept once reached. The god sheet shows how far along each one is, and every order on the planning screen previews the Divine Power and Ambition progress it would bring if it works. With Ambitions, 300 AI test games (10 rounds) give every domain a win rate between 9% and 28%.
-- **Light** now gains 1 Divine Power, not 2, for each foe it helps bring down, because it ran away in long games.
-
-## What changed in the core-loop update
-
-Playtests and 300 AI test games showed random losses with no counterplay, features that did nothing, and win rates by domain from 4% to 44%. This update fixes those; with it, the same 300 AI games give every domain a win rate between 10% and 28%.
-
-- **Fairness:** wild magic is rarer, a god's first settlement can't wake an evil, a woken evil strikes from the next round, a signature artifact survives its home being razed, states need 3 settlements, and unclaimed Peace clashes every other round (sections 2, 3, 5, 6 and 7).
-- **Planar rifts and wonders do things:** rifts let demons, peoples or relics through until closed or bound, and each wonder has an effect for the god settled on or next to it (sections 4 and 7).
-- **Balance:** Commerce, Spirit and Order score less from things every god does; Light, Prophecy, Nature, Twilight and Infernal score more from their own play; conquests take 1 Divine Power, repelled attacks still knock down a wall, legends are worth 3, and artifacts past 2 are worth 1 each (sections 2 and 3).
-
 ## What changed since the Dec 10 draft
 
-This version brings the definition in line with the first playable web player (pull requests 1 to 8) and adds the domain reference in section 3.
+This version brings the definition in line with the web player on main (pull requests 1 to 21). Each item points to the section that now holds its rules. Resolved questions (initiative, the end of the Braunstein, how players choose domains, the domain list, how chosen peoples work, and what wonders do) have moved out of section 12 into those sections.
 
-- **Web player built:** a browser-only, hot-seat player that opens straight from a file, with autosave, save files and a setting export (sections 9 and 2).
-- **Solo mode built:** one player against 2 to 5 AI gods, with no timers (section 8).
-- **Codex look and accessibility:** an illuminated-codex layout with the map first, keyboard play, screen-reader support and colour-blind-safe god colours (section 9).
-- **Readable map:** a hover card for every hex, territory washes and a map key of grouped symbol tables (section 9).
-- **God creation in 3 steps:** keep 2 of 3 cards, a secret swap from the pool of discards (shared picks are lost to the world as hidden thrones), then the chosen-people and artifact builders (section 3).
-- **Domains do things:** every domain has a passive, a unique action and an unclaimed effect; the full list is in section 3.
-- **Legends, artifacts, evils and thrones have rules:** legends act each round, every artifact has one effect, gods can attack an awakened evil together, and empty thrones can be claimed three ways (sections 3, 5, 6 and 7).
-- **Endless mode:** a game with no round limit, plus playtest fixes to lairs, civil war and domain actions (sections 2, 4 and 7).
-- **Resolved questions moved out:** initiative, the end of the Braunstein, how players choose domains, the domain list and how chosen peoples work. Their answers now live in the sections they belong to.
+- **Web player (section 9):** browser-only and hot-seat, it opens straight from a file. It has an illuminated-codex look, keyboard and screen-reader support, colour-blind-safe god colours, hover cards and a map key on the map, an in-game wiki, autosave, save files and a setting export.
+- **Modes (sections 2 and 8):** group play for 3 to 10 players, solo against 2 to 9 AI gods with no timers, endless mode with no round limit, and AI Player Mode for batch test games.
+- **God creation (section 3):** draw 3 and keep 2, then a secret swap from the pool of discards (a card two gods reach for is lost to the world as a hidden throne), then the god sheet with the chosen-people and artifact builders. The strongest and weakest terrain fields are gone.
+- **30 domains (section 3):** each has a passive, a unique action, an unclaimed effect, a people trait, an artifact effect, an AI archetype and an Ambition. The 10 new ones are Astral, Blood, Draconic, Earth, Flame, Frost, Grave, Moon, Psychic and Travel.
+- **Ambitions (section 2):** a public 3-step goal for each domain a god holds, worth 3 Divine Power a step, with order previews on the planning screen.
+- **Peoples (section 5):** every race has a trait of its own. Peoples act on their own each round: they raise buildings, legends rise unbidden, cults take root and peoples start wars. The Archmage is a fifth kind of legend.
+- **Thrones, legends, artifacts and threats (sections 3, 5, 6 and 7):** empty thrones can be claimed three ways, legends act every round, every artifact has one effect, wonders have effects, gods fight evils together, and planar rifts stay open until closed or bound.
+- **Fairness and balance (sections 2 and 3):** these come from AI test runs. Wild magic is rarer, a god's first settlement can't wake an evil, a signature artifact survives its home being razed, states need 3 settlements, conquests take 1 Divine Power, and scoring was tuned domain by domain. In 400 AI test games (6 gods, 10 rounds), every domain wins between 8% and 30% of the time (a fair share is about 17%).
+- **Bigger worlds (section 4):** maps are about 50% larger, and they grow with the number of gods.
 
 ## 1. Overview
 
-Godstein is a competitive strategy game for 3 to 6 players, played to the finish in one 4 to 6 hour sitting, like Catan or a Civilization game. It can also be played solo against AI gods. Each player is a god in a fast, diplomacy-heavy war game (a Braunstein) on a generated hex world, shaping peoples, states and history. A browser-based web player, with nothing to install, generates the world and resolves orders. An optional campaign mode carries the finished world into D&D 5e.
+Godstein is a competitive strategy game for 3 to 10 players (it plays best with 3 to 6), played to the finish in one 4 to 6 hour sitting, like Catan or a Civilization game. It can also be played solo against 2 to 9 AI gods. Each player is a god in a fast, diplomacy-heavy war game (a Braunstein) on a generated hex world, shaping peoples, states and history. A browser-based web player, with nothing to install, generates the world and resolves orders. An optional campaign mode carries the finished world into D&D 5e.
 
 **Core promise:** every game produces a TTRPG setting with real, lived-in lore. Its world, peoples, places and history come from what the players did, so a GM can build on it.
 
@@ -73,7 +42,7 @@ These are draft base rules to build on. All numbers are first guesses to tune in
 
 - **Arbiter / DM:** settles conflicts and rolls, keeps the map up to date and runs the random events. In the web player, the app does all of this; a human Arbiter only rules on "something creative" orders.
 - **Players:** each one plays a god. In the optional campaign mode, each also plays a character.
-- **AI gods:** fill seats in solo play (section 8).
+- **AI gods:** fill seats in solo play, and play every seat in AI Player Mode (section 8).
 - **More DMs:** the finished world can support several DMs, each running a region under the same rules.
 
 ## 2. Game flow and victory
@@ -91,7 +60,7 @@ These are draft base rules to build on. All numbers are first guesses to tune in
 A full game runs 4 to 6 hours and is played to a finish in one sitting.
 
 - **Setup (about 30 minutes):** draft domains and fill in short god sheets. Players can write long lore ahead of time if they want, but it isn't required.
-- **Rounds:** the lobby offers 8, 9 or 10 rounds. If Time is unclaimed, the number of rounds is rolled instead (8 to 10). Each round takes 20 to 30 minutes in a group game.
+- **Rounds:** the lobby offers 8, 9 or 10 rounds, or no limit (endless). AI Player Mode takes any number from 0 (endless) to 60. If Time is unclaimed, the age runs 0 to 2 rounds longer than chosen (rolled after the draft; not in endless games). Each round takes 20 to 30 minutes in a group game.
 - **Timers:** group games time diplomacy (5 minutes by default) and planning (3 minutes by default); the lobby can change both or skip timers. Solo games have no timers.
 - **Eras:** the rounds split into early, middle and late thirds. Each era has its own event deck, and the stakes rise as the game goes on.
 - **End:** the game ends after the last round, or at once if a god wins by dominance. Endless games end as described below.
@@ -161,7 +130,7 @@ The step targets are first guesses, tuned so that AI gods of every domain reach 
 | Pacts | 1 per pact (+1 for Merchant clans, +1 for Golden scales); none while Commerce is unclaimed |
 | Markets | 1 per market, +1 for each other settlement within 2 hexes, up to 3; none while Commerce is unclaimed |
 | Faith | 1 for every 5 hexes your people live in, +1 for each temple in your settlements |
-| Domain bonuses | Commerce, Infernal, Arcana, Spirit, Nature, Twilight and some traits (see section 3) |
+| Domain bonuses | Arcana, Chaos, Commerce, Darkness, Earth, Flame, Frost, Infernal, Light, Nature, Prophecy, Psychic, Spirit, Trickery, Twilight, Blood rites, Astral's fallen stars, and some traits, races and artifacts (see sections 3 and 5) |
 | Favor | Won or lost during play: prophets, brokered peace, dark bargains (−1), Death's harvest, border clashes, conquests (+1 to the winner, −1 to the loser), closing a rift (+3), binding a rift (+1 a round), Light, Prophecy and Twilight payoffs (section 3), a throne taken by a god who already holds 3 domains (+3) |
 
 ### Round rules
@@ -255,11 +224,11 @@ Each domain has a **passive**, a **unique action** (1 action, only for a god who
 | ☀ Light | Sun, truth and revelation | +2 to attacks on evils, monsters, rifts, would-be gods and gods of Darkness, Death or Infernal. +1 Divine Power for each evil, monster, rift or would-be god you help bring down. | **Dawn:** Reveal every hidden wonder, ruin, throne and evil within 3 hexes, to everyone. | The world lies in shadow: settlements of Darkness, Death and Infernal gods get +1 defense. |
 | ❧ Nature | Wild lands, beasts and the shape of the world | You pick the world. Your settlements in forest, taiga, jungle and swamp get +1 defense; settling jungle costs no extra. +1 Divine Power for every 4 hexes of forest, taiga, jungle or swamp your peoples live in. | **Loose the beasts:** A beast lair rises here. It batters settlements within 2 hexes that aren't yours, about every other round. | Terrain is wild: a beast lair appears in the wilds each round, and beasts batter settlements within 2 hexes. |
 | ⚜ Order | Law, oaths and pacts | Each of your states is worth 2 more Divine Power. | **Proclaim the law:** The state claims all land within 2 hexes of this settlement. | No law binds the gods: even gods sworn to keep pacts may break them (on a 6). |
-| ☮ Peace | Harmony, treaties and rest | Your settlements get +1 defense for each pact you hold (up to +2). | **Broker a peace:** Swear a pact with this settlement's god at once; you both gain 1 Divine Power. | Every round starts with a border clash: two gods' nearest settlements skirmish, and the loser loses a wall. |
+| ☮ Peace | Harmony, treaties and rest | Your settlements get +1 defense for each pact you hold (up to +2). | **Broker a peace:** Swear a pact with this settlement's god at once; you both gain 1 Divine Power. | Every other round starts with a border clash: two gods' nearest settlements skirmish, and the loser loses a wall (or 1 Divine Power to the winner, if it has none). |
 | ◉ Prophecy | Omens, fate and foresight | You learn what next round's event is and where it strikes. +1 Divine Power each time it strikes another god's settlement. | **Ward against fate:** The next harm from an event, evil, beast or storm to this settlement is turned aside. | Fate runs unchecked: each round has a 1 in 3 chance of a second event. |
 | ❖ Spirit | Souls, ancestors and dreams | +1 Divine Power for every 3 landmarks you raise. | **Win hearts:** A tribe of another people, or an independent settlement, within 2 hexes of yours turns to you. | Souls wander without a shepherd: landmarks earn no Divine Power. |
 | ☈ Tempest | Storms, seas and sky | Your coastal settlements get +1 defense, and your attacks on coastal settlements +1. | **Call a storm:** Every settlement within 1 hex that isn't yours loses a wall; unwalled ones may be razed (6). | Storms rage unbidden: each round a storm batters a coastal settlement. |
-| ⧗ Time | Ages, mountains and memory | Unspent actions are saved for later rounds (up to 3 saved). | **Weather the ages:** A settlement within 3 hexes of yours that isn't yours loses 2 walls. | The world's age is unknown: the number of rounds was rolled. |
+| ⧗ Time | Ages, mountains and memory | Unspent actions are saved for later rounds (up to 3 saved). | **Weather the ages:** A settlement within 3 hexes of yours that isn't yours loses 2 walls. | The world's age is unknown: the age runs 0 to 2 rounds longer than chosen. |
 | ♠ Trickery | Lies, luck and disguise | +2 on clash roll-offs. +1 Divine Power for each artifact you steal or capture. | **Steal an artifact:** Take an artifact from a settlement within 3 hexes of yours on a 3+. No war, no broken pact. | No lies are told: every god's domains are known to all. |
 | ◐ Twilight | Dusk, thresholds and balance | Your settlements with no walls still get +1 defense. +1 Divine Power for each of your settlements within 2 hexes of another god's, and +1 each time one of your settlements holds against an attack, and for each evil, monster, rift or would-be god you help bring down. | **Grant sanctuary:** Any settlement gains 2 walls and can't be taken this round. | No one guards the weak: each round, dusk raiders strike the least-defended settlement. |
 | ⚔ War | Conquest, armies and glory | +1 to all your attacks. | **Muster a warhost:** An attack that counts double. | Conflicts drag on: attacks need 2 actions to take a hex. |
@@ -318,7 +287,7 @@ Each domain adds one people trait and one artifact effect to the builders of any
 ### Setup
 
 1. **Map:** the web player generates 3 candidate worlds from random seeds (see Map generation below), and the table can reroll them. If a player holds Nature, that player picks one. If not, the players vote.
-2. **Natural domains** (Light, Darkness, Time, Tempest, Nature, Twilight) each push the starting terrain if a player holds them. For example, Tempest makes more sea and Time more mountains.
+2. **Natural domains** (Light, Darkness, Time, Tempest, Nature, Twilight, Frost and Flame) each push the starting terrain if a player holds them. For example, Tempest makes more sea, Time more mountains, Frost a colder world and Flame a volcano.
 3. **Map tools:** the web player shows the hex map and updates it as orders resolve. For tabletop play without the app, use a hex overlay in a virtual tabletop such as Roll20.
 4. **Hidden sites:** world generation hides 5 wonders, ruins (some holding ancient artifacts) and 1 to 3 sealed ancient evils. Thrones lost in the swap are hidden when the map is chosen.
 5. **Events:** each era has its own event deck. One event, and where it strikes, is rolled at the start of every round except the first.
@@ -327,7 +296,7 @@ Each domain adds one people trait and one artifact effect to the builders of any
 
 The web player generates a new world on a hex grid for every game. The same seed always makes the same world, so a world can be shared and replayed.
 
-- **Size:** (22 + 4 per god) × (14 + 2 per god) hexes, with at least 3 gods' worth. A first guess to tune.
+- **Size:** (22 + 4 per god) × (14 + 2 per god) hexes, each side then scaled by 1.225 (about 50% more hexes), with at least 3 gods' worth. For example, 3 gods get 42×25 hexes, 6 gods 56×32 and 10 gods 76×42, which keeps about the same land per god. A first guess to tune.
 - **Landmasses:** continents and islands.
 - **Elevation:** mountains, hills and lowlands.
 - **Water:** deep and coastal ocean, lakes, and rivers that run downhill to a lake or the sea.
@@ -338,7 +307,7 @@ The web player generates a new world on a hex grid for every game. The same seed
 
 **Biome and feature effects (as built):** each biome also maps to one of five terrain types (plains, island, swamp, mountain, forest), which AI gods use to pick the land their archetype favors. Defense values add to a settlement's defense roll.
 
-| Biome or feature | God terrain | Effect |
+| Biome or feature | Terrain type | Effect |
 | --- | --- | --- |
 | Grassland, savanna | Plains | Easy to settle |
 | Temperate forest, taiga | Forest | +1 defense; Nature bonus |
@@ -348,7 +317,7 @@ The web player generates a new world on a hex grid for every game. The same seed
 | Tundra | Mountain | +1 defense |
 | Volcanic land | Mountain | +2 defense; Infernal and Forge bonus; eruptions |
 | Hills | Mountain | +1 defense |
-| Mountains | Mountain | +2 defense; can't be settled without Mountainfolk or Shapechangers (or shaping the terrain first) |
+| Mountains | Mountain | +2 defense; can't be settled without Mountainfolk, Shapechangers, Earth or a Travel waystation (or shaping the terrain first) |
 | Coast | Island | Seafarers, Tempest and Commerce bonuses |
 | Ocean, lake | Island | Can't be settled |
 | River | Any | +1 defense; desert on a river settles at the base cost; Commerce bonus |
@@ -365,7 +334,7 @@ The web player generates a new world on a hex grid for every game. The same seed
 | Middle | Plague, Eruption, Civil War, A Godlike Being, Monster Invasion, A Prophet Speaks, Planar Rift, A New People Arises |
 | Late | Cataclysm, The Seals Weaken, A Godlike Being, Civil War, Eruption, Plague, Monster Invasion |
 
-If Death is unclaimed, The Dead Walk joins every deck. Monster hordes and undead hosts make a lair that batters settlements until it is driven out (section 7). Civil War splits the largest state, if it has 4 or more settlements.
+If Death is unclaimed, The Dead Walk joins every deck. If Astral is unclaimed, Planar Rift does, and if Earth is unclaimed, Earthquake does (and each quake knocks a wall from settlements within 1 hex). Monster hordes and undead hosts make a lair that batters settlements until it is driven out (section 7). Civil War splits the largest state, if it has 4 or more settlements.
 
 ### Wonders
 
@@ -499,7 +468,8 @@ AI-controlled gods let the game run with one player. Each AI god plays a strateg
 
 **Modes:**
 
-- **Solo (built):** one player against 2 to 5 AI gods. The web player settles every roll, so nobody has to be the Arbiter, and there are no timers. A "Let the AI plan for me" button makes quick test runs easy.
+- **Solo (built):** one player against 2 to 9 AI gods. The web player settles every roll, so nobody has to be the Arbiter, and there are no timers. A "Let the AI plan for me" button makes quick test runs easy.
+- **AI Player Mode (built, a testing tool):** only AI gods play. Pick 3 to 10 gods, type the number of games (1 to 500) and rounds (0 for endless, up to 60), and add a seed if you like. The report shows each domain's win rate and average Divine Power, how often each order and event happened, the legends, artifact effects, wonders, evils, thrones, buildings, cults and peoples' wars, and which orders or events did nothing (repelled attacks, lost clashes, empty ruins and so on). Every game in the table can be watched phase by phase from its seed, or downloaded as a Markdown log, and the whole report downloads as Markdown. Test games are never autosaved, so they don't overwrite a game in progress.
 - **Mixed (not built yet):** AI gods fill empty seats in a group game.
 
 **AI god setup (as built):** an AI god gets a name, an epithet and a random alignment. It draws 3 cards and keeps 2 at random, keeps them hidden, and in the swap reaches for a pool card that pairs well with its first domain (or, now and then, any card). It builds its chosen people and artifact from its domains' traits and effects, and takes its favored terrain and race from its primary domain.
@@ -526,13 +496,15 @@ The game is browser-only: there is nothing to install, and it plays in any moder
 - **Hot-seat play:** one device passed around the table, with a "pass the device" screen that hides each player's cards and orders. Solo play against AI gods (section 8).
 - **Illuminated codex look:** parchment and ink, with the map first and the god, orders and round beside it.
 - **Readable map:** territory washes in each god's colour, clear markers for settlements, walls, buildings, cults, artifacts, legends, lairs, evils, thrones, wonders and ruins, a **hover card** that says what is on any hex, and a **map key** of grouped symbol tables with a short meaning for each symbol.
-- **Domain powers in the UI:** hover a domain card, or open "Your powers" while planning, to read a domain's passive and action.
-- **Accessible:** playable with a keyboard (arrow keys move over the map, Enter selects), announces hexes to screen readers, uses colour-blind-safe god colours with a letter for each god, and fits a phone screen.
+- **Domain powers in the UI:** hover a domain card, or open "Your powers" while planning, to read a domain's passive and action. The planning screen shows "Your Ambitions" and a preview of what each order would bring.
+- **In-game wiki:** a Wiki button on every screen, mid-game too, opens a searchable guide: how to play, win conditions, actions, domains, races and traits, artifacts, legends, peoples on their own, events, evils and dangers, thrones, wonders and terrain. It is built from the rules tables, so it changes when they do.
+- **Accessible:** playable with a keyboard (arrow keys move over the map, Enter selects), announces hexes to screen readers, uses colour-blind-safe god colours (10, one per god) with a letter for each god, and fits a phone screen.
 - **Autosave and save files:** the game saves in the browser after every step, so a reload doesn't lose it, and a save file can be loaded on another computer.
 
 **Screens:**
 
-- **Lobby:** group or solo, players, AI gods, rounds (8, 9, 10 or no limit) and timers.
+- **Lobby:** the mode (solo, group or AI Player Mode), players (3 to 10) or AI gods (2 to 9), rounds (8, 9, 10 or no limit) and timers.
+- **AI Player Mode report:** the test results, with Watch and Log for each game (section 8).
 - **Draft:** keep 2, the swap pool, then the god sheet with the people and artifact builders.
 - **Map choice:** 3 candidate worlds, with a reroll.
 - **Main game:** the map, your god and powers, the round's event, diplomacy, planning and results.
@@ -543,7 +515,7 @@ The game is browser-only: there is nothing to install, and it plays in any moder
 
 The game's end product is a TTRPG setting a GM can build on. The web player records everything that happens and turns it into a setting:
 
-- **Pantheon:** each god's domains, domain powers, alignment, chosen people and traits, signature artifact, terrain, lore and Divine Power, plus the unclaimed domains and their effects.
+- **Pantheon:** each god's domains, domain powers, alignment, chosen people and traits, signature artifact, Ambitions, lore and Divine Power, plus the unclaimed domains and their effects.
 - **History:** a timeline of every round, in 50-year steps, with its events.
 - **Peoples and states:** origins, states and their fates.
 - **Places:** cities (with the buildings their peoples raised and any cult festering there), wonders, ruins and landmarks, with what happened at each.
@@ -590,10 +562,12 @@ Campaign mode is optional and isn't part of the core game. After a game ends, th
 - **Endless mode:** whether 60 Divine Power is the right target, whether the late-era deck should escalate in very long games, and whether ending the age in a group game should take a vote instead of one player's click.
 - **Ties:** a tiebreaker for equal Divine Power at the end (for example, most settlements, then most thrones).
 - **Victory paths:** whether faith, legacy and per-god secret goals become separate ways to win, and their thresholds.
+- **Long games:** in 20-round AI games, Life and Order fall behind the other domains, and most gods finish every Ambition step, so Ambitions stop separating them. Options include more steps in long or endless games, or step targets that scale with the number of rounds.
 - **Balance:** point values, attack and defense numbers, artifact strength and map size per player count are first guesses to tune in playtests.
-- **Wonders:** what each wonder does beyond its Divine Power, and a longer random-wonders table.
+- **Wonders:** a longer random-wonders table beyond the 5 starter wonders.
 - **Events:** a fuller event table for each era, and what reversed tarot cards would do if the tarot system replaces it.
 - **Council of the Gods:** how the vote and secret commitments work in the web player.
 - **Networked multiplayer:** the architecture comparison in section 9, plus fog of war and AI gods filling seats in a group game.
+- **AI-only test games:** dominance never ends an AI game, and part of each domain's win rate comes from how the AI picks its moves, so balance numbers from AI Player Mode need checking against human playtests.
 - **Campaign mode:** how god results turn into 5e rules (cleric domains, divine intervention, artifacts and wonders in play), and how the Divine Council's voting and rule changes work.
 - **Hidden claims:** whether secret territory claims that all land on the same area need a rule beyond clashes.
