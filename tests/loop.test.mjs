@@ -39,7 +39,7 @@ test('a razed home carries the signature artifact to the god\'s nearest settleme
   const [a, b] = flat(g);
   G.addOrder(g, 0, 'settle', a.i, 'Home');
   resolve(g);
-  town(g, 0, b);
+  town(g, 0, b, 2); // walled, so dusk raiders or lairs can't raze it too
   const relic = g.artifacts.find((x) => x.god === 0);
   assert.equal(relic.hex, a.i);
   a.feature = null;

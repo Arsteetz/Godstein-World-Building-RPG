@@ -1,7 +1,7 @@
 // The web player UI: lobby, domain draft, map vote, round loop and export. Hot-seat: one device is passed around.
 import * as G from './game.js';
 import * as AI from './ai.js';
-import { AMBITIONS, AMBITION_POWER, ALIGNMENTS, GOD_TERRAINS, ACTIONS, BIOMES, RELIEF, UNCLAIMED_EFFECTS, LEGEND_KINDS, DOMAIN_INFO, DOMAIN_POWERS, PEOPLE_TRAITS, PEOPLE_TRAIT_COUNT,
+import { BUILDINGS, AMBITIONS, AMBITION_POWER, ALIGNMENTS, GOD_TERRAINS, ACTIONS, BIOMES, RELIEF, UNCLAIMED_EFFECTS, LEGEND_KINDS, DOMAIN_INFO, DOMAIN_POWERS, PEOPLE_TRAITS, PEOPLE_TRAIT_COUNT,
   ARTIFACT_EFFECTS, RACES, choicesFor } from './data.js';
 import { renderMap, describeHex, hexFacts, MAP_KEY } from './map.js';
 import { hexLabel } from './world.js';
@@ -159,6 +159,7 @@ function renderSim() {
         <li>Artifact effects: ${Object.entries(s.artifacts).sort((a, b) => b[1] - a[1]).map(([k, n]) => `${esc(ARTIFACT_EFFECTS[k]?.name || k)} ${n}`).join(', ') || 'none'}</li>
         <li>Wonders found: ${s.wonders}</li><li>Evils woken: ${s.evilsWoken}, sealed again: ${s.evilsSealed}</li>
         <li>Thrones claimed: ${Object.entries(s.thrones).map(([k, n]) => `${esc(k)} ${n}`).join(', ') || 'none'}</li>
+        <li>Peoples on their own: ${SIM.MORTAL.map(([k]) => `${esc(k.toLowerCase())} ${s.mortal[k] || 0}`).join(', ')}</li>
         <li>Would-be gods: ${s.pretenders.rose} rose, ${s.pretenders.slain} slain, ${s.pretenders.ascended} ascended</li></ul></section>
     </div>
     <h2>Games</h2><p class="hint">Watch a game to step through it round by round, phase by phase. It replays the same game from its seed.</p>
@@ -497,6 +498,7 @@ function planningPanel() {
       <label id="odetail">Name or details <input name="detail" maxlength="200"></label>
       <label id="oshape" hidden>Shape into <select name="shape">${shapeOpts}</select></label>
       <label id="olegend" hidden>Kind <select name="kind">${LEGEND_KINDS.map((k) => `<option>${k}</option>`).join('')}</select></label>
+      <label id="obuild" hidden>Building <select name="build">${Object.entries(BUILDINGS).map(([k, b]) => `<option value="${k}" title="${esc(b.text)}">${esc(b.name)}: ${esc(b.text)}</option>`).join('')}</select></label>
       <label id="oeffect" hidden>Effect <select name="effect">${effects}</select></label>
       <label id="orite" hidden>Domain to claim <select name="rite">${rites}</select></label>
       <p class="error" id="err" role="alert"></p>
@@ -545,6 +547,7 @@ function bindPhase() {
     document.getElementById('oshape').hidden = t !== 'shape';
     document.getElementById('olegend').hidden = t !== 'legend';
     document.getElementById('oeffect').hidden = t !== 'artifact';
+    document.getElementById('obuild').hidden = t !== 'inspire';
     document.getElementById('orite').hidden = t !== 'ascend';
     document.getElementById('odetail').hidden = !['settle', 'spawn', 'landmark', 'state', 'artifact', 'legend', 'raise', 'custom'].includes(t);
   };
@@ -554,7 +557,7 @@ function bindPhase() {
     const f = new FormData(form);
     const t = f.get('type');
     if (!t) return;
-    const detail = t === 'shape' ? f.get('shape') : t === 'legend' ? `${f.get('kind')}: ${f.get('detail')}` : t === 'artifact' ? `${f.get('effect')}|${f.get('detail')}` : t === 'ascend' ? f.get('rite') : f.get('detail');
+    const detail = t === 'shape' ? f.get('shape') : t === 'legend' ? `${f.get('kind')}: ${f.get('detail')}` : t === 'artifact' ? `${f.get('effect')}|${f.get('detail')}` : t === 'ascend' ? f.get('rite') : t === 'inspire' ? f.get('build') : f.get('detail');
     const err = G.addOrder(g, g.planIndex, t, ui.selected, detail);
     if (err) { document.getElementById('err').textContent = err; return; }
     render();

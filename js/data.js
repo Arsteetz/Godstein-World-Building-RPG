@@ -212,7 +212,9 @@ export const ACTIONS = {
   landmark: { name: 'Create a landmark', help: 'Raise a named landmark in a hex (1 Divine Power).' },
   state: { name: 'Found a state', help: 'Unite 3 or more of your settlements within reach of each other into a state with a border; this hex is its capital.' },
   artifact: { name: 'Make an artifact', help: 'Craft an artifact with one effect in one of your settlements.' },
-  legend: { name: 'Raise a legend', help: 'A hero (fights evils and monsters), builder (walls and new towns), prophet (wins tribes, +1 power a round) or tyrant (+2 to nearby attacks, conquers, may rebel) rises among your people for 3 rounds.' },
+  legend: { name: 'Raise a legend', help: 'A hero (fights evils and monsters), builder (walls and new towns), prophet (wins tribes, +1 power a round), archmage (wards its home, reveals secrets, founds a magic school) or tyrant (+2 to nearby attacks, conquers, may rebel) rises among your people for 3 rounds.' },
+  inspire: { target: 'own', name: 'Inspire your people', help: 'Your people raise the building you choose in this settlement (2 at most per settlement): a castle, temple, magic school or war camp.' },
+  cult: { target: 'cult', name: 'Answer a cult', help: 'In your own settlement, stamp out a cult. In another god\'s settlement whose cult worships you, call it to rise: the town turns to you on a 3+.' },
   claim: { name: 'Claim the throne', help: 'Take the empty throne in this hex: its domain becomes yours. You need a settlement on or next to it.' },
   ascend: { name: 'Ascension rite', help: 'Spend your whole turn in a settlement holding one of your artifacts or living legends to claim an unclaimed domain.' },
   ley: { domain: 'Arcana', target: 'land', name: 'Bind the ley', help: 'This hex and its neighbours become ley lines, and hidden things within 2 hexes are revealed.' },
@@ -241,7 +243,24 @@ export const ACTIONS = {
 export const MAX_DOMAINS = 3; // a god holds 2, and may claim one empty throne
 export const LEGEND_ROUNDS = 3;
 
-export const LEGEND_KINDS = ['hero', 'builder', 'prophet', 'tyrant'];
+export const LEGEND_KINDS = ['hero', 'builder', 'prophet', 'archmage', 'tyrant'];
+export const LEGEND_NAMES = ['Aldric', 'Sefa', 'Morn', 'Ilya', 'Tamsin', 'Garrow', 'Odile', 'Rusk', 'Ysolde', 'Barnabus', 'Quill', 'Hesper', 'Corin', 'Mab', 'Thane', 'Wren'];
+
+// ---------- Mortal agency (PD section 5): what peoples do on their own each round. Effects live in game.js (mortalsAct). ----------
+// domains and traits make a people more likely to raise a building; legend is the kind of legend that may rise from it unbidden.
+export const BUILDINGS = {
+  castle: { name: 'Castle', glyph: '♜', text: '+2 defense to its settlement.', legend: 'builder',
+    domains: ['War', 'Forge', 'Order', 'Twilight', 'Time'], traits: ['masons', 'mountainfolk'] },
+  temple: { name: 'Temple', glyph: '⌂', text: '+1 Divine Power. No cult takes root within 2 hexes of it in its god\'s settlements.', legend: 'prophet',
+    domains: ['Spirit', 'Light', 'Life', 'Death', 'Prophecy', 'Peace'], traits: ['devout', 'ancestral'] },
+  school: { name: 'Magic School', glyph: '✧', text: 'Making an artifact here costs 1 action less. Archmagi rise from it.', legend: 'archmage',
+    domains: ['Arcana', 'Knowledge'], traits: ['spellwrights', 'loremasters'] },
+  camp: { name: 'War Camp', glyph: '⚑', text: '+1 to its god\'s attacks within 2 hexes, and its people may start wars on their own.', legend: 'hero',
+    domains: ['War', 'Chaos', 'Darkness', 'Infernal', 'Tempest'], traits: ['warlike', 'berserkers'] },
+};
+export const MAX_BUILDINGS = 2; // per settlement
+export const CULT_ROUNDS = 2; // a cult nobody answers rises after this many rounds
+export const PEACEFUL = ['Peace']; // these gods' peoples never start wars
 
 // Events rolled at the start of each round after the first. Effects live in game.js (applyEvent).
 export const EVENTS = {
@@ -271,7 +290,7 @@ export const EVENT_DECKS = {
 // plan: intents in priority order (see INTENTS in ai.js); terrain: favored MTG land type; people: chosen-people table.
 // 'power' means the domain's own action. legend: the kind of legend it raises.
 export const AI_STRATEGY = {
-  Arcana: { archetype: 'Seeker', terrain: 'island', people: 'Elves', legend: 'prophet', plan: ['settleMagic', 'artifact', 'power', 'fortify'] },
+  Arcana: { archetype: 'Seeker', terrain: 'island', people: 'Elves', legend: 'archmage', plan: ['settleMagic', 'artifact', 'power', 'fortify'] },
   Chaos: { archetype: 'Disruptor', terrain: 'swamp', people: 'Goblins', legend: 'tyrant', plan: ['attackNearest', 'power', 'settle', 'shape', 'landmark', 'spawn'] },
   Commerce: { archetype: 'Trader', terrain: 'island', people: 'Halflings', legend: 'builder', plan: ['settleCoast', 'power', 'state', 'fortify'] },
   Darkness: { archetype: 'Lurker', terrain: 'swamp', people: 'Drow', legend: 'tyrant', plan: ['settleUnder', 'power', 'attackPeople', 'spawn'] },
