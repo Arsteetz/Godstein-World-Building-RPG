@@ -87,6 +87,7 @@ export const MORTAL = [
   ['Deeds: pilgrimage', /^Pilgrims of/], ['Deeds: expedition', /^Explorers set out/], ['Deeds: festival', /holds a great festival/], ['Deeds: saint', /^A saint of/], ['Deeds: tithes', /pay tithes to/], ['Deeds: spoils', /bring home spoils/],
   ['Deeds: intermarriage', /people wed the people of/], ['Deeds: caravan', /^Caravans of/], ['Deeds: petition', /petitions to join/],
   ['Deeds: schism', /^A schism splits/], ['Deeds: feud', /^A feud breaks out/], ['Deeds: bandits', /^Bandits raid/], ['Deeds: rebellion', /^Rebellion!|^Unrest in/], ['Apostasy', /^Apostasy!/],
+  ['Prayers answered', /answers its peoples' prayer/], ['Prayers ignored', /prayed for .* and heard nothing/],
 ];
 
 const count = (obj, k, n = 1) => { obj[k] = (obj[k] || 0) + n; };

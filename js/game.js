@@ -1,7 +1,7 @@
 // Game rules: setup, orders, simultaneous resolution, events and scoring. No DOM here.
 import { makeRng, hashString } from './rng.js';
 import { DOMAINS, NATURAL_DOMAINS, GOD_COLORS, BIOMES, RELIEF, ACTIONS, LEGEND_KINDS, EVENTS, EVENT_DECKS, MAX_DOMAINS, LEGEND_ROUNDS, ARTIFACT_EFFECTS, AMBITIONS, AMBITION_POWER,
-  BUILDINGS, MAX_BUILDINGS, CULT_ROUNDS, PEACEFUL, LEGEND_NAMES, DEVOTION, DEEDS, VICTORIES, RELIC_TYPES, CURSE_CHANCE, relicType, raceTrait } from './data.js';
+  BUILDINGS, MAX_BUILDINGS, CULT_ROUNDS, PEACEFUL, LEGEND_NAMES, DEVOTION, DEEDS, VICTORIES, PRAYER, PRAYERS, RELIC_TYPES, CURSE_CHANCE, relicType, raceTrait } from './data.js';
 import { generateWorld, neighbors, distance, isLand, hexLabel } from './world.js';
 
 export const MAX_ACTIONS = 3;
@@ -395,6 +395,8 @@ export const resolveRound = playing((g) => {
     out(`Clash at ${hexLabel(w, c.hex)} between ${c.players.map((p) => godName(g, p)).join(', ')}: ${how}.`, 'clash');
   }
 
+  answerPrayers(g, out);
+
   // Time gods save what they don't spend, and pay back what they borrowed.
   for (const p of g.players.filter((q) => has(g, q.id, 'Time'))) {
     const base = MAX_ACTIONS + (hasArt(g, p.id, 'hourglass') ? 1 : 0);
@@ -433,6 +435,7 @@ export const resolveRound = playing((g) => {
   for (const [hex, list] of beasts) fightBeast(g, hex, list, out, rng);
   endOfRound(g, out, rng);
   stakeClaims(g, out);
+  for (const p of g.players) p.prayer = prayerFor(g, p.id, rng);
   g.rng = rng.state();
   g.orders = {};
   g.clashes = [];
@@ -1594,7 +1597,7 @@ function mortalWar(g, pid, mine, out, rng) {
   const atk = attackRoll(g, pid, prey.i, 1, rng) + relicPower(g, pid, 'instrument', fromCell.i, 2);
   const def = rng.die(6) + defense(g, prey.i, true);
   if (ps.god !== null) (g.grudges ||= []).push({ by: pid, on: ps.god, round: g.round });
-  if (atk <= def) { out(`With no god's word, the ${peopleOf(g, from)} of ${from.name} march${why} on ${target} ${ps.name} (${atk} vs ${def}) and are driven back.`, 'mortal'); return; }
+  if (atk <= def) { if (ps.god !== null) g.players[pid].lostWar = { foe: ps.god, round: g.round }; out(`With no god's word, the ${peopleOf(g, from)} of ${from.name} march${why} on ${target} ${ps.name} (${atk} vs ${def}) and are driven back.`, 'mortal'); return; }
   tally(g, pid, 'conquered');
   ps.fort = 0;
   for (const l of g.legends.filter((x) => x.alive && x.hex === prey.i)) { l.alive = false; out(`The ${l.kind} ${l.name} falls with ${ps.name}.`, 'legend'); }
@@ -2044,6 +2047,58 @@ export function endAge(g) {
 // Most Divine Power first; a tie goes to more settlements, then thrones, then Ambition steps, never to seat order.
 const TIEBREAKS = [['settlements', 'settlements'], ['thrones', 'thrones'], ['ambition', 'Ambition steps']];
 const rank = (a, b) => b.power - a.power || TIEBREAKS.reduce((d, [k]) => d || b[k] - a[k], 0);
+
+// ---------- Prayers ----------
+
+// What a god's peoples pray for next round, or null with no settlement. Built at the end of a round, answered by the next one's orders.
+export function prayerFor(g, pid, rng) {
+  const w = g.world;
+  const own = ownCells(g, pid);
+  if (!own.length) return null;
+  const town = (c) => c.settlement.name;
+  const asks = [];
+  const lost = g.players[pid].lostWar;
+  if (lost?.round === g.round && !hasPact(g, pid, lost.foe)) asks.push({ kind: 'peace', foe: lost.foe, text: `peace with ${godName(g, lost.foe)}` });
+  const wrong = (g.grudges || []).find((x) => x.on === pid && x.by !== pid && x.round === g.round && ownCells(g, x.by).length);
+  if (wrong) asks.push({ kind: 'vengeance', foe: wrong.by, text: `vengeance on ${godName(g, wrong.by)}` });
+  const threat = own.find((c) => w.cells.some((x) => distance(w, x.i, c.i) <= 2 && ((x.settlement && x.settlement.god !== pid && x.settlement.god !== null) || isBeast(x))));
+  if (threat) asks.push({ kind: 'walls', hex: threat.i, text: `walls for ${town(threat)}` });
+  const beast = w.cells.find((x) => isBeast(x) && own.some((c) => distance(w, x.i, c.i) <= 3));
+  if (beast) asks.push({ kind: 'deliverance', hex: beast.i, text: `deliverance from the ${beast.feature.name || beast.feature.type} at ${hexLabel(w, beast.i)}` });
+  if (!own.some((c) => hasBuilding(c, 'temple')) && w.cells.some((x) => x.settlement && x.settlement.god !== pid && x.settlement.god !== null && hasBuilding(x, 'temple') && own.some((c) => distance(w, x.i, c.i) <= 3)))
+    asks.push({ kind: 'temple', text: 'a temple of their own' });
+  const crowded = own.find((c) => !neighbors(w, c.i).some((n) => isLand(w.cells[n]) && !w.cells[n].settlement && !w.cells[n].feature));
+  if (crowded) asks.push({ kind: 'home', hex: crowded.i, text: `a new home near ${town(crowded)}` });
+  const ask = asks.length ? rng.pick(asks) : { kind: 'sign', text: 'a sign of their god' };
+  return { ...ask, round: g.round + 1 };
+}
+
+// Does this order answer the prayer?
+export function answers(g, pid, pr, o) {
+  if (!pr) return false;
+  const c = g.world.cells[o.hex];
+  const attack = o.type === 'attack' || o.type === 'warhost';
+  switch (pr.kind) {
+    case 'walls': return o.type === 'fortify' && o.hex === pr.hex;
+    case 'vengeance': return attack && c.settlement?.god === pr.foe;
+    case 'deliverance': return attack && o.hex === pr.hex;
+    case 'temple': return o.type === 'inspire' && o.detail === 'temple';
+    case 'home': return o.type === 'settle' && distance(g.world, o.hex, pr.hex) <= 3;
+    case 'sign': return o.type === 'landmark' || o.type === 'legend';
+    default: return false;
+  }
+}
+
+function answerPrayers(g, out) {
+  for (const p of g.players) {
+    const pr = p.prayer;
+    if (!pr || pr.round !== g.round) continue;
+    const ok = pr.kind === 'peace' ? hasPact(g, p.id, pr.foe) : ordersFor(g, p.id).some((o) => answers(g, p.id, pr, o));
+    if (ok) { p.favor += PRAYER.power; devote(g, p.id, PRAYER.devotion); out(`${godName(g, p.id)} answers its peoples' prayer for ${pr.text} (+${PRAYER.power} Divine Power, +${PRAYER.devotion} Devotion).`, 'mortal'); }
+    else { devote(g, p.id, PRAYER.ignored); out(`${godName(g, p.id)}'s peoples prayed for ${pr.text} and heard nothing (−${-PRAYER.ignored} Devotion).`, 'mortal'); }
+    p.prayer = null;
+  }
+}
 
 // Early wins. A god that meets a path at the end of a round claims it for all to see; if it still meets it at the end
 // of the next round, it wins. The table (and every AI god) has that round to stop it.

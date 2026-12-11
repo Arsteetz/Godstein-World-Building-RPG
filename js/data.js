@@ -228,6 +228,19 @@ export const relicType = (name) => {
 export const CURSE_TEXT = 'Cursed: its type power counts twice, but its god loses 1 Devotion each round unless a temple stands in its settlement.';
 export const CURSE_CHANCE = 4; // one ancient relic in this many is cursed
 
+// Prayers: each round a god's peoples ask for one thing, picked at random from what fits what is happening to them
+// (a sign when nothing else does). game.js makes the ask and checks the orders that answer it.
+export const PRAYER = { power: 1, devotion: 2, ignored: -1 };
+export const PRAYERS = {
+  walls: { name: 'Walls for a town', when: 'An enemy town, evil or lair stands within 2 hexes', answer: 'Fortify that town' },
+  temple: { name: 'A temple', when: 'They have no temple, and a rival god\'s temple stands within 3 hexes', answer: 'Inspire a temple in any of your settlements' },
+  vengeance: { name: 'Vengeance', when: 'A god attacked them this round', answer: 'Attack a settlement of that god' },
+  home: { name: 'A new home', when: 'A town has no free land beside it', answer: 'Found a settlement within 3 hexes of it' },
+  deliverance: { name: 'Deliverance', when: 'A lair, evil, rift or would-be god lies within 3 hexes', answer: 'Attack it' },
+  peace: { name: 'Peace', when: 'Their own war on a god failed this round', answer: 'Swear a pact with that god' },
+  sign: { name: 'A sign', when: 'Nothing else troubles them', answer: 'Raise a landmark or a legend anywhere' },
+};
+
 // Ways to win. Every path but Divine Power is an early win: claimed at the end of one round, won if it still holds at
 // the end of the next (game.js claimPaths). Faith, Wonders of the world and Apotheosis come with their systems.
 export const VICTORIES = {

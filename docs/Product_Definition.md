@@ -431,7 +431,7 @@ The peoples the gods make have a life of their own. At the end of every round, a
 | **A cult takes root** | 30% a round, in one of the god's settlements (not a capital, and not within 2 hexes of one of its own temples) that lies within 3 hexes of another god's temple or living prophet, within 2 of another god's landmark, or within 4 of an awakened evil | If nobody answers it, after 2 rounds the cult rises: the settlement turns to the god it worships, or breaks away as independent and raises the evil's threat by 1 (if the evil was sealed meanwhile, the cult withers). |
 | **A people starts a war** | 1 in 12 a round, +1 in 6 with a war camp, +1 in 6 for a War or Chaos god or a Warlike or Berserker people, +1 in 6 if another god attacked it last round | Its nearest settlement (a war camp first) attacks the weakest settlement of another god, or an independent one, within 2 hexes, preferring whoever wronged it. It rolls like a god's attack of strength 1 with all the god's bonuses. A win takes the settlement for its god and counts as a conquest for the War Ambition, but moves no Divine Power. It leaves a grudge either way. Peoples never march on a god their god holds a pact with, and Peace gods' peoples never start wars. |
 
-**Devotion and deeds (as built):** each god has a Devotion score from 0 to 10, starting at 5, shown on the scoreboard. Temples (+1), landmarks (+1), a living prophet (+1 a round), festivals (+1), saints (+2) and sealed evils (+1) raise it. A lost or razed settlement (−1), a broken pact (−1) and a risen cult (−2 in all) lower it. Every round, after the deeds above, each god's peoples do one deed of their own, or two at 8 or more (Fervent). Deeds are picked by weight from the god's domains and its people's traits, and only where they can happen. Troubles are four times likelier at 3 or less (Restless) and a quarter as likely when Fervent. At 0, the god's least-defended settlement that isn't a capital forsakes it and becomes independent, and Devotion steadies at 3.
+**Devotion and deeds (as built):** each god has a Devotion score from 0 to 10, starting at 5, shown on the scoreboard. Temples (+1), landmarks (+1), a living prophet (+1 a round), festivals (+1), saints (+2), sealed evils (+1) and answered prayers (+2) raise it. A lost or razed settlement (−1), a broken pact (−1), an ignored prayer (−1) and a risen cult (−2 in all) lower it. Every round, after the deeds above, each god's peoples do one deed of their own, or two at 8 or more (Fervent). Deeds are picked by weight from the god's domains and its people's traits, and only where they can happen. Troubles are four times likelier at 3 or less (Restless) and a quarter as likely when Fervent. At 0, the god's least-defended settlement that isn't a capital forsakes it and becomes independent, and Devotion steadies at 3.
 
 | Deed | Effect | Likelier for |
 | --- | --- | --- |
@@ -464,6 +464,18 @@ The peoples the gods make have a life of their own. At the end of every round, a
 A building stays with its settlement when the settlement changes hands, so a conquered castle defends its new god.
 
 **How gods steer it:** Inspire your people (raise the building you want, where you want it), Answer a cult (stamp out your own, or call a rival's that worships you), Broker a peace or any pact (holds peoples back from war), and temples, landmarks and prophets of your own (which seed cults in rival towns nearby). AI gods stamp out cults in their lands first, call cults that worship them half the time, inspire the building their people lean toward about one round in four, and raise a legend of their primary domain's kind about one round in three when they have none.
+
+**Prayers (as built):** at the end of every round, each god with a settlement gets one prayer from its peoples, picked at random from those that fit (a sign when none does). Answering it with next round's orders (or, for peace, holding the pact when orders resolve) gives +1 Divine Power and +2 Devotion; ignoring it costs 1 Devotion. The planning screen shows the prayer, marks the order that answers it, and adds it to the order preview. AI gods answer their prayer two times in three.
+
+| Prayer | Comes up when | Answered by |
+| --- | --- | --- |
+| Walls for a town | An enemy town, evil or lair stands within 2 hexes of a town | Fortify that town |
+| A temple | No temple of their own, and a rival god's temple within 3 hexes | Inspire a temple in any settlement |
+| Vengeance | A god attacked them this round | Attack a settlement of that god |
+| A new home | A town has no free land beside it | Found a settlement within 3 hexes of it |
+| Deliverance | A lair, evil, rift or would-be god within 3 hexes | Attack it |
+| Peace | Their own war on a god failed this round | Swear a pact with that god in diplomacy |
+| A sign | Nothing else troubles them | Raise a landmark or a legend anywhere |
 
 **Where it shows:** every mortal deed is written in the chronicle and the setting export's history, buildings and cults have their own map symbols and map-key rows, the hover card lists a hex's buildings and any cult (with the round it will rise), and the export lists each settlement's buildings, its cult, and which legends rose unbidden, with festering cults among the adventure hooks. AI Player Mode counts buildings, unbidden legends, cults and wars peoples started.
 

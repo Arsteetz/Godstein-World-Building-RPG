@@ -244,6 +244,20 @@ const INTENTS = {
       goal: (c) => best(c)[1] - (c.settlement.buildings || []).length * 2, detail: (c) => best(c)[0] };
   },
   attackMonster: (x) => attack(x, x.own.length ? x.w.cells.filter((c) => G.isBeast(c) && x.dist(c.i) <= 6) : []),
+  // Answers its peoples' prayer (peace is answered in diplomacy instead).
+  prayer: (x) => {
+    const pr = x.p.prayer?.round === x.g.round ? x.p.prayer : null;
+    const at = pr && pr.hex !== undefined ? [x.w.cells[pr.hex]] : [];
+    switch (pr?.kind) {
+      case 'walls': return { type: 'fortify', cands: at, goal: () => 0 };
+      case 'deliverance': return attack(x, at);
+      case 'vengeance': return attack(x, x.of([pr.foe]), (c) => -G.defense(x.g, c.i));
+      case 'temple': return { ...INTENTS.inspire(x), detail: () => 'temple' };
+      case 'home': return { ...settleIntent(x, (c) => (distance(x.w, c.i, pr.hex) <= 3 ? 5 : -99)), min: -20 };
+      case 'sign': return INTENTS.landmark(x);
+      default: return { type: 'fortify', cands: [] };
+    }
+  },
 };
 
 function settleIntent(x, extra) {
@@ -363,6 +377,8 @@ export function planTurn(g, pid) {
   if (tryIntent(x, 'clearLair')) tryIntent(x, 'clearLair');
   // Mortal agency: answer a cult in its own lands, now and then call a cult that worships it, bless a building or raise a legend.
   tryIntent(x, 'stampCult');
+  // Two times in three, it answers its peoples' prayer.
+  if (rng.die(3) > 1) tryIntent(x, 'prayer');
   if (rng.die(2) === 1) tryIntent(x, 'callCult');
   if (g.round >= 2 && rng.die(4) === 1) tryIntent(x, 'inspire');
   if (g.round >= 2 && x.own.length >= 2 && !g.legends.some((l) => l.alive && l.god === pid && !l.unbidden) && rng.die(6) <= 2) tryIntent(x, 'legend');
