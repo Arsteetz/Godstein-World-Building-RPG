@@ -296,6 +296,7 @@ export function checkOrder(g, pid, type, hex) {
       break;
     case 'legend':
       if (!own && !(cell.people && g.world.peoples.find((x) => x.id === cell.people)?.god === pid)) return 'A legend rises only where your people live.';
+      if (!own && !ownCells(g, pid).length) return 'A legend needs one of your settlements to call home.';
       break;
     case 'claim': {
       const f = cell.feature;
@@ -517,9 +518,12 @@ function resolveOrder(g, o, out, rng) {
       const [kind, ...rest] = o.detail.split(':');
       const k = LEGEND_KINDS.includes(kind.trim().toLowerCase()) ? kind.trim().toLowerCase() : rng.pick(LEGEND_KINDS);
       const lname = (rest.join(':') || (LEGEND_KINDS.includes(kind.trim().toLowerCase()) ? '' : kind)).trim() || `a nameless ${k}`;
+      // A legend raised among tribes makes its home in the god's nearest settlement, since legends live and die with their home.
+      const home = s?.god === o.pid ? cell : ownCells(g, o.pid).sort((a, b) => distance(w, a.i, o.hex) - distance(w, b.i, o.hex))[0];
+      if (!home) { out(`${name}'s legend at ${at} finds no settlement to call home.`); break; }
       const life = LEGEND_ROUNDS + (trait(g, o.pid, 'longlived') ? 2 : 0) + (trait(g, o.pid, 'elvish') && fire(g, o.pid, 'elvish') ? 1 : 0) + (wonderNear(g, o.pid, 'Fountain of Youth', o.hex, 2) ? 2 : 0);
-      g.legends.push({ name: lname, kind: k, god: o.pid, hex: o.hex, born: g.round, dies: g.round + life, alive: true });
-      out(`A ${k}, ${lname}, rises among ${name}'s people at ${at}, for ${life} rounds. ${LEGEND_TEXT[k]}`, 'legend');
+      g.legends.push({ name: lname, kind: k, god: o.pid, hex: home.i, born: g.round, dies: g.round + life, alive: true });
+      out(`A ${k}, ${lname}, rises among ${name}'s people at ${at}${home === cell ? '' : ` and makes their home in ${home.settlement.name}`}, for ${life} rounds. ${LEGEND_TEXT[k]}`, 'legend');
       break;
     }
     case 'lore': {

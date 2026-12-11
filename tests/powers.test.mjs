@@ -119,6 +119,24 @@ test('legends act every round, and artifacts carry their effect', () => {
   assert.equal(G.defense(g, home.i), d0 + 1, 'berserkers pay 1 defense');
 });
 
+test('a legend raised among tribes makes its home in the nearest settlement and lives out its rounds', () => {
+  const g = setup('legend-tribe');
+  const land = flat(g);
+  const home = town(g, 0, land[0], 0);
+  g.players[0].chosen = 'humans-north';
+  const camp = land.find((c) => c.i !== home.i && !neighbors(g.world, home.i).includes(c.i) && !c.settlement);
+  camp.people = 'humans-north';
+  g.world.peoples.find((p) => p.id === 'humans-north').god = 0;
+  assert.equal(G.addOrder(g, 0, 'legend', camp.i, 'prophet: Wren'), null);
+  const out = resolve(g).join(' ');
+  assert.match(out, new RegExp(`makes their home in ${home.settlement.name}`));
+  const l = g.legends.find((x) => x.name === 'Wren');
+  assert.equal(l.hex, home.i);
+  assert.ok(l.alive, 'still alive after the round it rose');
+  home.settlement = null;
+  assert.match(G.checkOrder(g, 0, 'legend', camp.i), /settlements to call home/);
+});
+
 test('a would-be god slain by a god hands over its throne', () => {
   const g = setup('pretender');
   const land = flat(g);
