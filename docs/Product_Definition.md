@@ -2,6 +2,13 @@
 
 Dec 11, 2026 · @Andrew
 
+## What changed with mortal agency
+
+- **Peoples act on their own (section 5):** at the end of every round, with no god's order, peoples raise buildings (castles, temples, magic schools and war camps, each with a game effect), legends rise unbidden from those buildings, cults take root near rival temples, landmarks, prophets and awakened evils, and warlike peoples march on weak neighbours. All of it is written into the chronicle, the map, the hover cards, the map key and the setting export.
+- **Archmage**, a fifth kind of legend: wards its home, reveals what is hidden nearby, founds a magic school, and leaves a staff behind.
+- **Two new actions for every god:** **Inspire your people** raises the building you pick, and **Answer a cult** stamps out a cult in your own town or calls one that worships you to rise in a rival's. AI gods use both.
+- **More legends in AI games:** AI gods of every domain now raise legends now and then, so prophets and builders show up as often as heroes. In 300 AI test games (5 gods, 10 rounds), legends raised went from 265 (4 builders, 24 prophets) to about 2,650, and every domain's win rate stays between 12% and 30%.
+
 ## What changed with Ambitions
 
 - **Ambitions (section 2):** each domain gives its god a goal in 3 steps, worth 3 Divine Power a step and kept once reached. The god sheet shows how far along each one is, and every order on the planning screen previews the Divine Power and Ambition progress it would bring if it works. With Ambitions, 300 AI test games (10 rounds) give every domain a win rate between 9% and 28%.
@@ -132,7 +139,7 @@ The step targets are first guesses, tuned so that AI gods of every domain reach 
 | Ambition step reached | 3 each, kept once reached |
 | Pacts | 1 per pact (+1 for Merchant clans, +1 for Golden scales); none while Commerce is unclaimed |
 | Markets | 1 per market, +1 for each other settlement within 2 hexes, up to 3; none while Commerce is unclaimed |
-| Faith | 1 for every 5 hexes your people live in |
+| Faith | 1 for every 5 hexes your people live in, +1 for each temple in your settlements |
 | Domain bonuses | Commerce, Infernal, Arcana, Spirit, Nature, Twilight and some traits (see section 3) |
 | Favor | Won or lost during play: prophets, brokered peace, dark bargains (−1), Death's harvest, border clashes, conquests (+1 to the winner, −1 to the loser), closing a rift (+3), binding a rift (+1 a round), Light, Prophecy and Twilight payoffs (section 3), a throne taken by a god who already holds 3 domains (+3) |
 
@@ -143,7 +150,7 @@ Each round covers **50 in-world years (400 to 500 years of history in a full gam
 1. **Event:** skipped in round 1. The web player rolls an event from the era's deck and a hex for it (section 4). The event is drawn one round ahead as an omen, so Prophecy gods and Augurs can learn it early.
 2. **Diplomacy:** open, free-form talk. A second voice channel (the "Betrayal Garden") is for private side talks. Promises aren't binding. In solo play, the player sees each AI god's mood and can propose or accept a pact, which a 2d6 reaction roll decides.
 3. **Planning:** each player takes up to **3 actions** in up to **3 hexes**, on one hex or spread across several. Orders are secret: a "pass the device" screen hides each player's orders from the others, and orders may contradict what the player said in diplomacy.
-4. **Execution:** the web player resolves every order at once (see Initiative below), then legends, artifacts, evils, monsters, would-be gods and unclaimed domains act, and peoples spread.
+4. **Execution:** the web player resolves every order at once (see Initiative below), then legends, artifacts, evils, monsters, would-be gods and unclaimed domains act, then peoples act on their own (section 5), and peoples spread.
 
 **Actions (as built):**
 
@@ -157,7 +164,9 @@ Each round covers **50 in-world years (400 to 500 years of history in a full gam
 | Create a landmark | 1 | A named landmark (1 Divine Power). |
 | Found a state | 1 | Unites 3 or more of your settlements within reach of each other into a state with a border; this hex is its capital. |
 | Make an artifact | 2 (see section 6) | An artifact with one effect in one of your settlements. |
-| Raise a legend | 2 | A hero, builder, prophet or tyrant for 3 rounds (section 5). |
+| Raise a legend | 2 | A hero, builder, prophet, archmage or tyrant for 3 rounds (section 5). |
+| Inspire your people | 1 | Your people raise the building you choose in one of your settlements (2 at most per settlement; section 5). |
+| Answer a cult | 1 | Stamp out a cult in your own settlement, or call a cult that worships you in another god's settlement to rise: it turns to you on a 3+ (not a capital). |
 | Claim the throne | 1 | Take a known empty throne on or next to one of your settlements (section 3). |
 | Ascension rite | 3 | Your whole turn, in a settlement holding one of your artifacts or living legends: claim an unclaimed domain (section 3). |
 | Domain action | 1 | Each held domain adds its own action (section 3). The same domain action can't be ordered twice on one hex in a round (a War warhost can). |
@@ -243,7 +252,7 @@ Each domain adds one people trait and one artifact effect to the builders of any
 
 | Domain | People trait | Artifact effect | AI archetype and priorities |
 | --- | --- | --- | --- |
-| Arcana | **Spellwrights:** settlements on a ley line are worth +1 Divine Power. | **Orb of the ley:** its hex and the hexes around it become ley lines; your settlements on ley lines are worth +1 Divine Power. | **Seeker:** settles near magic sites, makes artifacts, binds ley lines, fortifies. |
+| Arcana | **Spellwrights:** settlements on a ley line are worth +1 Divine Power. | **Orb of the ley:** its hex and the hexes around it become ley lines; your settlements on ley lines are worth +1 Divine Power. | **Seeker:** settles near magic sites, makes artifacts, binds ley lines, fortifies, raises archmagi. |
 | Chaos | **Shapechangers:** settle any land, mountains too, at the base cost. | **Fate dice:** your attacks roll twice and keep the better roll. | **Disruptor:** shuffles its priorities each round; attacks the nearest god, unleashes upheaval, settles and reshapes land. Breaks pacts on a 4+. |
 | Commerce | **Merchant clans:** +1 Divine Power for each pact you hold. | **Golden scales:** +1 Divine Power for every pact you hold. | **Trader:** settles coasts and rivers, opens markets, founds states, offers pacts. |
 | Darkness | **Underfolk:** attacks on settlements in hills, mountains or next to a chasm roll −2. | **Veil of night:** attacks on your settlements within 2 hexes roll −2. | **Lurker:** settles hills, mountains and chasms, corrupts towns, attacks other gods' chosen peoples. |
@@ -357,10 +366,38 @@ Legendary mortals can rise and reshape the world. A god spends **2 actions** in 
 - **Hero:** fights the nearest evil, monster or would-be god within 3 hexes (d6 + 3, +2 for Light), and wounds an evil even when beaten. With no foe near, trains the walls (+1). When a hero dies at home, they leave a blade behind: an artifact with the Ward effect.
 - **Builder:** adds a wall each round and founds a new town next to its home.
 - **Prophet:** brings 1 Divine Power each round and wins over up to 2 nearby tribes.
+- **Archmage:** each round shields its home from the next harm (like Ward against fate) and reveals hidden wonders, ruins, thrones and evils within 3 hexes to everyone. The first time, it founds a magic school in its home if there is room. When it dies at home, it leaves a staff behind: an artifact with the Beacon effect.
 - **Tyrant:** adds +2 to the god's attacks within 3 hexes and conquers a neighbouring settlement each round, but on a 1 in 6 turns on its god (**hubris**), and its home breaks away as an independent realm.
 - **Death:** a legend dies with its home if the settlement falls, and otherwise leaves a myth behind.
 - **Ascension:** a living legend can carry its god's Ascension rite (section 3).
+- **Unbidden legends:** legends also rise from buildings with no god's order (see Mortal agency below). They are worth the same 3 Divine Power and show "rose unbidden" in the hover card and export.
 - **Not built yet:** legends arising from events or tarot cards, and a legend ascending to claim a domain for itself.
+
+### Mortal agency (as built)
+
+The peoples the gods make have a life of their own. At the end of every round, after legends, artifacts, evils and unclaimed domains act, each god's peoples may do the following, with no order from their god:
+
+| What happens | When | Effect |
+| --- | --- | --- |
+| **Raise a building** | About every other round, in the god's oldest settlement that is 2 or more rounds old and has room (2 buildings at most) | Picks a building by weight: 3 for each of the god's domains that favours it, 2 for each of its people's traits that favours it, plus the place (walls favour a castle, a landmark or wonder nearby a temple, ley lines, artifacts, ruins or a rift a school, rival towns nearby a war camp). |
+| **A legend rises unbidden** | 6% a round for each settlement with a building and no living legend, up to 30%; one unbidden legend per god at a time | Schools give archmagi, temples prophets, castles builders, war camps heroes (or tyrants, 1 in 3). It lives 3 rounds (5 for Long-lived). |
+| **A cult takes root** | 30% a round, in one of the god's settlements (not a capital, and not within 2 hexes of one of its own temples) that lies within 3 hexes of another god's temple or living prophet, within 2 of another god's landmark, or within 4 of an awakened evil | If nobody answers it, after 2 rounds the cult rises: the settlement turns to the god it worships, or breaks away as independent and raises the evil's threat by 1 (if the evil was sealed meanwhile, the cult withers). |
+| **A people starts a war** | 1 in 12 a round, +1 in 6 with a war camp, +1 in 6 for a War or Chaos god or a Warlike or Berserker people, +1 in 6 if another god attacked it last round | Its nearest settlement (a war camp first) attacks the weakest settlement of another god, or an independent one, within 2 hexes, preferring whoever wronged it. It rolls like a god's attack of strength 1 with all the god's bonuses. A win takes the settlement for its god and counts as a conquest for the War Ambition, but moves no Divine Power. It leaves a grudge either way. Peoples never march on a god their god holds a pact with, and Peace gods' peoples never start wars. |
+
+**Buildings:**
+
+| Building | Favoured by | Effect |
+| --- | --- | --- |
+| Castle ♜ | War, Forge, Order, Twilight, Time; Masons, Mountainfolk | +2 defense to its settlement. Builders rise from it. |
+| Temple ⌂ | Spirit, Light, Life, Death, Prophecy, Peace; Devout, Ancestor-callers | +1 Divine Power (faith). No cult takes root within 2 hexes of it in its god's settlements, but its god's cults spread to rival towns within 3 hexes. Prophets rise from it. |
+| Magic School ✧ | Arcana, Knowledge; Spellwrights, Loremasters | Making an artifact here costs 1 action less. Archmagi rise from it. |
+| War Camp ⚑ | War, Chaos, Darkness, Infernal, Tempest; Warlike, Berserkers | +1 to its god's attacks within 2 hexes, and its people are likelier to start wars. Heroes and tyrants rise from it. |
+
+A building stays with its settlement when the settlement changes hands, so a conquered castle defends its new god.
+
+**How gods steer it:** Inspire your people (raise the building you want, where you want it), Answer a cult (stamp out your own, or call a rival's that worships you), Broker a peace or any pact (holds peoples back from war), and temples, landmarks and prophets of your own (which seed cults in rival towns nearby). AI gods stamp out cults in their lands first, call cults that worship them half the time, inspire the building their people lean toward about one round in four, and raise a legend of their primary domain's kind about one round in three when they have none.
+
+**Where it shows:** every mortal deed is written in the chronicle and the setting export's history, buildings and cults have their own map symbols and map-key rows, the hover card lists a hex's buildings and any cult (with the round it will rise), and the export lists each settlement's buildings, its cult, and which legends rose unbidden, with festering cults among the adventure hooks. AI Player Mode counts buildings, unbidden legends, cults and wars peoples started.
 
 ## 6. Artifacts
 
@@ -404,11 +441,12 @@ AI-controlled gods let the game run with one player. Each AI god plays a strateg
 **AI turn, each round:**
 
 1. **Threats and prizes first:** claim a known empty throne or settle beside one, fight an evil or would-be god near its lands, and clear a lair beside its towns. From the middle era it sometimes performs an Ascension rite.
-2. **Anti-runaway rule:** if one god clearly leads (at least 4 Divine Power, 3 ahead of second place and half as much again), every other AI god aims an attack at the leader.
-3. **Domain plan:** the primary domain picks 2 actions and the secondary domain picks 1, each from that domain's priorities (section 3). A claimed third domain takes the second slot every other round.
-4. **Targets:** pick the hex that serves the domain's goal, then the god's favored terrain, then the nearest hex. It avoids settling where an evil or lair would batter the town.
-5. **Diplomacy:** the AI's stance toward each god follows from domain pairs: friendly (such as Life and Peace), rival (such as Light and Darkness) or neutral. A 2d6 reaction roll decides whether it accepts a pact. Peace, Order, Commerce, Trickery and Infernal gods offer pacts.
-6. **Honesty:** Order and Peace gods keep pacts (unless Order is unclaimed). Trickery and Infernal gods break a pact on a 5+, Chaos gods on a 4+.
+2. **Mortal agency:** stamp out cults in its own settlements, sometimes call a cult that worships it, inspire a building, or raise a legend (section 5).
+3. **Anti-runaway rule:** if one god clearly leads (at least 4 Divine Power, 3 ahead of second place and half as much again), every other AI god aims an attack at the leader.
+4. **Domain plan:** the primary domain picks 2 actions and the secondary domain picks 1, each from that domain's priorities (section 3). A claimed third domain takes the second slot every other round.
+5. **Targets:** pick the hex that serves the domain's goal, then the god's favored terrain, then the nearest hex. It avoids settling where an evil or lair would batter the town.
+6. **Diplomacy:** the AI's stance toward each god follows from domain pairs: friendly (such as Life and Peace), rival (such as Light and Darkness) or neutral. A 2d6 reaction roll decides whether it accepts a pact. Peace, Order, Commerce, Trickery and Infernal gods offer pacts.
+7. **Honesty:** Order and Peace gods keep pacts (unless Order is unclaimed). Trickery and Infernal gods break a pact on a 5+, Chaos gods on a 4+.
 
 **Tarot tie-in (idea):** with the tarot system, a drawn card could override the AI's plan for that round, such as The Tower making it attack.
 
@@ -421,7 +459,7 @@ The game is browser-only: there is nothing to install, and it plays in any moder
 - **Opens from a file:** the page loads one generated script, so it works when opened straight from disk (file://) as well as from a web server.
 - **Hot-seat play:** one device passed around the table, with a "pass the device" screen that hides each player's cards and orders. Solo play against AI gods (section 8).
 - **Illuminated codex look:** parchment and ink, with the map first and the god, orders and round beside it.
-- **Readable map:** territory washes in each god's colour, clear markers for settlements, walls, artifacts, legends, lairs, evils, thrones, wonders and ruins, a **hover card** that says what is on any hex, and a **map key** of grouped symbol tables with a short meaning for each symbol.
+- **Readable map:** territory washes in each god's colour, clear markers for settlements, walls, buildings, cults, artifacts, legends, lairs, evils, thrones, wonders and ruins, a **hover card** that says what is on any hex, and a **map key** of grouped symbol tables with a short meaning for each symbol.
 - **Domain powers in the UI:** hover a domain card, or open "Your powers" while planning, to read a domain's passive and action.
 - **Accessible:** playable with a keyboard (arrow keys move over the map, Enter selects), announces hexes to screen readers, uses colour-blind-safe god colours with a letter for each god, and fits a phone screen.
 - **Autosave and save files:** the game saves in the browser after every step, so a reload doesn't lose it, and a save file can be loaded on another computer.
@@ -442,7 +480,7 @@ The game's end product is a TTRPG setting a GM can build on. The web player reco
 - **Pantheon:** each god's domains, domain powers, alignment, chosen people and traits, signature artifact, terrain, lore and Divine Power, plus the unclaimed domains and their effects.
 - **History:** a timeline of every round, in 50-year steps, with its events.
 - **Peoples and states:** origins, states and their fates.
-- **Places:** cities, wonders, ruins and landmarks, with what happened at each.
+- **Places:** cities (with the buildings their peoples raised and any cult festering there), wonders, ruins and landmarks, with what happened at each.
 - **Artifacts and legends:** where they are now and the stories behind them.
 - **Unfinished business:** living or sealed evils, open rivalries and lost artifacts, as adventure hooks.
 - **Formats:** a Markdown setting document, the full game as JSON, and the final map as an SVG image.
