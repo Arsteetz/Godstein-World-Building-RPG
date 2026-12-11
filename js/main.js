@@ -123,7 +123,7 @@ function runSims(opts) {
   const step = () => {
     const sim = ui.sim;
     if (!sim || sim.opts !== opts) return;
-    for (let k = 0; k < 2 && sim.runs.length < opts.games; k++) sim.runs.push(SIM.runGame({ ...opts, seed: `${opts.seed}-${sim.runs.length + 1}` }));
+    for (let k = 0; k < 1 && sim.runs.length < opts.games; k++) sim.runs.push(SIM.runGame({ ...opts, seed: `${opts.seed}-${sim.runs.length + 1}` }));
     if (sim.runs.length < opts.games) { renderSim(); setTimeout(step, 0); return; }
     sim.summary = SIM.summarize(sim.runs);
     render();

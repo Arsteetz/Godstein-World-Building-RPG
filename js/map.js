@@ -39,7 +39,7 @@ export const MARK = {
 };
 
 export const visibleFeature = (f, reveal) => f && !(f.hidden && !reveal) ? f : null;
-const letterOf = (players, god) => (god === null || god === undefined ? '·' : players[god]?.letter || '?');
+const letterOf = (players, god) => (god === null || god === undefined ? '·' : ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[players[god]?.letter] || players[god]?.letter || '?');
 
 // opts: { players, states, artifacts, legends, reveal, selected, cursor, marked:Set, event }
 export function renderMap(world, opts = {}) {

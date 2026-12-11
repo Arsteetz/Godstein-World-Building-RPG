@@ -48,6 +48,8 @@ export function migrate(g) {
   for (const p of g.players) {
     p.traits ||= []; p.known ||= []; p.favor ||= 0; p.tally ||= {}; p.ambitions ||= {}; p.banked ||= 0; p.secrets ||= [];
     p.people ||= { name: p.followers || '', race: '' };
+    // A save file is untrusted, and colours and letters go into HTML and SVG as they are: keep them to what newGame makes.
+    p.color = GOD_COLORS[p.id]; p.letter = String(p.letter || p.id + 1).slice(0, 1);
   }
   g.pool ||= []; g.lost ||= [];
   if (g.stage === 'draft' && g.players.every((p) => p.domains.length === 2 && p.godName)) g.stage = 'maps';
@@ -687,7 +689,7 @@ function resolveOrder(g, o, out, rng) {
     }
     case 'madden':
       if (s.capital) { out(`${s.name} keeps its wits.`); break; }
-      if (g.round % 2 === 0) {
+      if (fullMoon(g)) {
         const roll = rng.die(6);
         if (roll >= 3) { const was = s.god; transfer(g, o.hex, null); tally(g, o.pid, 'freed'); out(`Under the full moon ${s.name} goes mad (rolled ${roll}) and breaks free of ${godName(g, was)}.`, 'war'); }
         else out(`${name}'s moon-madness passes over ${s.name} (rolled ${roll}).`);
@@ -897,7 +899,7 @@ export function defense(g, hex, roll = false) {
 }
 
 const nearTomb = (g, hex) => [hex, ...neighbors(g.world, hex)].some((n) => g.world.cells[n].landmark?.tomb);
-const fullMoon = (g) => g.round % 2 === 0;
+export const fullMoon = (g) => g.round % 2 === 0;
 const moonstoned = (g, hex, q) => !fullMoon(g) && g.artifacts.some((a) => a.hex === hex && a.god === q && a.effect === 'moonstone' && !a.dormant);
 
 // One god's attack roll on a hex: a die, its strength and every bonus that applies.
@@ -1586,7 +1588,7 @@ function unclaimedEffects(g, out, rng) {
 // Psychic gods draw Divine Power from a leader near them.
 function psychicLeech(g, out) {
   const s = scores(g);
-  const top = s.slice().sort((a, b) => b.power - a.power)[0];
+  const top = s.slice().sort(rank)[0];
   for (const p of g.players.filter((q) => has(g, q.id, 'Psychic') && q.id !== top.id)) {
     if (top.power - s[p.id].power < 5) continue;
     g.players[top.id].favor--; p.favor++; tally(g, p.id, 'minds');
@@ -1843,13 +1845,22 @@ export function endAge(g) {
   log(g, g.winner.text, 'end');
 }
 
+// Most Divine Power first; a tie goes to more settlements, then thrones, then Ambition steps, never to seat order.
+const TIEBREAKS = [['settlements', 'settlements'], ['thrones', 'thrones'], ['ambition', 'Ambition steps']];
+const rank = (a, b) => b.power - a.power || TIEBREAKS.reduce((d, [k]) => d || b[k] - a[k], 0);
+
 // Dominance ends the game early; faith, legacy and power are compared at the end.
 export function checkVictory(g) {
   const s = scores(g);
-  const dom = s.find((x) => x.share >= DOMINANCE);
+  const dom = s.filter((x) => x.share >= DOMINANCE).sort((a, b) => b.share - a.share || rank(a, b))[0];
   if (dom) return { id: dom.id, path: 'dominance', text: `${godName(g, dom.id)} rules a quarter of the land: victory by dominance!` };
-  const best = s.slice().sort((a, b) => b.power - a.power)[0];
+  const [best, next] = s.slice().sort(rank);
   if (!g.rounds && best.power >= ENDLESS_TARGET) return { id: best.id, path: 'legend', text: `${godName(g, best.id)} reaches ${best.power} Divine Power and becomes the god above all gods!` };
   if (!g.ended && (!g.rounds || g.round < g.rounds)) return null;
-  return { id: best.id, path: 'divine power', text: `${godName(g, best.id)} ends the Age of Gods with the most Divine Power (${best.power}).` };
+  if (next && !rank(best, next)) {
+    const tied = s.filter((x) => !rank(best, x)).map((x) => godName(g, x.id));
+    return { id: null, path: 'tie', text: `${tied.join(' and ')} end the Age of Gods tied on Divine Power (${best.power}), settlements, thrones and Ambitions: they share the age.` };
+  }
+  const by = next?.power === best.power ? `, tied on Divine Power but ahead on ${TIEBREAKS.find(([k]) => best[k] !== next[k])[1]}` : '';
+  return { id: best.id, path: 'divine power', text: `${godName(g, best.id)} ends the Age of Gods with the most Divine Power (${best.power}${by}).` };
 }
