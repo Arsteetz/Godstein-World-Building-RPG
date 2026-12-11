@@ -3,7 +3,9 @@ import { makeRng, hashString } from './rng.js';
 import { DOMAINS, NATURAL_DOMAINS, GOD_COLORS, BIOMES, RELIEF, ACTIONS, LEGEND_KINDS, EVENTS, EVENT_DECKS } from './data.js';
 import { generateWorld, neighbors, distance, isLand, hexLabel } from './world.js';
 
-export const MAX_ACTIONS = 3, MAX_HEXES = 3, YEARS_PER_ROUND = 50;
+export const MAX_ACTIONS = 3;
+export const MAX_HEXES = 3;
+export const YEARS_PER_ROUND = 50;
 
 const rngOf = (g) => makeRng(g.rng); // callers write back g.rng = rng.state() so saves resume the same dice
 

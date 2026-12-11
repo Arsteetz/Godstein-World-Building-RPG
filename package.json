@@ -1,5 +1,8 @@
 {
   "private": true,
   "type": "module",
-  "scripts": { "test": "node --test tests/*.mjs" }
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "test": "node --test tests/*.mjs"
+  }
 }
