@@ -466,7 +466,24 @@ Artifacts are powerful items tied to a chosen people. Gods can make them, find t
 - **Losing and stealing:** an army that takes the hex captures the artifact, and it serves its new holder. Trickery can steal artifacts without war. While Arcana is unclaimed, from round 2 one artifact of each god may fall dormant for a round (1 in 6). A god's signature artifact whose home is razed is carried to the god's nearest settlement; other artifacts are lost in the ruins.
 - **AI gods:** Arcana, Forge and Trickery AI gods treat getting artifacts as a top priority.
 - **In the campaign:** artifacts become legendary items and quest hooks. Players whose gods held them know their lore.
-- **Still to decide:** whether a god's artifact count should be capped, and how corrupted artifacts would work.
+- **Relic types (as built):** besides its effect, every artifact has one of 11 types, like a race's trait. The maker picks it (on the god sheet or in the order), or its name gives it away ("the Drowned Bell" is an instrument); a name with no telling word makes a jewel. A type works only for the god holding it. AI gods lean to types that suit their domains.
+
+| Type | Names like | Power |
+|---|---|---|
+| Weapon | blade, sword, spear, axe, scythe | +1 to attacks on hexes within 1; a hero living with it fights at +2 |
+| Armor or shield | shield, aegis, helm, mantle | its settlement gets +1 defense |
+| Regalia | crown, scepter, diadem, ring | +1 Divine Power while it sits in a state capital |
+| Tome | codex, book, scroll, tablet | every 3 rounds, learn where one hidden thing lies |
+| Vessel | chalice, cauldron, urn, grail | its settlement regains a wall each round, up to 2 |
+| Instrument | horn, bell, drum, lyre | +1 to clash roll-offs, and +1 to mortal wars started within 2 hexes |
+| Staff or wand | staff, wand, rod | its hex is a ley line; an archmage living with it reveals 1 hex further |
+| Jewel | gem, pearl, orb, eye, heart | +1 Divine Power, but thieves get +1 to steal it (the default type) |
+| Idol | idol, totem, mask, icon | no cult takes root within 2 hexes; a prophet living with it converts 1 more tribe |
+| Key | key, seal, sigil, compass | +2 to attacks on rifts, evils, monsters and would-be gods within 3 hexes |
+| Mirror | mirror, glass, lantern | every 3 rounds, wards its settlement against the next harm |
+
+- **Cursed relics (as built):** about 1 ancient relic in 4 (from ruins or grave goods) is cursed. Its type power counts twice, but its god loses 1 Devotion each round unless a temple stands in its settlement.
+- **Still to decide:** whether a god's artifact count should be capped.
 
 ## 7. Ancient evils and other threats
 

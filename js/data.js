@@ -205,6 +205,29 @@ export const ARTIFACT_EFFECTS = {
   compass: { name: 'Wayfinder\'s compass', domain: 'Travel', text: 'You may act in 1 more hex each round.' },
 };
 
+// Relic types (PD section 6): every artifact is some kind of object, and each kind has a small power of its own on top of its one effect,
+// the way each race brings its racial trait. nouns let a name like "the Blade of Dusk" find its type. Effects live in game.js.
+export const RELIC_TYPES = {
+  weapon: { name: 'Weapon', nouns: ['blade', 'sword', 'spear', 'axe', 'bow', 'hammer', 'scythe', 'lance', 'dagger'], text: '+1 to your attacks on hexes within 1 of it. A hero living with it fights at +2.' },
+  armor: { name: 'Armor or shield', nouns: ['shield', 'aegis', 'helm', 'mail', 'mantle', 'armor', 'armour', 'cloak'], text: 'Its settlement gets +1 defense.' },
+  regalia: { name: 'Regalia', nouns: ['crown', 'scepter', 'sceptre', 'diadem', 'circlet', 'throne', 'ring'], text: '+1 Divine Power while it sits in a state capital.' },
+  tome: { name: 'Tome', nouns: ['codex', 'book', 'tome', 'scroll', 'tablet', 'grimoire'], text: 'Every 3 rounds, you learn where one hidden thing lies.' },
+  vessel: { name: 'Vessel', nouns: ['chalice', 'cauldron', 'urn', 'cup', 'grail', 'bowl', 'flask'], text: 'Its settlement regains a wall each round, up to 2.' },
+  instrument: { name: 'Instrument', nouns: ['horn', 'bell', 'drum', 'lyre', 'harp', 'flute', 'pipes'], text: '+1 to your clash roll-offs, and +1 to wars your peoples start from within 2 hexes of it.' },
+  staff: { name: 'Staff or wand', nouns: ['staff', 'wand', 'rod'], text: 'Its hex is a ley line. An archmage living with it reveals 1 hex further.' },
+  jewel: { name: 'Jewel', nouns: ['gem', 'jewel', 'lens', 'pearl', 'stone', 'eye', 'heart', 'orb', 'egg', 'feather'], text: '+1 Divine Power, but thieves get +1 to steal it.' },
+  idol: { name: 'Idol', nouns: ['idol', 'totem', 'effigy', 'icon', 'mask', 'figure'], text: 'No cult takes root within 2 hexes of it in your settlements. A prophet living with it converts 1 more tribe.' },
+  key: { name: 'Key', nouns: ['key', 'seal', 'sigil', 'compass'], text: '+2 to your attacks on rifts, evils, monsters and would-be gods within 3 hexes of it.' },
+  mirror: { name: 'Mirror', nouns: ['mirror', 'glass', 'lantern', 'hourglass'], text: 'Every 3 rounds, it wards its settlement against the next harm, like Ward against fate.' },
+};
+// The type a name points to ("the Drowned Bell" is an instrument); a jewel when no word fits.
+export const relicType = (name) => {
+  const words = String(name || '').toLowerCase().split(/[^a-z]+/);
+  return Object.keys(RELIC_TYPES).find((k) => RELIC_TYPES[k].nouns.some((n) => words.includes(n))) || 'jewel';
+};
+export const CURSE_TEXT = 'Cursed: its type power counts twice, but its god loses 1 Devotion each round unless a temple stands in its settlement.';
+export const CURSE_CHANCE = 4; // one ancient relic in this many is cursed
+
 // Choices for a god's domains: shared entries plus those of the given domains.
 export const choicesFor = (table, domains) => Object.keys(table).filter((k) => !table[k].domain || domains.includes(table[k].domain));
 

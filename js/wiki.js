@@ -1,5 +1,5 @@
 // The in-game wiki: every rule a player can look up, built from the rules tables so it changes when they do.
-import { DOMAINS, DOMAIN_INFO, DOMAIN_POWERS, UNCLAIMED_EFFECTS, NATURAL_DOMAINS, PEOPLE_TRAITS, PEOPLE_TRAIT_COUNT, RACES, ARTIFACT_EFFECTS, ANCIENT_ARTIFACTS,
+import { DOMAINS, DOMAIN_INFO, DOMAIN_POWERS, UNCLAIMED_EFFECTS, NATURAL_DOMAINS, PEOPLE_TRAITS, PEOPLE_TRAIT_COUNT, RACES, ARTIFACT_EFFECTS, ANCIENT_ARTIFACTS, RELIC_TYPES, CURSE_TEXT, CURSE_CHANCE,
   ANCIENT_EVILS, AMBITIONS, AMBITION_POWER, ACTIONS, MAX_DOMAINS, LEGEND_KINDS, LEGEND_ROUNDS, EVENTS, EVENT_DECKS, WONDERS, WONDER_TEXT, BIOMES, RELIEF,
   BUILDINGS, MAX_BUILDINGS, CULT_ROUNDS, RACE_TRAITS, DEEDS, DEVOTION } from './data.js';
 import { MAX_ACTIONS, MAX_HEXES, YEARS_PER_ROUND, ENDLESS_TARGET, LEGEND_TEXT, POWER, ART_FULL, DOMINANCE } from './game.js';
@@ -73,6 +73,11 @@ export function wikiSections() {
     { id: 'artifacts', title: 'Artifacts', entries: [
       entry('Ancient artifacts', p(`Lost in ruins, waiting to be found: ${list(ANCIENT_ARTIFACTS)}.`), { svg: feat('ruins') }),
       ...Object.values(ARTIFACT_EFFECTS).map((t) => entry(t.name, p(t.text), { tag: t.domain })),
+    ] },
+    { id: 'relics', title: 'Relic types', entries: [
+      entry('Relic types', p('Every artifact also has a type, besides its effect: you pick it, or its name gives it away ("the Drowned Bell" is an instrument). A type works only for the god holding it.')),
+      ...Object.values(RELIC_TYPES).map((t) => entry(t.name, p(`${t.text} Names like: ${t.nouns.slice(0, 4).join(', ')}.`))),
+      entry('Cursed relics', p(`About 1 ancient relic in ${CURSE_CHANCE} is cursed. ${CURSE_TEXT}`)),
     ] },
     { id: 'legends', title: 'Legends', entries: [
       entry('Raising a legend', p(`${ACTIONS.legend.help} A legend lives ${LEGEND_ROUNDS} rounds.`)),

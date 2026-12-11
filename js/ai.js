@@ -2,14 +2,23 @@
 // target order (goal, favored terrain, nearest), diplomacy stances, honesty rolls and the anti-runaway rule. No DOM here.
 import { makeRng } from './rng.js';
 import * as G from './game.js';
-import { AI_STRATEGY, FRIENDLY_PAIRS, RIVAL_PAIRS, PACT_KEEPERS, PACT_BREAKERS, AI_GOD_NAMES, AI_EPITHETS, ALIGNMENTS, BIOMES, ACTIONS,
+import { RELIC_TYPES, AI_STRATEGY, FRIENDLY_PAIRS, RIVAL_PAIRS, PACT_KEEPERS, PACT_BREAKERS, AI_GOD_NAMES, AI_EPITHETS, ALIGNMENTS, BIOMES, ACTIONS,
   DOMAIN_POWERS, RACES, PEOPLE_TRAITS, ARTIFACT_EFFECTS, PEOPLE_TRAIT_COUNT, MAX_DOMAINS, MAX_BUILDINGS, choicesFor } from './data.js';
 import { neighbors, distance, isLand } from './world.js';
 
 const FALLBACK = ['settle', 'fortify', 'state', 'landmark'];
 const OFFERS_PACTS = ['Peace', 'Order', 'Commerce', 'Trickery', 'Infernal']; // Trickery and Infernal offer pacts they may not keep
 const TERRAIN_BIOME = { forest: 'forest', plains: 'grassland', swamp: 'swamp', island: 'grassland', mountain: 'hills' };
-const ARTIFACT_NOUNS = ['Crown', 'Blade', 'Chalice', 'Lantern', 'Horn', 'Mirror', 'Spear', 'Tome'];
+// The kind of relic each domain's AI god likes to make (relic types, PD section 6).
+const RELIC_PREFS = { War: 'weapon', Blood: 'weapon', Flame: 'weapon', Forge: 'weapon', Order: 'regalia', Infernal: 'regalia', Commerce: 'jewel', Draconic: 'jewel', Trickery: 'jewel',
+  Knowledge: 'tome', Prophecy: 'mirror', Time: 'mirror', Psychic: 'mirror', Moon: 'mirror', Darkness: 'mirror', Arcana: 'staff', Astral: 'staff', Spirit: 'idol', Grave: 'idol',
+  Death: 'idol', Nature: 'idol', Life: 'vessel', Peace: 'vessel', Light: 'key', Twilight: 'key', Travel: 'key', Earth: 'armor', Frost: 'armor', Tempest: 'instrument', Chaos: 'instrument' };
+// A relic type and a name for it, e.g. ['weapon', 'Spear of Vaelith'].
+function relicFor(p, rng) {
+  const type = rng.die(3) > 1 ? RELIC_PREFS[rng.pick(p.domains)] || rng.pick(Object.keys(RELIC_TYPES)) : rng.pick(Object.keys(RELIC_TYPES));
+  const noun = rng.pick(RELIC_TYPES[type].nouns);
+  return [type, `${noun[0].toUpperCase() + noun.slice(1)} of ${p.godName.split(' ')[0]}`];
+}
 
 
 // Names each AI god. Its cards are kept, swapped and its sheet filled in as the draft reaches it (skipAiDraft).
@@ -42,9 +51,10 @@ function aiDraftStep(g, p, rng) {
     const pick1 = rng.pick(own);
     const effects = choicesFor(ARTIFACT_EFFECTS, p.domains).filter((e) => ARTIFACT_EFFECTS[e].domain);
     const effect = rng.pick(effects);
+    const [artifactType, artifact] = relicFor(p, rng);
     Object.assign(p, {
       followers: a.people, people: { name: a.people, race: a.people }, traits: [pick1, rng.pick(traits.filter((t) => t !== pick1))].slice(0, PEOPLE_TRAIT_COUNT),
-      artifact: `${ARTIFACT_EFFECTS[effect].name} of ${p.godName.split(' ')[0]}`, artifactEffect: effect, lore: `${a.archetype} and ${b.archetype}.`,
+      artifact, artifactType, artifactEffect: effect, lore: `${a.archetype} and ${b.archetype}.`,
     });
   }
 }
@@ -187,7 +197,7 @@ const INTENTS = {
   fortifyBorder: (x) => ({ type: 'fortify', cands: x.own, goal: (c) => x.targetsNear(c, 3) * 2 - c.settlement.fort }),
   fortifyEvent: (x) => ({ type: 'fortify', cands: x.own, goal: (c) => -Math.min(...dangers(x).map((d) => distance(x.w, d, c.i)), 9) - c.settlement.fort }),
   state: (x) => ({ type: 'state', cands: x.own.filter((c) => c.settlement.state === null), goal: (c) => x.own.filter((o) => o.settlement.state === null && distance(x.w, o.i, c.i) <= 3).length }),
-  artifact: (x) => ({ type: 'artifact', cands: x.own, goal: (c) => G.defense(x.g, c.i), detail: () => { const e = pickEffect(x); return `${e}|${x.rng.pick(ARTIFACT_NOUNS)} of ${x.p.godName.split(' ')[0]}`; } }),
+  artifact: (x) => ({ type: 'artifact', cands: x.own, goal: (c) => G.defense(x.g, c.i), detail: () => { const e = pickEffect(x); const [type, nm] = relicFor(x.p, x.rng); return `${e}|${nm}|${type}`; } }),
   legend: (x) => ({ type: 'legend', cands: x.own.filter((c) => !x.g.legends.some((l) => l.alive && l.hex === c.i)), goal: (c) => -c.settlement.fort,
     detail: () => `${AI_STRATEGY[x.p.domains[0]].legend || 'hero'}: ${G.legendName(x.g, x.rng)}` }),
   power: (x, d) => powerIntent(x, d),
