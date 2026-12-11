@@ -1,80 +1,150 @@
 // Renders a world as an SVG string. Pointy-top hexes, odd rows shifted right.
+// Visual layers, bottom to top: biome fill → state territory wash → rivers and ley lines → state borders → relief texture → markers.
+// Every marker is drawn by one function (MARK) so the map, the map key and the hex card all show the same symbol.
 import { BIOMES, RELIEF } from './data.js';
-import { hexLabel } from './world.js';
+import { hexLabel, neighbors } from './world.js';
 
 const S = 10, HW = Math.sqrt(3) * S;
+const INK = '#2b1d0e', PAPER = '#f5ecd7', NOGOD = '#a39a8a';
 const center = (c) => [HW * (c.c + 0.5 * (c.r & 1)) + HW / 2, S + 1.5 * S * c.r];
 const CORNERS = [...Array(6)].map((_, k) => { const a = (Math.PI / 180) * (60 * k - 30); return [S * Math.cos(a), S * Math.sin(a)]; });
-const poly = ([x, y], k = 1) => CORNERS.map(([dx, dy]) => `${(x + dx * k).toFixed(1)},${(y + dy * k).toFixed(1)}`).join(' ');
+const pt = ([x, y], k, j) => `${(x + CORNERS[j][0] * k).toFixed(1)},${(y + CORNERS[j][1] * k).toFixed(1)}`;
+const poly = (p, k = 1) => CORNERS.map((_, j) => pt(p, k, j)).join(' ');
+// Neighbour across edge j (corner j to j+1): E, SE, SW, W, NW, NE. Odd rows are shifted right.
+const EDGE = [[[1, 0], [0, 1], [-1, 1], [-1, 0], [-1, -1], [0, -1]], [[1, 0], [1, 1], [0, 1], [-1, 0], [0, -1], [1, -1]]];
 
-const GLYPH = { volcano: ['▲', '#c0392b'], chasm: ['✕', '#2b1d0e'], reef: ['❋', '#b0537a'], ruins: ['Ω', '#3b2f2f'], wonder: ['★', '#b07d12'],
-  evil: ['☠', '#a3261b'], monster: ['⚔', '#a3261b'], rift: ['◎', '#7d4ab0'], pretender: ['♛', '#b35c00'] };
+const FEATURE = { volcano: ['▲', '#b3261e', 'Volcano'], chasm: ['✕', INK, 'Chasm'], reef: ['❋', '#a8466f', 'Reef'], ruins: ['Ω', '#4a3b2a', 'Ruins'],
+  wonder: ['★', '#9a6b00', 'Wonder'], evil: ['☠', '#a3261b', 'Ancient evil'], monster: ['⚔', '#a3261b', 'Monsters'], rift: ['◎', '#6b3fa0', 'Planar rift'],
+  pretender: ['♛', '#a34f00', 'Would-be god'] };
+
+// Marker drawers, each centred on (x, y). col = god colour.
+export const MARK = {
+  settlement: (x, y, col, letter, fort = 0) => `<circle cx="${x}" cy="${y}" r="4.6" fill="${col}" stroke="${INK}" stroke-width="${0.8 + fort * 0.5}" />`
+    + `<text x="${x}" y="${y + 2.2}" class="letter">${letter}</text>`,
+  capital: (x, y, col, letter) => `<rect x="${x - 4.8}" y="${y - 4.8}" width="9.6" height="9.6" rx="1" fill="${col}" stroke="${INK}" stroke-width="1.1" />`
+    + `<path d="M${x - 3} ${y - 4.8}l1-2 1 1.2 1-1.8 1 1.8 1-1.2 1 2z" fill="${PAPER}" stroke="${INK}" stroke-width=".5" /><text x="${x}" y="${y + 2.4}" class="letter">${letter}</text>`,
+  tribe: (x, y, col) => `<path d="M${x} ${y - 2.6}l2.6 4.4h-5.2z" fill="${col}" stroke="${INK}" stroke-width=".6" stroke-linejoin="round" />`,
+  feature: (x, y, type) => `<circle cx="${x}" cy="${y}" r="3.9" fill="${PAPER}" stroke="${FEATURE[type][1]}" stroke-width=".7" />`
+    + `<text x="${x}" y="${y + 2}" class="g" fill="${FEATURE[type][1]}">${FEATURE[type][0]}</text>`,
+  landmark: (x, y) => `<rect x="${x - 2.3}" y="${y - 2.3}" width="4.6" height="4.6" fill="${PAPER}" stroke="${INK}" stroke-width=".5" transform="rotate(45 ${x} ${y})" />`
+    + `<circle cx="${x}" cy="${y}" r="1" fill="${INK}" />`,
+  mountains: (x, y) => `<path d="M${x - 4} ${y + 2}l2.4-4 2.4 4M${x - .6} ${y + 2}l2.6-5 2.6 5" class="relief" />`,
+  hills: (x, y) => `<path d="M${x - 4} ${y + 1.6}q2-3 4 0q2-3 4 0" class="relief" />`,
+};
 
 export const visibleFeature = (f, reveal) => f && !(f.hidden && !reveal) ? f : null;
+const letterOf = (players, god) => (god === null || god === undefined ? '·' : players[god]?.letter || '?');
 
 // opts: { players, reveal, selected, cursor, marked:Set, event }
 export function renderMap(world, opts = {}) {
   const { players = [], reveal = false, selected = null, cursor = null, marked = new Set(), event = null, states = [] } = opts;
   const vw = HW * (world.w + 0.5), vh = 1.5 * S * (world.h - 1) + 2 * S;
-  const godColor = (id) => (id === null || id === undefined ? '#9a9a9a' : players[id]?.color || '#9a9a9a');
-  const base = [], rivers = [], marks = [], tops = [];
+  const godColor = (id) => (id === null || id === undefined ? NOGOD : players[id]?.color || NOGOD);
+  const base = [], wash = [], lines = [], borders = [], relief = [], tops = [], marks = [];
   for (const c of world.cells) {
-    const p = center(c);
+    const p = center(c), [x, y] = p;
     const owner = c.state !== null && c.state !== undefined ? states[c.state]?.god : undefined;
     base.push(`<polygon data-i="${c.i}" points="${poly(p)}" fill="${BIOMES[c.biome].color}" />`);
-    if (owner !== undefined) marks.push(`<polygon points="${poly(p, 0.86)}" fill="none" stroke="${godColor(owner)}" stroke-width="1.6" opacity="0.9" />`);
-    if (c.relief !== 'lowland') tops.push(`<text x="${p[0]}" y="${p[1] + 3.5}" class="g relief">${c.relief === 'mountains' ? '▲' : '∩'}</text>`);
-    if (c.ley) tops.push(`<circle cx="${p[0] - 5}" cy="${p[1] - 4}" r="1.4" fill="#7d4ab0" />`);
-    if (c.river && c.down !== null) { const q = center(world.cells[c.down]); rivers.push(`<line x1="${p[0]}" y1="${p[1]}" x2="${q[0]}" y2="${q[1]}" />`); }
-    const f = visibleFeature(c.feature, reveal);
-    if (f && GLYPH[f.type] && !(f.type === 'volcano' && c.settlement)) tops.push(`<text x="${p[0] + (c.settlement ? 5 : 0)}" y="${p[1] + (c.settlement ? -3 : 3.5)}" class="g" fill="${GLYPH[f.type][1]}">${GLYPH[f.type][0]}</text>`);
-    if (c.landmark) tops.push(`<text x="${p[0] - 5}" y="${p[1] + 7}" class="g small" fill="#2b1d0e">♜</text>`);
-    if (c.settlement) {
-      const s = c.settlement;
-      const col = godColor(s.god);
-      tops.push(s.capital
-        ? `<rect x="${p[0] - 5}" y="${p[1] - 5}" width="10" height="10" fill="${col}" stroke="#111" stroke-width="1" />`
-        : `<circle cx="${p[0]}" cy="${p[1]}" r="5" fill="${col}" stroke="#111" stroke-width="${0.8 + s.fort * 0.6}" />`);
-      tops.push(`<text x="${p[0]}" y="${p[1] + 2.6}" class="letter">${s.god === null ? '·' : players[s.god]?.letter || '?'}</text>`);
-    } else if (c.people) {
-      const god = world.peoples.find((x) => x.id === c.people)?.god;
-      tops.push(`<circle cx="${p[0]}" cy="${p[1] + 4}" r="1.8" fill="${godColor(god)}" stroke="#111" stroke-width="0.4" />`);
+    if (owner !== undefined) {
+      const col = godColor(owner);
+      wash.push(`<polygon points="${poly(p)}" fill="${col}" />`);
+      // Border only on edges facing another state, so a state reads as one shape.
+      EDGE[c.r & 1].forEach(([dc, dr], j) => {
+        const nc = c.c + dc, nr = c.r + dr;
+        const n = nc >= 0 && nc < world.w && nr >= 0 && nr < world.h ? world.cells[nr * world.w + nc] : null;
+        if (n?.state !== c.state) borders.push(`<path d="M${pt(p, 0.9, j)}L${pt(p, 0.9, (j + 1) % 6)}" stroke="${col}" />`);
+      });
     }
+    if (c.river && c.down !== null) { const q = center(world.cells[c.down]); lines.push(`<line class="river" x1="${x}" y1="${y}" x2="${q[0]}" y2="${q[1]}" />`); }
+    if (c.ley) for (const n of neighbors(world, c.i)) if (n > c.i && world.cells[n].ley) { const q = center(world.cells[n]); lines.push(`<line class="ley" x1="${x}" y1="${y}" x2="${q[0]}" y2="${q[1]}" />`); }
+    const f = visibleFeature(c.feature, reveal);
+    const s = c.settlement;
+    const busy = s || (f && FEATURE[f.type]);
+    // Relief is texture: drawn only where no marker sits on top of it.
+    if (c.relief !== 'lowland' && !busy) relief.push(MARK[c.relief](x, y + 1));
+    if (s) tops.push(s.capital ? MARK.capital(x, y, godColor(s.god), letterOf(players, s.god)) : MARK.settlement(x, y, godColor(s.god), letterOf(players, s.god), s.fort));
+    if (f && FEATURE[f.type]) tops.push(s ? MARK.feature(x + 5, y - 4.5, f.type) : MARK.feature(x, y, f.type));
+    if (!s && c.people) tops.push(MARK.tribe(x + (f ? -4.5 : 0), y + (f ? 4 : 0), godColor(world.peoples.find((q) => q.id === c.people)?.god)));
+    if (c.landmark) tops.push(MARK.landmark(x - 5, y + 4.5));
     if (marked.has(c.i)) marks.push(`<polygon points="${poly(p, 0.92)}" fill="none" stroke="#8b2e1f" stroke-width="1.5" stroke-dasharray="2 1.5" />`);
   }
   // Black halo under each ring so one of the two colours reaches 3:1 on every biome.
   const ring = (i, cls) => { if (i === null || i === undefined) return ''; const pts = poly(center(world.cells[i]), 1); return `<polygon class="halo" points="${pts}" /><polygon class="${cls}" points="${pts}" />`; };
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${vw.toFixed(1)} ${vh.toFixed(1)}" class="map" aria-hidden="true">
-<style>.map polygon[data-i]{stroke:rgba(60,40,20,.22);stroke-width:.5}.map .g{font:7px serif;text-anchor:middle}.map .relief{fill:rgba(60,35,15,.6)}.map .small{font-size:5px}
-.map .letter{font:bold 6.5px serif;text-anchor:middle;fill:#111;pointer-events:none}.map .riv line{stroke:#4d7590;stroke-width:1.8;stroke-linecap:round}
-.map .sel{fill:none;stroke:#fff;stroke-width:2}.map .cur{fill:none;stroke:#fff;stroke-width:1.2;stroke-dasharray:2 2}.map .evt{fill:none;stroke:#a3261b;stroke-width:1.6}
-.map .halo{fill:none;stroke:#000;stroke-width:3.2}
-.map text,.map circle,.map rect,.map line{pointer-events:none}</style>
-<g>${base.join('')}</g><g class="riv">${rivers.join('')}</g><g>${marks.join('')}</g><g>${tops.join('')}</g>
+<style>${MAP_CSS}</style>
+<g>${base.join('')}</g><g class="wash">${wash.join('')}</g><g>${lines.join('')}</g><g class="borders">${borders.join('')}</g><g>${relief.join('')}</g><g>${marks.join('')}</g><g>${tops.join('')}</g>
 ${ring(event, 'evt')}${ring(cursor, 'cur')}${ring(selected, 'sel')}
 </svg>`;
 }
 
-export function describeHex(world, i, { players = [], states = [], reveal = false } = {}) {
-  const c = world.cells[i];
+const MAP_CSS = `.map polygon[data-i]{stroke:rgba(60,40,20,.22);stroke-width:.5}.map .g{font:5.6px serif;text-anchor:middle}
+.map .relief{fill:none;stroke:rgba(50,30,12,.45);stroke-width:.8;stroke-linejoin:round;stroke-linecap:round}
+.map .letter{font:bold 6px serif;text-anchor:middle;fill:#111}.map .river{stroke:#4d7590;stroke-width:1.8;stroke-linecap:round}
+.map .ley{stroke:#7d4ab0;stroke-width:.9;stroke-dasharray:1.2 1.6;stroke-linecap:round;opacity:.85}
+.map .wash{opacity:.32}.map .borders path{stroke-width:1.4;stroke-linecap:round;fill:none}
+.map .sel{fill:none;stroke:#fff;stroke-width:2}.map .cur{fill:none;stroke:#fff;stroke-width:1.2;stroke-dasharray:2 2}.map .evt{fill:none;stroke:#a3261b;stroke-width:1.6}
+.map .halo{fill:none;stroke:#000;stroke-width:3.2}
+.map g+g *,.map .halo,.map .sel,.map .cur,.map .evt{pointer-events:none}`;
+
+// A small SVG of one marker, for the map key and the hex card. It borrows the map's <style>, so use it on a page that shows the map.
+export function swatch(kind, { color = NOGOD, letter = '', type } = {}) {
+  const body = {
+    settlement: () => MARK.settlement(6, 6, color, letter), capital: () => MARK.capital(6, 7, color, letter), tribe: () => MARK.tribe(6, 6.5, color),
+    feature: () => MARK.feature(6, 6, type), landmark: () => MARK.landmark(6, 6), mountains: () => MARK.mountains(6.6, 6.5), hills: () => MARK.hills(6, 6.5),
+    river: () => '<line class="river" x1="1" y1="9" x2="11" y2="3" />', ley: () => '<line class="ley" x1="1" y1="9" x2="11" y2="3" />',
+    state: () => `<polygon points="${poly([6, 6], 0.55)}" fill="${color}" fill-opacity=".32" stroke="${color}" stroke-width="1.4" />`,
+    biome: () => `<polygon points="${poly([6, 6], 0.55)}" fill="${color}" stroke="rgba(60,40,20,.4)" stroke-width=".5" />`,
+  }[kind]();
+  return `<svg class="map sw" viewBox="0 0 12 12" width="20" height="20" aria-hidden="true">${body}</svg>`;
+}
+
+// The map key, as grouped tables: every symbol drawn by the same code as the map, so the key can't drift.
+const FEATURE_NOTE = { volcano: 'May erupt', chasm: 'A deep crack in the land', reef: 'Shallows at sea', ruins: 'May hold an ancient artifact',
+  wonder: 'Hidden until a settlement is founded on it', evil: 'Sealed; may awaken', monster: 'Attack to drive it out', rift: 'A tear to other planes',
+  pretender: 'A creature claiming godhood' };
+const sym = (kind, label, note, o = {}) => ({ svg: swatch(kind, { color: NOGOD, ...o }), label, note });
+export const MAP_KEY = [
+  { group: 'Peoples and powers', items: [
+    sym('settlement', 'Settlement', 'Letter and colour show its god; a thicker ring means stronger walls', { letter: 'A', color: '#E69F00' }),
+    sym('capital', 'Capital', 'Seat of a state', { letter: 'A', color: '#E69F00' }),
+    sym('tribe', 'Tribe', 'A people with no town yet; colour shows its god', { color: '#E69F00' }),
+    sym('tribe', 'Unclaimed tribe', 'Follows no god'),
+    sym('state', 'State', 'Shaded in its god\'s colour, outlined at the border', { color: '#E69F00' }),
+    sym('landmark', 'Landmark', 'A named place raised by a god')] },
+  { group: 'Land', items: [
+    sym('mountains', 'Mountains', `+${RELIEF.mountains.defense} defense`), sym('hills', 'Hills', `+${RELIEF.hills.defense} defense`),
+    sym('river', 'River', 'Lets desert hexes be settled normally'), sym('ley', 'Ley line', 'A current of magic')] },
+  { group: 'Places and dangers', items: Object.entries(FEATURE).map(([type, [, , name]]) => sym('feature', name, FEATURE_NOTE[type], { type })) },
+  { group: 'Terrain colours', items: Object.values(BIOMES).map((b) => sym('biome', b.name, b.note || (b.water ? 'Water' : ''), { color: b.color })) },
+];
+
+// Everything known about a hex, as structured rows: { title, sub, rows: [{ svg, head, text }] }. Text is plain (escape before use).
+export function hexFacts(world, i, { players = [], states = [], artifacts = [], reveal = false } = {}) {
+  const c = world.cells[i], b = BIOMES[c.biome];
   const god = (id) => (id === null || id === undefined ? 'no god' : players[id]?.godName || players[id]?.name);
-  const parts = [`Hex ${hexLabel(world, i)}: ${BIOMES[c.biome].name}`];
-  if (c.relief !== 'lowland') parts.push(RELIEF[c.relief].name.toLowerCase());
-  if (c.river) parts.push('river');
-  if (c.ley) parts.push('ley line');
-  let text = parts.join(', ') + '.';
-  if (BIOMES[c.biome].note) text += ` ${BIOMES[c.biome].note}.`;
+  const col = (id) => (id === null || id === undefined ? NOGOD : players[id]?.color || NOGOD);
+  const rows = [];
+  const terrain = [b.name, c.relief !== 'lowland' && RELIEF[c.relief].name.toLowerCase(), c.river && 'river', c.ley && 'ley line'].filter(Boolean).join(', ');
+  const s = c.settlement;
+  if (s) rows.push({ svg: swatch(s.capital ? 'capital' : 'settlement', { color: col(s.god), letter: letterOf(players, s.god) }), head: `${s.capital ? 'Capital' : 'Settlement'} ${s.name}`, text: `Of ${god(s.god)}. Walls ${s.fort}.` });
+  else if (c.people) {
+    const pe = world.peoples.find((p) => p.id === c.people);
+    rows.push({ svg: swatch('tribe', { color: col(pe?.god) }), head: pe?.name || 'A people', text: `Tribes live here${pe?.god !== null && pe?.god !== undefined ? `, followers of ${god(pe.god)}` : ', bound to no god'}.` });
+  }
+  if (c.state !== null && states[c.state]) rows.push({ svg: swatch('state', { color: col(states[c.state].god) }), head: states[c.state].name, text: `A state of ${god(states[c.state].god)}.` });
   const f = visibleFeature(c.feature, reveal);
   if (f) {
     const names = { volcano: 'A volcano', chasm: 'A chasm', reef: 'A reef', ruins: f.explored ? 'Explored ruins' : 'Unexplored ruins', wonder: `The ${f.name} (a wonder)`,
       evil: `${f.name}${f.awake ? `, AWAKE, threat ${f.threat}` : f.sealed ? ', sealed' : ' (sealed evil)'}`, monster: `A ${f.name}`, rift: 'A planar rift', pretender: `${f.name}, a would-be god` };
-    text += ` ${names[f.type] || f.type}.`;
+    rows.push({ svg: FEATURE[f.type] ? swatch('feature', { type: f.type }) : '', head: names[f.type] || f.type, text: '' });
   }
-  if (c.settlement) {
-    const s = c.settlement;
-    text += ` ${s.capital ? 'Capital' : 'Settlement'} ${s.name} of ${god(s.god)}, walls ${s.fort}.`;
-  } else if (c.people) text += ` ${world.peoples.find((p) => p.id === c.people)?.name || 'A people'} live here as tribes.`;
-  if (c.state !== null && states[c.state]) text += ` Inside ${states[c.state].name}.`;
-  if (c.landmark) text += ` Landmark: ${c.landmark.name}.`;
-  return text;
+  if (c.landmark) rows.push({ svg: swatch('landmark'), head: `Landmark: ${c.landmark.name}`, text: '' });
+  for (const a of artifacts.filter((x) => x.hex === i)) rows.push({ svg: '', head: `Artifact: ${a.name}`, text: '' });
+  return { title: s ? s.name : b.name, sub: `Hex ${hexLabel(world, i)} · ${terrain}`, note: b.note || '', biome: swatch('biome', { color: b.color }), rows };
+}
+
+// One-sentence version, for screen readers.
+export function describeHex(world, i, opts = {}) {
+  const f = hexFacts(world, i, opts);
+  return [`${f.sub.replace(' · ', ': ')}.`, f.note && `${f.note}.`, ...f.rows.map((r) => `${r.head}.${r.text ? ` ${r.text}` : ''}`)].filter(Boolean).join(' ');
 }
