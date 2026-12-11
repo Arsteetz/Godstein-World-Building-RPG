@@ -1,6 +1,6 @@
 // Seeded hex world generation. Pointy-top hexes in "odd-r" offset layout: odd rows shift right half a hex.
 import { makeRng, hashString } from './rng.js';
-import { WONDERS, WONDER_BASE, ANCIENT_ARTIFACTS, ANCIENT_EVILS } from './data.js';
+import { WONDERS, WONDER_BASE, LESSER_POWERS, ANCIENT_ARTIFACTS, ANCIENT_EVILS } from './data.js';
 
 // shortcut: map size per player count is a guess (PD open question), tune after playtests.
 export function mapSize(players) {
@@ -178,6 +178,23 @@ export function generateWorld(seed, players, held = []) {
     // The garden's guardian serpent lairs beside it; the standing stones gather the ley.
     if (name === 'Garden of Golden Fruit') { const n = neighbors(world, c.i).map((i) => cells[i]).find((x) => isLand(x) && !x.feature); if (n) n.feature = { type: 'monster', name: 'guardian serpent' }; }
     if (name === 'Ring of Standing Stones') for (const i of [c.i, ...neighbors(world, c.i)]) if (isLand(cells[i])) cells[i].ley = true;
+  }
+
+  // Lesser powers: 1 for every 3 gods, each kind on its own kind of site.
+  const powerSite = {
+    river: (c) => (c.river && c.relief !== 'lowland') || neighbors(world, c.i).some((n) => cells[n].water === 'lake'),
+    titan: (c) => c.relief === 'mountains',
+    fey: (c) => c.biome === 'forest' && neighbors(world, c.i).every((n) => cells[n].biome === 'forest' || cells[n].biome === 'taiga' || cells[n].biome === 'jungle'),
+    sea: (c) => neighbors(world, c.i).some((n) => cells[n].water === 'ocean'),
+    dragon: (c) => neighbors(world, c.i).some((n) => cells[n].feature?.type === 'volcano') || (c.relief === 'mountains' && c.temp < 0.4),
+    trickster: (c) => c.river && neighbors(world, c.i).filter((n) => cells[n].river).length >= 2,
+    ancestors: (c) => neighbors(world, c.i).some((n) => cells[n].feature?.type === 'ruins'),
+  };
+  let powers = Math.max(1, Math.floor(players / 3));
+  for (const kind of rng.shuffle(Object.keys(LESSER_POWERS))) {
+    if (!powers) break;
+    const c = free((x) => isLand(x) && powerSite[kind](x))[0];
+    if (c) { c.feature = { type: 'power', kind, name: LESSER_POWERS[kind].title, favor: {}, patron: null }; powers--; }
   }
 
   for (let l = 0; l < 2; l++) {

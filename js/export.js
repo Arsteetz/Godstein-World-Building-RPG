@@ -1,5 +1,5 @@
 // Turns a game into a TTRPG setting a GM can build on (PD section 9, "Setting export").
-import { BIOMES, RELIEF, UNCLAIMED_EFFECTS, DOMAIN_POWERS, PEOPLE_TRAITS, ARTIFACT_EFFECTS, RELIC_TYPES, WONDER_TEXT, BUILDINGS, ALL_TRAITS, RACE_TRAITS, raceTrait } from './data.js';
+import { BIOMES, RELIEF, UNCLAIMED_EFFECTS, DOMAIN_POWERS, PEOPLE_TRAITS, ARTIFACT_EFFECTS, RELIC_TYPES, LESSER_POWERS, WONDER_TEXT, BUILDINGS, ALL_TRAITS, RACE_TRAITS, raceTrait } from './data.js';
 import { hexLabel } from './world.js';
 import { godName, scores, years, ambitions } from './game.js';
 
@@ -55,6 +55,7 @@ export function toMarkdown(g) {
   }
   for (const c of w.cells.filter((x) => x.landmark)) L.push(`- **${c.landmark.name}** ${at(c.i)}: a landmark raised by ${godName(g, c.landmark.god)} in round ${c.landmark.round}.`);
   for (const c of w.cells.filter((x) => x.feature?.type === 'wonder' && !x.feature.hidden)) L.push(`- **The ${c.feature.name}** ${at(c.i)}: a wonder, found by ${godName(g, c.feature.foundBy)}. ${WONDER_TEXT[c.feature.name] || ''}`);
+  for (const c of w.cells.filter((x) => x.feature?.type === 'power')) L.push(`- **${c.feature.name}** ${at(c.i)}: a ${LESSER_POWERS[c.feature.kind].name.toLowerCase()}, a lesser power${c.feature.patron !== null ? `, patron of ${godName(g, c.feature.patron)}` : ' with no patron'}. ${LESSER_POWERS[c.feature.kind].boon}`);
   for (const c of w.cells.filter((x) => x.feature?.type === 'ruins')) L.push(`- **Ruins${c.feature.of ? ` of ${c.feature.of}` : ''}** ${at(c.i)}: ${place(c)}.`);
   L.push('');
 

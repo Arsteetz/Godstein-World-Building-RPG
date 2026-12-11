@@ -542,6 +542,22 @@ Ancient evils are threats older than the gods that make the gods choose between 
 - **Council of the Gods (not built yet):** a pop-up where every god must agree on a response when an evil wakes (fight it, seal it, appease it or give it territory) and secretly commits actions or power to it.
 - **Solo play:** AI gods fight any evil or would-be god within 4 hexes of their lands, and Light and Twilight gods commit twice.
 
+### Lesser powers (as built, part A)
+
+Neutral beings that every god can court. World generation places 1 for every 3 gods, each on a fitting site. Any god with a settlement within 3 hexes can **Court a power** (1 action): +1 favour, up to 5. The god with the most favour, 3 or more, becomes its **patron** and gets 2 Divine Power and the power's boon every round. A rival takes it over only by outbidding the patron. Peace, Spirit and Order AI gods court every round, others now and then, and they favour kinds that suit their domains.
+
+| Kind | Found at | Boon to its patron |
+| --- | --- | --- |
+| River spirit | A river source or lake shore | The patron's river settlements within 4 hexes get +1 defense |
+| Mountain titan | Mountains | The patron's Fortify orders within 3 hexes add 1 more wall |
+| Forest court | Deep forest | Each round on a 4+, wins an independent settlement within 3 hexes over to the patron, or else a free tribe |
+| Sea king | A coast | Storms spare the patron's settlements; +1 to the patron's attacks on coastal settlements |
+| Dragon lord | Beside a volcano, or a cold peak | The patron's settlements within 3 hexes that hold an artifact get +1 defense |
+| Trickster spirit | A river crossing | +2 to the patron's clash roll-offs |
+| Ancestor host | Beside ruins | The patron's dead legends are worth 1 more Divine Power each |
+
+**Still to build (part B):** demands, neglect and wrath, slaying a power, the Demigod Is Born event, legends that ascend to demigods, and the Apotheosis victory.
+
 ## 8. Solo play and AI gods
 
 AI-controlled gods let the game run with one player. Each AI god plays a strategy set by its two domains.
