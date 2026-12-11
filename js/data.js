@@ -51,7 +51,7 @@ export const DOMAIN_POWERS = {
   Infernal: { passive: '+1 Divine Power for each of your settlements on volcanic land or within 2 hexes of a volcano, chasm or rift. A rift next to your settlement is bound to you: nothing comes through, and it gives you 1 Divine Power a round.', action: 'bargain' },
   Knowledge: { passive: 'Your settlements uncover wonders, ruins and thrones within 1 hex.', action: 'lore' },
   Life: { passive: 'Your peoples spread every round, and plague never razes your settlements.', action: 'bloom' },
-  Light: { passive: '+2 to attacks on evils, monsters, rifts, would-be gods and gods of Darkness, Death or Infernal. +2 Divine Power for each evil, monster, rift or would-be god you help bring down.', action: 'dawn' },
+  Light: { passive: '+2 to attacks on evils, monsters, rifts, would-be gods and gods of Darkness, Death or Infernal. +1 Divine Power for each evil, monster, rift or would-be god you help bring down.', action: 'dawn' },
   Nature: { passive: 'You pick the world. Your settlements in forest, taiga, jungle and swamp get +1 defense; settling jungle costs no extra. +1 Divine Power for every 4 hexes of forest, taiga, jungle or swamp your peoples live in.', action: 'beasts' },
   Order: { passive: 'Each of your states is worth 2 more Divine Power.', action: 'law' },
   Peace: { passive: 'Your settlements get +1 defense for each pact you hold (up to +2).', action: 'broker' },
@@ -162,6 +162,32 @@ export const RELIEF = {
 };
 
 export const WONDERS = ['Weather Stone', 'Fountain of Youth', 'Healing Gardens', 'Dream Grove', 'Arcane Well'];
+// Ambitions: each domain's goal in 3 steps. A god scores AMBITION_POWER for every step it reaches, and keeps a step once reached.
+// steps are the counts to reach; the game measures each one (game.js, AMBITION_MEASURE).
+export const AMBITION_POWER = 3;
+export const AMBITIONS = {
+  Arcana: { name: 'Hoard of wonders', text: 'Hold artifacts', steps: [1, 2, 4] },
+  Chaos: { name: 'Many lands', text: 'Hold settlements in different biomes', steps: [2, 3, 4] },
+  Commerce: { name: 'Ports and rivers', text: 'Hold settlements on a coast or river', steps: [5, 8, 12] },
+  Darkness: { name: 'Shadow\'s reach', text: 'Take settlements from other gods, by any means', steps: [1, 2, 3] },
+  Death: { name: 'City of the dead', text: 'Hold settlements on or next to ruins', steps: [1, 2, 4] },
+  Forge: { name: 'Walls of stone', text: 'Have walls across your settlements', steps: [5, 10, 15] },
+  Infernal: { name: 'Fire below', text: 'Hold settlements on volcanic land or within 2 hexes of a volcano, chasm or rift', steps: [1, 2, 4] },
+  Knowledge: { name: 'Keeper of secrets', text: 'Learn secrets or discover wonders', steps: [2, 5, 8] },
+  Life: { name: 'Fill the world', text: 'Have hexes where your peoples live', steps: [25, 45, 70] },
+  Light: { name: 'Drive back the dark', text: 'Bring down evils, monsters, rifts or would-be gods', steps: [1, 2, 4] },
+  Nature: { name: 'Wild places', text: 'Have forest, taiga, jungle or swamp hexes where your peoples live', steps: [10, 20, 30] },
+  Order: { name: 'Rule of law', text: 'Hold settlements inside your states', steps: [3, 6, 10] },
+  Peace: { name: 'Web of peace', text: 'Hold pacts with other gods', steps: [2, 3, 4] },
+  Prophecy: { name: 'Fate foretold', text: 'Foresee events that strike other gods', steps: [2, 4, 7] },
+  Spirit: { name: 'Sacred places', text: 'Raise landmarks', steps: [3, 5, 8] },
+  Tempest: { name: 'Lords of the shore', text: 'Hold coastal settlements', steps: [4, 7, 10] },
+  Time: { name: 'Old cities', text: 'Hold settlements founded 4 or more rounds ago', steps: [4, 7, 10] },
+  Trickery: { name: 'Light fingers', text: 'Steal or capture artifacts', steps: [1, 2, 3] },
+  Twilight: { name: 'Hold the border', text: 'Hold settlements within 2 hexes of another god\'s', steps: [1, 3, 5] },
+  War: { name: 'Conqueror', text: 'Conquer settlements by attack', steps: [1, 3, 5] },
+};
+
 // A wonder works for the god with a settlement on it or next to it, and scores for that god too.
 export const WONDER_TEXT = {
   'Weather Stone': 'Your settlements within 3 hexes are spared storms, floods, eruptions and other disasters.',
