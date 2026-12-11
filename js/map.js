@@ -1,7 +1,7 @@
 // Renders a world as an SVG string. Pointy-top hexes, odd rows shifted right.
 // Visual layers, bottom to top: biome fill → state territory wash → rivers and ley lines → state borders → relief texture → markers.
 // Every marker is drawn by one function (MARK) so the map, the map key and the hex card all show the same symbol.
-import { BIOMES, RELIEF, ARTIFACT_EFFECTS, PEOPLE_TRAITS } from './data.js';
+import { BIOMES, RELIEF, ARTIFACT_EFFECTS, PEOPLE_TRAITS, WONDER_TEXT } from './data.js';
 import { hexLabel, neighbors } from './world.js';
 
 const S = 10, HW = Math.sqrt(3) * S;
@@ -106,7 +106,8 @@ export function swatch(kind, { color = NOGOD, letter = '', type } = {}) {
 
 // The map key, as grouped tables: every symbol drawn by the same code as the map, so the key can't drift.
 const FEATURE_NOTE = { volcano: 'May erupt', chasm: 'A deep crack in the land', reef: 'Shallows at sea', ruins: 'May hold an ancient artifact',
-  wonder: 'Hidden until a settlement is founded on it', evil: 'Sealed; may awaken', monster: 'Attack to drive it out', rift: 'A tear to other planes',
+  wonder: 'Hidden until a settlement is founded on it; works for the god settled on or next to it', evil: 'Sealed; may awaken', monster: 'Attack to drive it out',
+  rift: 'Things come through until a god attacks it to close it, or an Infernal or Arcana god binds it',
   pretender: 'Reaches for an empty throne; slay it to take the domain', throne: 'Settle on or next to it, then claim its domain' };
 const sym = (kind, label, note, o = {}) => ({ svg: swatch(kind, { color: NOGOD, ...o }), label, note });
 export const MAP_KEY = [
@@ -146,7 +147,8 @@ export function hexFacts(world, i, { players = [], states = [], artifacts = [], 
       evil: `${f.name}${f.awake ? `, AWAKE, threat ${f.threat}` : f.sealed ? ', sealed' : ' (sealed evil)'}`, monster: `A ${f.name}`, rift: 'A planar rift', pretender: `${f.name}, a would-be god`, throne: `The empty throne of ${f.domain}` };
     const notes = { evil: f.awake ? 'Attack it, alone or with other gods: attacks add up.' : '', monster: `Batters settlements within 2 hexes, about every other round${f.tamer !== undefined ? `, sparing ${god(f.tamer)}` : ''}.`,
       pretender: f.domain ? (f.ascended ? `Has seized ${f.domain}. Slay it to take the domain.` : `Reaches for ${f.domain}; ascends at the end of round ${f.ascends} unless slain.`) : '',
-      throne: 'A god with a settlement on or next to it may claim this domain.' };
+      throne: 'A god with a settlement on or next to it may claim this domain.', wonder: `${WONDER_TEXT[f.name] || ''} It works for the god with a settlement on or next to it.`,
+      rift: 'Demons, strange peoples or lost relics may come through each round. Attack it to close it (3 Divine Power), or settle beside it as an Infernal or Arcana god to bind it.' };
     rows.push({ svg: FEATURE[f.type] ? swatch('feature', { type: f.type }) : '', head: names[f.type] || f.type, text: notes[f.type] || '' });
   }
   if (c.landmark) rows.push({ svg: swatch('landmark'), head: `Landmark: ${c.landmark.name}`, text: '' });

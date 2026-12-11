@@ -1,5 +1,5 @@
 // Turns a game into a TTRPG setting a GM can build on (PD section 9, "Setting export").
-import { BIOMES, RELIEF, UNCLAIMED_EFFECTS, DOMAIN_POWERS, PEOPLE_TRAITS, ARTIFACT_EFFECTS } from './data.js';
+import { BIOMES, RELIEF, UNCLAIMED_EFFECTS, DOMAIN_POWERS, PEOPLE_TRAITS, ARTIFACT_EFFECTS, WONDER_TEXT } from './data.js';
 import { hexLabel } from './world.js';
 import { godName, scores, years } from './game.js';
 
@@ -54,7 +54,7 @@ export function toMarkdown(g) {
     L.push(`- **${s.name}** ${at(c.i)}: ${place(c)}. ${s.capital ? 'A capital. ' : ''}${s.god === null ? 'Independent' : `Holds to ${godName(g, s.god)}`}; people: ${people(s.people)}; founded round ${s.founded}; ${s.fort} wall${s.fort === 1 ? "" : "s"} of fortification.`);
   }
   for (const c of w.cells.filter((x) => x.landmark)) L.push(`- **${c.landmark.name}** ${at(c.i)}: a landmark raised by ${godName(g, c.landmark.god)} in round ${c.landmark.round}.`);
-  for (const c of w.cells.filter((x) => x.feature?.type === 'wonder' && !x.feature.hidden)) L.push(`- **The ${c.feature.name}** ${at(c.i)}: a wonder, found by ${godName(g, c.feature.foundBy)}.`);
+  for (const c of w.cells.filter((x) => x.feature?.type === 'wonder' && !x.feature.hidden)) L.push(`- **The ${c.feature.name}** ${at(c.i)}: a wonder, found by ${godName(g, c.feature.foundBy)}. ${WONDER_TEXT[c.feature.name] || ''}`);
   for (const c of w.cells.filter((x) => x.feature?.type === 'ruins')) L.push(`- **Ruins${c.feature.of ? ` of ${c.feature.of}` : ''}** ${at(c.i)}: ${place(c)}.`);
   L.push('');
 

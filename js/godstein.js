@@ -80,7 +80,7 @@ const UNCLAIMED_EFFECTS = {
   Knowledge: 'Secrets stay buried: prophets fall silent.',
   Commerce: 'There is no trade: pacts and markets earn no Divine Power.',
   Forge: 'Crafting is hard: making an artifact costs 1 extra action.',
-  Arcana: 'Magic is wild: each round, every artifact has a 1 in 3 chance to fall dormant.',
+  Arcana: 'Magic is wild: from round 2, each artifact has a 1 in 6 chance to fall dormant each round (at most one per god).',
   Peace: 'Every round starts with a border clash: two gods\' nearest settlements skirmish, and the loser loses a wall.',
   War: 'Conflicts drag on: attacks need 2 actions to take a hex.',
   Infernal: 'The pit is unguarded: every planar rift spews a demon horde beside it each round.',
@@ -93,25 +93,25 @@ const UNCLAIMED_EFFECTS = {
 
 // What each held domain does in play (PD section 3): a passive, plus one unique action (its key in ACTIONS). Effects live in game.js.
 const DOMAIN_POWERS = {
-  Arcana: { passive: 'Artifacts cost you 1 action less. Your settlements on ley lines get +1 defense.', action: 'ley' },
+  Arcana: { passive: 'Artifacts cost you 1 action less. Your settlements on ley lines get +1 defense. A rift next to your settlement is bound to you: nothing comes through, and it gives you 1 Divine Power a round.', action: 'ley' },
   Chaos: { passive: 'Wild luck: your attacks roll a d10 instead of a d6.', action: 'upheaval' },
-  Commerce: { passive: '+1 Divine Power for every 2 of your settlements on a coast or river.', action: 'market' },
+  Commerce: { passive: '+1 Divine Power for every 4 of your settlements on a coast or river.', action: 'market' },
   Darkness: { passive: 'Attacks on your settlements roll −1.', action: 'corrupt' },
   Death: { passive: '+1 to attacks on unwalled settlements. +1 Divine Power whenever a settlement within 3 hexes of yours is razed.', action: 'raise' },
   Forge: { passive: 'Artifacts cost you 1 action less. Fortifying on hills, mountains or volcanic land adds 2 walls.', action: 'hall' },
-  Infernal: { passive: '+1 Divine Power for each of your settlements on volcanic land or next to a volcano or rift.', action: 'bargain' },
+  Infernal: { passive: '+1 Divine Power for each of your settlements on volcanic land or within 2 hexes of a volcano, chasm or rift. A rift next to your settlement is bound to you: nothing comes through, and it gives you 1 Divine Power a round.', action: 'bargain' },
   Knowledge: { passive: 'Your settlements uncover wonders, ruins and thrones within 1 hex.', action: 'lore' },
   Life: { passive: 'Your peoples spread every round, and plague never razes your settlements.', action: 'bloom' },
-  Light: { passive: '+2 to attacks on evils, monsters, would-be gods and gods of Darkness, Death or Infernal.', action: 'dawn' },
-  Nature: { passive: 'You pick the world. Your settlements in forest, taiga, jungle and swamp get +1 defense; settling jungle costs no extra.', action: 'beasts' },
+  Light: { passive: '+2 to attacks on evils, monsters, rifts, would-be gods and gods of Darkness, Death or Infernal. +2 Divine Power for each evil, monster, rift or would-be god you help bring down.', action: 'dawn' },
+  Nature: { passive: 'You pick the world. Your settlements in forest, taiga, jungle and swamp get +1 defense; settling jungle costs no extra. +1 Divine Power for every 4 hexes of forest, taiga, jungle or swamp your peoples live in.', action: 'beasts' },
   Order: { passive: 'Each of your states is worth 2 more Divine Power.', action: 'law' },
   Peace: { passive: 'Your settlements get +1 defense for each pact you hold (up to +2).', action: 'broker' },
-  Prophecy: { passive: 'You learn what next round\'s event is and where it strikes.', action: 'ward' },
-  Spirit: { passive: 'Your landmarks are worth 2 Divine Power each.', action: 'convert' },
+  Prophecy: { passive: 'You learn what next round\'s event is and where it strikes. +1 Divine Power each time it strikes another god\'s settlement.', action: 'ward' },
+  Spirit: { passive: '+1 Divine Power for every 3 landmarks you raise.', action: 'convert' },
   Tempest: { passive: 'Your coastal settlements get +1 defense, and your attacks on coastal settlements +1.', action: 'storm' },
   Time: { passive: 'Unspent actions are saved for later rounds (up to 3 saved).', action: 'erode' },
   Trickery: { passive: '+2 on clash roll-offs.', action: 'steal' },
-  Twilight: { passive: 'Your settlements with no walls still get +1 defense.', action: 'sanctuary' },
+  Twilight: { passive: 'Your settlements with no walls still get +1 defense. +2 Divine Power for every 3 of your settlements within 2 hexes of another god\'s, and +1 each time one of your settlements holds against an attack, and for each evil, monster, rift or would-be god you help bring down.', action: 'sanctuary' },
   War: { passive: '+1 to all your attacks.', action: 'warhost' },
 };
 
@@ -213,6 +213,14 @@ const RELIEF = {
 };
 
 const WONDERS = ['Weather Stone', 'Fountain of Youth', 'Healing Gardens', 'Dream Grove', 'Arcane Well'];
+// A wonder works for the god with a settlement on it or next to it, and scores for that god too.
+const WONDER_TEXT = {
+  'Weather Stone': 'Your settlements within 3 hexes are spared storms, floods, eruptions and other disasters.',
+  'Fountain of Youth': 'Legends you raise within 2 hexes live 2 rounds longer.',
+  'Healing Gardens': 'Plague and the dead spare your settlements within 3 hexes, and those within 2 regain a wall each round (up to 2).',
+  'Dream Grove': 'You learn what next round\'s event is and where it strikes.',
+  'Arcane Well': 'Your artifacts within 3 hexes never fall dormant, and making an artifact within 3 hexes costs 1 action less.',
+};
 
 const ANCIENT_ARTIFACTS = ['the Shattered Crown', 'the Ninth Key', 'a Starmetal Blade', 'the Drowned Bell', 'the Mirror of Ages',
   'the Ember Chalice', 'a Precursor Lens', 'the Silent Horn'];
@@ -224,21 +232,21 @@ const ACTIONS = {
   settle: { name: 'Found a settlement', help: 'Found a settlement of your people on a land hex. Reveals wonders, ruins and thrones there.' },
   spawn: { name: 'Spawn a people', help: 'Create a new people (race or group) in a land hex.' },
   fortify: { name: 'Fortify a settlement', help: 'Add +1 wall to one of your settlements.' },
-  attack: { name: 'Attack', help: 'Send armies at another god\'s settlement, a monster, a would-be god or an awakened evil. Stack attacks for strength; other gods\' attacks on the same evil add up.' },
+  attack: { name: 'Attack', help: 'Send armies at another god\'s settlement, a monster, a planar rift, a would-be god or an awakened evil. Stack attacks for strength; other gods\' attacks on the same evil add up.' },
   shape: { name: 'Shape terrain', help: 'Change a land hex\'s biome or relief.' },
   landmark: { name: 'Create a landmark', help: 'Raise a named landmark in a hex (1 Divine Power).' },
-  state: { name: 'Found a state', help: 'Unite your nearby settlements into a state with a border; this hex is its capital.' },
+  state: { name: 'Found a state', help: 'Unite 3 or more of your settlements within reach of each other into a state with a border; this hex is its capital.' },
   artifact: { name: 'Make an artifact', help: 'Craft an artifact with one effect in one of your settlements.' },
   legend: { name: 'Raise a legend', help: 'A hero (fights evils and monsters), builder (walls and new towns), prophet (wins tribes, +1 power a round) or tyrant (+2 to nearby attacks, conquers, may rebel) rises among your people for 3 rounds.' },
   claim: { name: 'Claim the throne', help: 'Take the empty throne in this hex: its domain becomes yours. You need a settlement on or next to it.' },
   ascend: { name: 'Ascension rite', help: 'Spend your whole turn in a settlement holding one of your artifacts or living legends to claim an unclaimed domain.' },
   ley: { domain: 'Arcana', target: 'land', name: 'Bind the ley', help: 'This hex and its neighbours become ley lines, and hidden things within 2 hexes are revealed.' },
   upheaval: { domain: 'Chaos', target: 'land', name: 'Upheaval', help: 'This hex and its neighbours change to random land, and settlements there lose a wall.' },
-  market: { domain: 'Commerce', target: 'own', name: 'Open a market', help: 'Worth 1 Divine Power, plus 1 for every other settlement within 2 hexes (up to 4 in all).' },
+  market: { domain: 'Commerce', target: 'own', name: 'Open a market', help: 'Worth 1 Divine Power, plus 1 for every other settlement within 2 hexes (up to 3 in all).' },
   corrupt: { domain: 'Darkness', target: 'rival', near: 2, name: 'Corrupt', help: 'An unwalled settlement of another god within 2 hexes of yours turns to you on a 3+. No war, no broken pact.' },
   raise: { domain: 'Death', target: 'ruins', name: 'Raise the dead', help: 'Found a settlement with 1 wall on ruins.' },
   hall: { domain: 'Forge', target: 'own', name: 'Raise a mountain hall', help: 'Add 2 walls to one of your settlements.' },
-  bargain: { domain: 'Infernal', target: 'rival', near: 3, name: 'Strike a dark bargain', help: 'A settlement within 3 hexes of yours (not a capital) turns to you at once. It costs you 2 Divine Power.' },
+  bargain: { domain: 'Infernal', target: 'rival', near: 3, name: 'Strike a dark bargain', help: 'A settlement within 3 hexes of yours (not a capital) turns to you at once. It costs you 1 Divine Power.' },
   lore: { domain: 'Knowledge', target: 'any', name: 'Seek lore', help: 'Learn in secret where the hidden wonders, thrones and evils nearest this hex lie, and explore ruins here.' },
   bloom: { domain: 'Life', target: 'own', name: 'Bloom', help: 'Your people fill every free land hex around this settlement, and it gains a wall.' },
   dawn: { domain: 'Light', target: 'any', name: 'Dawn', help: 'Reveal every hidden wonder, ruin, throne and evil within 3 hexes, to everyone.' },
@@ -268,7 +276,7 @@ const EVENTS = {
   newrace: { name: 'A New People Arises', text: 'An independent people appears, belonging to no god.' },
   quake: { name: 'Earthquake', text: 'The land heaves up into hills or mountains.' },
   harvest: { name: 'Golden Harvest', text: 'Settlements here and nearby grow strong (+1 fortification).' },
-  rift: { name: 'Planar Rift', text: 'A rift to another plane tears open.' },
+  rift: { name: 'Planar Rift', text: 'A rift to another plane tears open, and things come through until a god closes it.' },
   plague: { name: 'Plague', text: 'Disease sweeps the region. A settlement here is lost if it has no fortifications.' },
   eruption: { name: 'Eruption', text: 'A volcano erupts, burying the nearest settlement\'s defenses.' },
   civilwar: { name: 'Civil War', text: 'The largest state, if it has 4 or more settlements, splits in two; half becomes independent.' },
@@ -324,7 +332,7 @@ const PACT_BREAKERS = { Trickery: 5, Infernal: 5, Chaos: 4 };
 const AI_GOD_NAMES = ['Vaelith', 'Orsk', 'Mirrade', 'Tolvan', 'Seshet', 'Kauros', 'Ilmara', 'Brann', 'Zephine', 'Hadrel', 'Nyxa', 'Corvane'];
 const AI_EPITHETS = ['the Unseen', 'the Old', 'of the Long Road', 'the Bright-Eyed', 'Who Waits', 'the Many-Handed', 'of Salt and Ash', 'the Quiet'];
 
-return { DOMAINS, DOMAIN_INFO, NATURAL_DOMAINS, UNCLAIMED_EFFECTS, DOMAIN_POWERS, PEOPLE_TRAITS, PEOPLE_TRAIT_COUNT, RACES, ARTIFACT_EFFECTS, choicesFor, ALIGNMENTS, GOD_TERRAINS, GOD_COLORS, BIOMES, RELIEF, WONDERS, ANCIENT_ARTIFACTS, ANCIENT_EVILS, ACTIONS, MAX_DOMAINS, LEGEND_ROUNDS, LEGEND_KINDS, EVENTS, EVENT_DECKS, AI_STRATEGY, FRIENDLY_PAIRS, RIVAL_PAIRS, PACT_KEEPERS, PACT_BREAKERS, AI_GOD_NAMES, AI_EPITHETS };
+return { DOMAINS, DOMAIN_INFO, NATURAL_DOMAINS, UNCLAIMED_EFFECTS, DOMAIN_POWERS, PEOPLE_TRAITS, PEOPLE_TRAIT_COUNT, RACES, ARTIFACT_EFFECTS, choicesFor, ALIGNMENTS, GOD_TERRAINS, GOD_COLORS, BIOMES, RELIEF, WONDERS, WONDER_TEXT, ANCIENT_ARTIFACTS, ANCIENT_EVILS, ACTIONS, MAX_DOMAINS, LEGEND_ROUNDS, LEGEND_KINDS, EVENTS, EVENT_DECKS, AI_STRATEGY, FRIENDLY_PAIRS, RIVAL_PAIRS, PACT_KEEPERS, PACT_BREAKERS, AI_GOD_NAMES, AI_EPITHETS };
 })();
 M.world = (() => {
 // Seeded hex world generation. Pointy-top hexes in "odd-r" offset layout: odd rows shift right half a hex.
@@ -531,6 +539,8 @@ const MAX_HEXES = 3;
 const YEARS_PER_ROUND = 50;
 const MAX_BANKED = 3; // Time gods save unspent actions up to this many
 const MAX_THREAT = 8;
+const STATE_MIN = 3; // settlements needed to found a state
+const ART_FULL = 2; // artifacts past this many are worth 1 Divine Power each, not 2
 const FOREST = ['forest', 'taiga', 'jungle', 'swamp'];
 
 const rngOf = (g) => makeRng(g.rng); // callers write back g.rng = rng.state() so saves resume the same dice
@@ -641,8 +651,8 @@ const trait = (g, pid, t) => pid !== null && pid !== undefined && (g.players[pid
 const coastal = (w, c) => isLand(c) && neighbors(w, c.i).some((n) => w.cells[n].water === 'ocean');
 const DARK = ['Darkness', 'Death', 'Infernal'];
 const isDark = (g, pid) => DARK.some((d) => has(g, pid, d));
-// An awake evil, a monster lair or a would-be god: things any god may fight, together.
-const isBeast = (c) => (c.feature?.type === 'evil' && c.feature.awake) || c.feature?.type === 'monster' || c.feature?.type === 'pretender';
+// An awake evil, a monster lair, a would-be god or a planar rift: things any god may fight, together.
+const isBeast = (c) => (c.feature?.type === 'evil' && c.feature.awake) || ['monster', 'pretender', 'rift'].includes(c.feature?.type);
 const cap = (t) => t[0].toUpperCase() + t.slice(1);
 
 function log(g, text, kind = 'note') {
@@ -663,6 +673,10 @@ const liveArts = (g, pid) => g.artifacts.filter((a) => a.god === pid && a.hex !=
 const hasArt = (g, pid, effect) => pid !== null && pid !== undefined && liveArts(g, pid).some((a) => a.effect === effect);
 const artNear = (g, pid, effect, hex, r) => pid !== null && pid !== undefined && liveArts(g, pid).some((a) => a.effect === effect && distance(g.world, a.hex, hex) <= r);
 const nearOwn = (g, pid, hex, r) => g.world.cells.some((c) => c.settlement?.god === pid && distance(g.world, c.i, hex) <= r);
+// A wonder works for the god with a settlement on it, or else next to it.
+const wonderHolder = (g, c) => c.settlement?.god ?? neighbors(g.world, c.i).map((n) => g.world.cells[n].settlement?.god).find((x) => x !== null && x !== undefined) ?? null;
+const wonders = (g, name) => g.world.cells.filter((c) => c.feature?.type === 'wonder' && !c.feature.hidden && (!name || c.feature.name === name));
+const wonderNear = (g, pid, name, hex, r = Infinity) => pid !== null && pid !== undefined && wonders(g, name).some((c) => distance(g.world, c.i, hex) <= r && wonderHolder(g, c) === pid);
 const pactCount = (g, pid) => (g.pacts || []).filter((x) => x.a === pid || x.b === pid).length;
 
 // Domains a god may claim by the Ascension rite: unclaimed ones whose throne isn't on the map (hidden thrones and would-be gods hold the rest).
@@ -680,7 +694,7 @@ function actionCost(g, pid, type, hex) {
     if (unclaimed(g, 'Chaos')) cost++;
   }
   if (type === 'spawn' && unclaimed(g, 'Life')) cost++;
-  if (type === 'artifact') cost = Math.max(1, 2 + (unclaimed(g, 'Forge') ? 1 : 0) - (has(g, pid, 'Forge') || has(g, pid, 'Arcana') ? 1 : 0) - (trait(g, pid, 'smiths') ? 1 : 0));
+  if (type === 'artifact') cost = Math.max(1, 2 + (unclaimed(g, 'Forge') ? 1 : 0) - (has(g, pid, 'Forge') || has(g, pid, 'Arcana') ? 1 : 0) - (trait(g, pid, 'smiths') ? 1 : 0) - (wonderNear(g, pid, 'Arcane Well', hex, 3) ? 1 : 0));
   if ((type === 'attack' || type === 'warhost') && unclaimed(g, 'War')) cost++;
   if (type === 'legend') cost = 2;
   if (type === 'ascend') cost = 3;
@@ -732,6 +746,7 @@ function checkOrder(g, pid, type, hex) {
     case 'fortify': case 'artifact': case 'state': case 'own':
       if (!own) return 'Pick one of your own settlements.';
       if (type === 'state' && s.state !== null) return 'This settlement already belongs to a state.';
+      if (type === 'state' && stateMembers(g, hex, pid).length < STATE_MIN) return `A state needs ${STATE_MIN} or more of your settlements, each within 3 hexes of another.`;
       break;
     case 'ownstate':
       if (!own || s.state === null) return 'Pick one of your settlements inside a state.';
@@ -992,7 +1007,7 @@ function resolveOrder(g, o, out, rng) {
       const [kind, ...rest] = o.detail.split(':');
       const k = LEGEND_KINDS.includes(kind.trim().toLowerCase()) ? kind.trim().toLowerCase() : rng.pick(LEGEND_KINDS);
       const lname = (rest.join(':') || (LEGEND_KINDS.includes(kind.trim().toLowerCase()) ? '' : kind)).trim() || `a nameless ${k}`;
-      const life = LEGEND_ROUNDS + (trait(g, o.pid, 'longlived') ? 2 : 0);
+      const life = LEGEND_ROUNDS + (trait(g, o.pid, 'longlived') ? 2 : 0) + (wonderNear(g, o.pid, 'Fountain of Youth', o.hex, 2) ? 2 : 0);
       g.legends.push({ name: lname, kind: k, god: o.pid, hex: o.hex, born: g.round, dies: g.round + life, alive: true });
       out(`A ${k}, ${lname}, rises among ${name}'s people at ${at}, for ${life} rounds. ${LEGEND_TEXT[k]}`, 'legend');
       break;
@@ -1030,8 +1045,8 @@ function resolveOrder(g, o, out, rng) {
       if (s.capital) { out(`${s.name} refuses ${name}'s bargain.`); break; }
       const was = s.god;
       transfer(g, o.hex, o.pid);
-      p.favor -= 2;
-      out(`${name} strikes a dark bargain: ${was === null ? 'independent' : `${godName(g, was)}'s`} ${s.name} now serves ${name}, at a price of 2 Divine Power.`, 'war');
+      p.favor -= 1;
+      out(`${name} strikes a dark bargain: ${was === null ? 'independent' : `${godName(g, was)}'s`} ${s.name} now serves ${name}, at a price of 1 Divine Power.`, 'war');
       break;
     }
     case 'steal': {
@@ -1204,11 +1219,14 @@ function resolveAttack(g, a, out, rng) {
   }
   if (s.sanctuary === g.round) { out(`${name} attacks ${target} ${s.name}, but sanctuary holds it this round.`, 'war'); return; }
   if (atk <= def) {
-    out(`${name} attacks ${target} ${s.name} (${atk} vs ${def}) and is repelled.${war}`, 'war');
+    const wall = s.fort > 0 ? (s.fort--, ', but knocks down a wall') : '';
+    out(`${name} attacks ${target} ${s.name} (${atk} vs ${def}) and is repelled${wall}.${war}`, 'war');
+    if (s.god !== null && has(g, s.god, 'Twilight')) { g.players[s.god].favor++; out(`${s.name} holds the threshold: ${godName(g, s.god)} gains 1 Divine Power.`); }
     if (trait(g, a.pid, 'thieves') && g.artifacts.some((x) => x.hex === a.hex)) stealArtifact(g, a.hex, a.pid, out, `In the confusion, ${name}'s thieves steal`);
     return;
   }
   out(`${name} conquers ${target} ${s.name} (${atk} vs ${def}).${war}`, 'war');
+  if (s.god !== null) { g.players[a.pid].favor++; g.players[s.god].favor--; out(`${name} takes 1 Divine Power from ${godName(g, s.god)} in the conquest.`); }
   s.fort = 0;
   for (const l of g.legends.filter((x) => x.alive && x.hex === a.hex)) { l.alive = false; out(`The ${l.kind} ${l.name} falls with ${s.name}.`, 'legend'); }
   transfer(g, a.hex, a.pid, out);
@@ -1257,12 +1275,22 @@ function fightBeast(g, hex, list, out, rng) {
   } else out(`${who}${together} ${v('attacks', 'attack')} ${f.name} (${total} vs ${def}) and ${v('is', 'are')} thrown back.`, f.type === 'pretender' ? 'throne' : 'war');
 }
 
-const beastDefense = (f) => (f.type === 'evil' ? 2 + f.threat : f.type === 'pretender' ? (f.ascended ? 6 : 4) : 2);
+const beastDefense = (f) => (f.type === 'evil' ? 2 + f.threat : f.type === 'pretender' ? (f.ascended ? 6 : 4) : f.type === 'rift' ? 3 : 2);
 
 function beastFalls(g, hex, rolls, out, text) {
   const w = g.world;
   const cell = w.cells[hex];
   const f = cell.feature;
+  for (const pid of new Set(rolls.map((r) => r.pid))) {
+    if (has(g, pid, 'Light')) { g.players[pid].favor += 2; out(`${godName(g, pid)}'s light drives back the dark (+2 Divine Power).`); }
+    if (has(g, pid, 'Twilight')) { g.players[pid].favor++; out(`${godName(g, pid)} guards the threshold (+1 Divine Power).`); }
+  }
+  if (f.type === 'rift') {
+    cell.feature = null;
+    for (const r of rolls) g.players[r.pid].favor += 3;
+    out(`${text} and ${rolls.length > 1 ? 'close' : 'closes'} the planar rift! ${rolls.length > 1 ? 'Each god who fought gains' : 'That is worth'} 3 Divine Power.`, 'war');
+    return;
+  }
   if (f.type === 'evil') {
     f.awake = false; f.sealed = true;
     for (const r of rolls) g.evilsDefeated.push({ name: f.name, god: r.pid, round: g.round });
@@ -1321,6 +1349,8 @@ function discover(g, hex, pid, out, rng) {
       } else out(`The ruins at ${hexLabel(w, i)} hold only dust.`);
     }
   }
+  // A god's first settlement never wakes an evil: nobody could have known it was there.
+  if (w.cells.filter((c) => c.settlement?.god === pid).length === 1) return;
   for (const n of [hex, ...neighbors(w, hex)]) {
     const e = w.cells[n].feature;
     if (e?.type === 'evil' && !e.awake && !e.sealed) wakeEvil(g, n, out, rng);
@@ -1332,11 +1362,12 @@ function wakeEvil(g, hex, out, rng) {
   const cands = w.cells.filter((c) => c.feature?.type === 'evil' && !c.feature.awake && !c.feature.sealed);
   const cell = hex === null ? rng.pick(cands) : w.cells[hex];
   if (!cell) return;
-  Object.assign(cell.feature, { awake: true, hidden: false, threat: 1 });
-  out(`${cell.feature.name} WAKES at ${hexLabel(w, cell.i)}! It grows each round and ravages towns within 2 hexes. Gods can attack it together: their attacks add up, and even a failed strike wounds it.`, 'evil');
+  Object.assign(cell.feature, { awake: true, hidden: false, threat: 1, woke: g.round });
+  out(`${cell.feature.name} WAKES at ${hexLabel(w, cell.i)}! From next round it grows each round and ravages towns within 2 hexes. Gods can attack it together: their attacks add up, and even a failed strike wounds it.`, 'evil');
 }
 
-function foundState(g, hex, pid, detail, out) {
+// The settlements a state founded here would unite: this god's stateless settlements, each within 3 hexes of another.
+function stateMembers(g, hex, pid) {
   const w = g.world;
   const members = [hex];
   for (let k = 0; k < members.length; k++) {
@@ -1344,7 +1375,15 @@ function foundState(g, hex, pid, detail, out) {
       if (c.settlement?.god === pid && c.settlement.state === null && !members.includes(c.i) && distance(w, c.i, members[k]) <= 3) members.push(c.i);
     }
   }
-  const st = { id: g.states.length, name: detail || `Realm of ${peopleName(g, w.cells[hex].settlement.people)}`, god: pid, capital: hex, people: w.cells[hex].settlement.people, founded: g.round, fallen: null };
+  return members;
+}
+
+function foundState(g, hex, pid, detail, out) {
+  const w = g.world;
+  const members = stateMembers(g, hex, pid);
+  if (members.length < STATE_MIN) { out(`${godName(g, pid)} tries to found a state at ${w.cells[hex].settlement.name}, but too few settlements stand near it.`); return; }
+  const base = detail || `Realm of ${peopleName(g, w.cells[hex].settlement.people)}`;
+  const st = { id: g.states.length, name: g.states.some((x) => x.name === base) ? `${base} of ${w.cells[hex].settlement.name}` : base, god: pid, capital: hex, people: w.cells[hex].settlement.people, founded: g.round, fallen: null };
   g.states.push(st);
   for (const m of members) {
     const s = w.cells[m].settlement;
@@ -1386,6 +1425,8 @@ function spared(g, c, cause, out) {
   if (q === null) return false;
   if (['event', 'plague', 'undead', 'eruption'].includes(cause) && artNear(g, q, 'oracle', c.i, 2)) { out(`The oracle stone shields ${s.name}.`); return true; }
   if (['plague', 'undead'].includes(cause) && trait(g, q, 'healers')) { out(`${s.name}'s healers hold the sickness and the dead at bay.`); return true; }
+  if (['storm', 'eruption', 'event'].includes(cause) && wonderNear(g, q, 'Weather Stone', c.i, 3)) { out(`The Weather Stone shields ${s.name}.`); return true; }
+  if (['plague', 'undead'].includes(cause) && wonderNear(g, q, 'Healing Gardens', c.i, 3)) { out(`The Healing Gardens keep ${s.name} whole.`); return true; }
   if (cause === 'eruption' && trait(g, q, 'hellborn')) { out(`${s.name}'s hellborn folk walk unharmed through the ash.`); return true; }
   return false;
 }
@@ -1405,6 +1446,7 @@ function endOfRound(g, out, rng) {
   artifactsAct(g, out, rng);
   // Awakened evils grow and ravage what is near them.
   for (const c of w.cells.filter((x) => x.feature?.type === 'evil' && x.feature.awake)) {
+    if (c.feature.woke === g.round) { out(`${c.feature.name} stirs at ${hexLabel(w, c.i)}; it will strike next round.`, 'evil'); continue; }
     c.feature.threat = Math.min(MAX_THREAT, c.feature.threat + 1);
     const victim = w.cells.filter((x) => x.settlement && distance(w, x.i, c.i) <= 2).sort((a, b) => a.settlement.fort - b.settlement.fort)[0];
     if (!victim) { out(`${c.feature.name} gathers strength (threat ${c.feature.threat}).`, 'evil'); continue; }
@@ -1421,6 +1463,8 @@ function endOfRound(g, out, rng) {
     g.unclaimed = g.unclaimed.filter((d) => d !== c.feature.domain);
     out(`${c.feature.name} ascends and seizes the throne of ${c.feature.domain}! Its absence no longer shapes the world, and only the god who slays ${c.feature.name} can take it.`, 'throne');
   }
+  wondersAct(g, out);
+  riftsAct(g, out, rng);
   unclaimedEffects(g, out, rng);
   // Settlements of a people spread their tribes into neighbouring land.
   for (const c of w.cells.filter((x) => x.settlement)) {
@@ -1488,10 +1532,11 @@ function legendsAct(g, out, rng) {
 
 function artifactsAct(g, out, rng) {
   const w = g.world;
+  const dormant = new Set(); // wild magic stills at most one artifact per god a round
   for (const a of g.artifacts) {
     a.dormant = false;
     if (a.hex === null || a.god === null || a.lost) continue;
-    if (unclaimed(g, 'Arcana') && rng.die(3) === 1) { a.dormant = true; out(`Wild magic: ${a.name} falls dormant this round.`, 'artifact'); continue; }
+    if (unclaimed(g, 'Arcana') && g.round > 1 && !dormant.has(a.god) && !wonderNear(g, a.god, 'Arcane Well', a.hex, 3) && rng.die(6) === 1) { dormant.add(a.god); a.dormant = true; out(`Wild magic: ${a.name} falls dormant this round.`, 'artifact'); continue; }
     const pid = a.god;
     if (w.cells[a.hex].settlement?.god !== pid) continue;
     const s = w.cells[a.hex].settlement;
@@ -1534,6 +1579,47 @@ function artifactsAct(g, out, rng) {
   }
 }
 
+// The Healing Gardens mend the walls of their god's settlements nearby.
+function wondersAct(g, out) {
+  const w = g.world;
+  for (const c of wonders(g, 'Healing Gardens')) {
+    const pid = wonderHolder(g, c);
+    const mended = pid === null ? [] : w.cells.filter((x) => x.settlement?.god === pid && x.settlement.fort < 2 && distance(w, x.i, c.i) <= 2);
+    for (const x of mended) x.settlement.fort++;
+    if (mended.length) out(`The Healing Gardens mend ${mended.map((x) => x.settlement.name).join(', ')} (+1 wall).`);
+  }
+}
+
+// An open rift lets things through until a god closes it (attack it) or an Infernal or Arcana god binds it (a settlement next to it).
+const RIFT_SPAWNS = ['demons', 'people', 'artifact'];
+function riftsAct(g, out, rng) {
+  const w = g.world;
+  for (const r of w.cells.filter((c) => c.feature?.type === 'rift')) {
+    const at = hexLabel(w, r.i);
+    const binder = g.players.find((p) => (has(g, p.id, 'Infernal') || has(g, p.id, 'Arcana')) && nearOwn(g, p.id, r.i, 1));
+    if (binder) { binder.favor++; out(`${godName(g, binder.id)} holds the rift at ${at} bound (+1 Divine Power).`); continue; }
+    const wild = unclaimed(g, 'Infernal');
+    if (!wild && rng.die(6) < 4) continue;
+    const spots = w.cells.filter((x) => isLand(x) && !x.settlement && !x.feature && x.i !== r.i && distance(w, x.i, r.i) <= 2);
+    const c = rng.pick(spots);
+    if (!c) continue;
+    const what = wild ? 'demons' : rng.pick(RIFT_SPAWNS);
+    if (what === 'demons') {
+      if (neighbors(w, r.i).some((n) => w.cells[n].feature?.type === 'monster')) continue;
+      c.feature = { type: 'monster', name: 'demon horde' };
+      out(`${wild ? 'Infernal is unclaimed: a' : 'A'} demon horde pours from the rift at ${at} into ${hexLabel(w, c.i)}.`, 'war');
+    } else if (what === 'people') {
+      const nm = rng.pick(['Star-touched', 'Fey wanderers', 'Shadowfolk', 'Ember-born']);
+      const id = newPeople(g, nm, nm, null, c.i);
+      for (const x of [c, ...neighbors(w, c.i).map((n) => w.cells[n]).filter((y) => isLand(y) && !y.settlement && !y.people && !y.feature).slice(0, 2)]) x.people = id;
+      out(`The ${nm} step through the rift at ${at} and wander into ${hexLabel(w, c.i)}. Their tribes belong to no god yet.`);
+    } else {
+      c.feature = { type: 'ruins', artifact: rng.pick(['a Shard from Beyond', 'the Glass Crown', 'the Ever-burning Lamp', 'the Outsider\'s Key']), explored: false, known: true };
+      out(`Something falls from the rift at ${at} and lies in ${hexLabel(w, c.i)}: the first people to settle there may claim it.`);
+    }
+  }
+}
+
 function unclaimedEffects(g, out, rng) {
   const w = g.world;
   const empty = () => w.cells.filter((c) => isLand(c) && !c.settlement && !c.feature && c.relief !== 'mountains');
@@ -1542,13 +1628,6 @@ function unclaimedEffects(g, out, rng) {
     const towns = w.cells.filter((x) => x.settlement).map((x) => x.i);
     const c = rng.pick(empty().filter((x) => { const d = Math.min(...towns.map((t) => distance(w, t, x.i))); return d >= 2 && d <= 3; }));
     if (c) { c.feature = { type: 'monster', name: 'wild beast lair', wild: true }; out(`Nature is unclaimed: wild beasts make a lair at ${hexLabel(w, c.i)}.`, 'war'); }
-  }
-  if (unclaimed(g, 'Infernal')) {
-    for (const r of w.cells.filter((c) => c.feature?.type === 'rift')) {
-      if (neighbors(w, r.i).some((n) => w.cells[n].feature?.type === 'monster')) continue;
-      const c = rng.pick(neighbors(w, r.i).map((n) => w.cells[n]).filter((x) => isLand(x) && !x.settlement && !x.feature));
-      if (c) { c.feature = { type: 'monster', name: 'demon horde' }; out(`Infernal is unclaimed: a demon horde pours from the rift into ${hexLabel(w, c.i)}.`, 'war'); }
-    }
   }
   const towns = w.cells.filter((c) => c.settlement);
   if (unclaimed(g, 'Tempest')) {
@@ -1567,7 +1646,12 @@ function razeSettlement(g, hex, text, out) {
   const c = w.cells[hex];
   const s = c.settlement;
   if (s.capital && s.state !== null) collapseState(g, g.states[s.state], out);
-  for (const a of g.artifacts.filter((x) => x.hex === hex)) { a.god = null; a.lost = true; }
+  for (const a of g.artifacts.filter((x) => x.hex === hex)) {
+    // A god's signature artifact is carried to its nearest settlement; others are lost in the ruins.
+    const home = a.origin === 'Starting artifact' && a.god !== null && w.cells.filter((x) => x.settlement?.god === a.god && x.i !== hex).sort((p, q) => distance(w, p.i, hex) - distance(w, q.i, hex))[0];
+    if (home) { a.hex = home.i; if (a.effect === 'orb') placeOrb(g, home.i); out(`${a.name} is carried to safety in ${home.settlement.name}.`, 'artifact'); }
+    else { a.god = null; a.lost = true; }
+  }
   for (const l of g.legends.filter((x) => x.alive && x.hex === hex)) l.alive = false;
   c.settlement = null;
   c.feature = c.feature || { type: 'ruins', artifact: null, explored: true, of: s.name };
@@ -1584,7 +1668,7 @@ function rollOmen(g, rng, next = g.round + 1) {
   const settled = land.filter((c) => c.settlement);
   const cell = settled.length && rng.next() < 0.6 ? rng.pick(settled) : rng.pick(land);
   g.omen = { round: next, id: rng.pick(deck), hex: cell.i };
-  for (const p of g.players.filter((q) => has(g, q.id, 'Prophecy') || trait(g, q.id, 'augurs'))) {
+  for (const p of g.players.filter((q) => has(g, q.id, 'Prophecy') || trait(g, q.id, 'augurs') || wonderNear(g, q.id, 'Dream Grove', cell.i))) {
     p.secrets.push(`Omen for round ${next}: ${EVENTS[g.omen.id].name} will strike at ${hexLabel(w, cell.i)}.`);
   }
 }
@@ -1597,14 +1681,16 @@ function rollEvent(g) {
   g.event = { id, name: EVENTS[id].name, text: EVENTS[id].text, hex, round: g.round, outcome: [] };
   const out = (text) => { g.event.outcome.push(cap(text)); log(g, text, 'event'); };
   log(g, `Event: ${EVENTS[id].name} at ${hexLabel(w, hex)}.`, 'event');
+  const struck = w.cells.filter((c) => c.settlement && c.settlement.god !== null && distance(w, c.i, hex) <= 1).map((c) => c.settlement.god);
   applyEvent(g, id, w.cells[hex], out, rng);
+  for (const p of g.players.filter((q) => has(g, q.id, 'Prophecy') && struck.some((x) => x !== q.id))) { p.favor++; out(`${godName(g, p.id)} foresaw it (+1 Divine Power).`); }
   if (unclaimed(g, 'Prophecy') && rng.die(3) === 1) {
     const id2 = rng.pick(EVENT_DECKS[era(g)].filter((x) => x !== id));
     const cell2 = rng.pick(w.cells.filter(isLand));
     out(`Prophecy is unclaimed and fate runs wild: a second event, ${EVENTS[id2].name}, strikes at ${hexLabel(w, cell2.i)}.`);
     applyEvent(g, id2, cell2, out, rng);
   }
-  if (unclaimed(g, 'Peace')) borderClash(g, out, rng);
+  if (unclaimed(g, 'Peace') && g.round % 2 === 0) borderClash(g, out, rng); // every other round
   g.rng = rng.state();
 }
 
@@ -1659,10 +1745,14 @@ function applyEvent(g, id, cell, out, rng) {
       cell.relief = cell.relief === 'lowland' ? 'hills' : 'mountains';
       out(`${hexLabel(w, cell.i)} rises into ${cell.relief}.`);
       break;
-    case 'rift':
-      if (!cell.feature) cell.feature = { type: 'rift', name: 'planar rift' };
-      out('Strange things may come through.');
+    case 'rift': {
+      const spot = !cell.settlement && !cell.feature && isLand(cell) ? cell : rng.pick(neighbors(w, cell.i).map((n) => w.cells[n]).filter((x) => isLand(x) && !x.settlement && !x.feature));
+      if (!spot) { out('The sky shudders, but the rift closes before anything comes through.'); break; }
+      spot.feature = { type: 'rift', name: 'planar rift' };
+      g.event.hex = spot.i;
+      out(`A rift tears open at ${hexLabel(w, spot.i)}. Demons, strange peoples or lost relics may come through each round until a god attacks it to close it, or an Infernal or Arcana god settles beside it to bind it.`);
       break;
+    }
     case 'godlike': {
       const d = rng.pick(riteDomains(g));
       const name = rng.pick(['the Red Wyrm', 'the Kraken Below', 'the Storm Roc', 'the Pale Stag', 'the Brass Colossus']);
@@ -1747,26 +1837,30 @@ function scores(g) {
     const arts = g.artifacts.filter((a) => a.god === pid && a.hex !== null && !a.lost);
     const artifacts = arts.length;
     const landmarks = w.cells.filter((c) => c.landmark?.god === pid).length;
-    const wonders = w.cells.filter((c) => c.feature?.foundBy === pid).length;
+    const held = wonders(g).filter((c) => wonderHolder(g, c) === pid).length;
     const legends = g.legends.filter((l) => l.god === pid).length;
     const evils = g.evilsDefeated.filter((e) => e.god === pid).length;
     const thrones = Math.max(0, p.domains.length - 2);
     const followers = w.cells.filter((c) => c.settlement?.god === pid || (c.people && w.peoples.find((x) => x.id === c.people)?.god === pid)).length;
     const pacts = pactCount(g, pid);
-    const landmarkValue = unclaimed(g, 'Spirit') ? 0 : (has(g, pid, 'Spirit') ? 2 : 1) + (trait(g, pid, 'ancestral') ? 1 : 0);
+    const landmarkValue = unclaimed(g, 'Spirit') ? 0 : 1 + (trait(g, pid, 'ancestral') ? 1 : 0);
     const stateValue = 3 + (has(g, pid, 'Order') ? 2 : 0) + (trait(g, pid, 'lawbound') ? 2 : 0) + (hasArt(g, pid, 'lawcode') ? 1 : 0);
-    const markets = noTrade ? 0 : mine.filter((c) => c.settlement.market).reduce((s, c) => s + Math.min(4, 1 + w.cells.filter((x) => x.settlement && x.i !== c.i && distance(w, x.i, c.i) <= 2).length), 0);
+    const markets = noTrade ? 0 : mine.filter((c) => c.settlement.market).reduce((s, c) => s + Math.min(3, 1 + w.cells.filter((x) => x.settlement && x.i !== c.i && distance(w, x.i, c.i) <= 2).length), 0);
     const trade = noTrade ? 0 : pacts * (1 + (trait(g, pid, 'merchants') ? 1 : 0) + (hasArt(g, pid, 'scales') ? 1 : 0));
     const ley = has(g, pid, 'Arcana') || trait(g, pid, 'spellwrights') || hasArt(g, pid, 'orb') ? mine.filter((c) => c.ley).length : 0;
-    const domain = (has(g, pid, 'Commerce') ? Math.floor(mine.filter((c) => c.river || coastal(w, c)).length / 2) : 0)
-      + (has(g, pid, 'Infernal') ? mine.filter((c) => c.biome === 'volcanic' || neighbors(w, c.i).some((n) => ['volcano', 'rift'].includes(w.cells[n].feature?.type))).length : 0)
+    const mythic = w.peoples.filter((x) => x.god === pid).map((x) => x.id);
+    const domain = (has(g, pid, 'Commerce') ? Math.floor(mine.filter((c) => c.river || coastal(w, c)).length / 4) : 0)
+      + (has(g, pid, 'Spirit') && !unclaimed(g, 'Spirit') ? Math.floor(landmarks / 3) : 0)
+      + (has(g, pid, 'Twilight') ? Math.floor(mine.filter((c) => w.cells.some((x) => x.settlement && x.settlement.god !== null && x.settlement.god !== pid && distance(w, x.i, c.i) <= 2)).length * 2 / 3) : 0)
+      + (has(g, pid, 'Nature') ? Math.floor(w.cells.filter((c) => FOREST.includes(c.biome) && mythic.includes(c.people)).length / 4) : 0)
+      + (has(g, pid, 'Infernal') ? mine.filter((c) => c.biome === 'volcanic' || w.cells.some((x) => ['volcano', 'chasm', 'rift'].includes(x.feature?.type) && distance(w, x.i, c.i) <= 2)).length : 0)
       + (trait(g, pid, 'devout') ? Math.floor(settlements / 4) : 0) + ley;
     const faith = Math.floor(followers / 5);
     const bonus = { trade: trade + markets, domain, faith, favor: p.favor || 0 };
     // shortcut: draft point values from PD section 2 and first-guess bonuses; balance after playtests.
-    const power = settlements + states.length * stateValue + artifacts * 2 + arts.filter((a) => a.effect === 'crown' && !a.dormant).length + landmarks * landmarkValue
-      + wonders * 2 + legends * 2 + evils * 3 + thrones * 3 + bonus.trade + bonus.domain + bonus.faith + bonus.favor;
-    return { id: pid, settlements, states: states.length, territory, share: territory / land, artifacts, landmarks, wonders, legends, evils, thrones, followers, ...bonus, power };
+    const power = settlements + states.length * stateValue + Math.min(artifacts, ART_FULL) * 2 + Math.max(0, artifacts - ART_FULL) + arts.filter((a) => a.effect === 'crown' && !a.dormant).length + landmarks * landmarkValue
+      + held * 2 + legends * 3 + evils * 3 + thrones * 3 + bonus.trade + bonus.domain + bonus.faith + bonus.favor;
+    return { id: pid, settlements, states: states.length, territory, share: territory / land, artifacts, landmarks, wonders: held, legends, evils, thrones, followers, ...bonus, power };
   });
 }
 
@@ -1789,7 +1883,7 @@ function checkVictory(g) {
   return { id: best.id, path: 'divine power', text: `${godName(g, best.id)} ends the Age of Gods with the most Divine Power (${best.power}).` };
 }
 
-return { MAX_ACTIONS, MAX_HEXES, YEARS_PER_ROUND, newGame, migrate, keepDomains, finishKeep, resolveSwap, finishDraft, heldNatural, previewWorld, mapPicker, chooseMap, ENDLESS_TARGET, era, years, godName, has, trait, coastal, isBeast, hasArt, riteDomains, actionCost, maxActions, ordersFor, budget, actionsFor, checkOrder, addOrder, findClashes, rollOff, hasPact, makePact, breakPact, resolveRound, LEGEND_TEXT, defense, rollEvent, nextPhase, scores, endAge, checkVictory };
+return { MAX_ACTIONS, MAX_HEXES, YEARS_PER_ROUND, newGame, migrate, keepDomains, finishKeep, resolveSwap, finishDraft, heldNatural, previewWorld, mapPicker, chooseMap, ENDLESS_TARGET, era, years, godName, has, trait, coastal, isBeast, hasArt, wonderHolder, riteDomains, actionCost, maxActions, ordersFor, budget, actionsFor, checkOrder, addOrder, findClashes, rollOff, hasPact, makePact, breakPact, resolveRound, LEGEND_TEXT, defense, rollEvent, nextPhase, scores, endAge, checkVictory };
 })();
 M.ai = (() => {
 // AI gods for solo play (PD section 8): hidden domains, a 2+1 action split from the domain priority table,
@@ -2247,7 +2341,7 @@ M.map = (() => {
 // Renders a world as an SVG string. Pointy-top hexes, odd rows shifted right.
 // Visual layers, bottom to top: biome fill → state territory wash → rivers and ley lines → state borders → relief texture → markers.
 // Every marker is drawn by one function (MARK) so the map, the map key and the hex card all show the same symbol.
-const { BIOMES, RELIEF, ARTIFACT_EFFECTS, PEOPLE_TRAITS } = M.data;
+const { BIOMES, RELIEF, ARTIFACT_EFFECTS, PEOPLE_TRAITS, WONDER_TEXT } = M.data;
 const { hexLabel, neighbors } = M.world;
 
 const S = 10, HW = Math.sqrt(3) * S;
@@ -2352,7 +2446,8 @@ function swatch(kind, { color = NOGOD, letter = '', type } = {}) {
 
 // The map key, as grouped tables: every symbol drawn by the same code as the map, so the key can't drift.
 const FEATURE_NOTE = { volcano: 'May erupt', chasm: 'A deep crack in the land', reef: 'Shallows at sea', ruins: 'May hold an ancient artifact',
-  wonder: 'Hidden until a settlement is founded on it', evil: 'Sealed; may awaken', monster: 'Attack to drive it out', rift: 'A tear to other planes',
+  wonder: 'Hidden until a settlement is founded on it; works for the god settled on or next to it', evil: 'Sealed; may awaken', monster: 'Attack to drive it out',
+  rift: 'Things come through until a god attacks it to close it, or an Infernal or Arcana god binds it',
   pretender: 'Reaches for an empty throne; slay it to take the domain', throne: 'Settle on or next to it, then claim its domain' };
 const sym = (kind, label, note, o = {}) => ({ svg: swatch(kind, { color: NOGOD, ...o }), label, note });
 const MAP_KEY = [
@@ -2392,7 +2487,8 @@ function hexFacts(world, i, { players = [], states = [], artifacts = [], legends
       evil: `${f.name}${f.awake ? `, AWAKE, threat ${f.threat}` : f.sealed ? ', sealed' : ' (sealed evil)'}`, monster: `A ${f.name}`, rift: 'A planar rift', pretender: `${f.name}, a would-be god`, throne: `The empty throne of ${f.domain}` };
     const notes = { evil: f.awake ? 'Attack it, alone or with other gods: attacks add up.' : '', monster: `Batters settlements within 2 hexes, about every other round${f.tamer !== undefined ? `, sparing ${god(f.tamer)}` : ''}.`,
       pretender: f.domain ? (f.ascended ? `Has seized ${f.domain}. Slay it to take the domain.` : `Reaches for ${f.domain}; ascends at the end of round ${f.ascends} unless slain.`) : '',
-      throne: 'A god with a settlement on or next to it may claim this domain.' };
+      throne: 'A god with a settlement on or next to it may claim this domain.', wonder: `${WONDER_TEXT[f.name] || ''} It works for the god with a settlement on or next to it.`,
+      rift: 'Demons, strange peoples or lost relics may come through each round. Attack it to close it (3 Divine Power), or settle beside it as an Infernal or Arcana god to bind it.' };
     rows.push({ svg: FEATURE[f.type] ? swatch('feature', { type: f.type }) : '', head: names[f.type] || f.type, text: notes[f.type] || '' });
   }
   if (c.landmark) rows.push({ svg: swatch('landmark'), head: `Landmark: ${c.landmark.name}`, text: '' });
@@ -2419,7 +2515,7 @@ return { MARK, visibleFeature, renderMap, swatch, MAP_KEY, hexFacts, describeHex
 })();
 M.export = (() => {
 // Turns a game into a TTRPG setting a GM can build on (PD section 9, "Setting export").
-const { BIOMES, RELIEF, UNCLAIMED_EFFECTS, DOMAIN_POWERS, PEOPLE_TRAITS, ARTIFACT_EFFECTS } = M.data;
+const { BIOMES, RELIEF, UNCLAIMED_EFFECTS, DOMAIN_POWERS, PEOPLE_TRAITS, ARTIFACT_EFFECTS, WONDER_TEXT } = M.data;
 const { hexLabel } = M.world;
 const { godName, scores, years } = M.game;
 
@@ -2474,7 +2570,7 @@ function toMarkdown(g) {
     L.push(`- **${s.name}** ${at(c.i)}: ${place(c)}. ${s.capital ? 'A capital. ' : ''}${s.god === null ? 'Independent' : `Holds to ${godName(g, s.god)}`}; people: ${people(s.people)}; founded round ${s.founded}; ${s.fort} wall${s.fort === 1 ? "" : "s"} of fortification.`);
   }
   for (const c of w.cells.filter((x) => x.landmark)) L.push(`- **${c.landmark.name}** ${at(c.i)}: a landmark raised by ${godName(g, c.landmark.god)} in round ${c.landmark.round}.`);
-  for (const c of w.cells.filter((x) => x.feature?.type === 'wonder' && !x.feature.hidden)) L.push(`- **The ${c.feature.name}** ${at(c.i)}: a wonder, found by ${godName(g, c.feature.foundBy)}.`);
+  for (const c of w.cells.filter((x) => x.feature?.type === 'wonder' && !x.feature.hidden)) L.push(`- **The ${c.feature.name}** ${at(c.i)}: a wonder, found by ${godName(g, c.feature.foundBy)}. ${WONDER_TEXT[c.feature.name] || ''}`);
   for (const c of w.cells.filter((x) => x.feature?.type === 'ruins')) L.push(`- **Ruins${c.feature.of ? ` of ${c.feature.of}` : ''}** ${at(c.i)}: ${place(c)}.`);
   L.push('');
 

@@ -25,11 +25,12 @@ test('a full game runs from draft to export', () => {
   while (g.stage === 'play') {
     if (g.phase === 'planning') {
       const pid = g.planIndex;
-      const mine = g.world.cells.find((c) => c.settlement?.god === pid);
-      if (!mine) G.addOrder(g, pid, 'settle', land[pid * 7].i, '');
+      const mine = g.world.cells.filter((c) => c.settlement?.god === pid);
+      if (!mine.length) G.addOrder(g, pid, 'settle', land[pid * 7].i, '');
+      else if (mine.length < 3) for (const n of neighbors(g.world, mine[0].i).filter((i) => land.includes(g.world.cells[i])).slice(0, 2)) G.addOrder(g, pid, 'settle', n, '');
       else {
-        G.addOrder(g, pid, 'fortify', mine.i);
-        if (mine.settlement.state === null) G.addOrder(g, pid, 'state', mine.i, '');
+        G.addOrder(g, pid, 'fortify', mine[0].i);
+        if (mine[0].settlement.state === null) assert.equal(G.addOrder(g, pid, 'state', mine[0].i, ''), null);
       }
       assert.ok(G.budget(g, pid).actions <= G.MAX_ACTIONS);
     }

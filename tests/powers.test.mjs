@@ -17,6 +17,8 @@ function setup(seed = 'powers', domains) {
 }
 const town = (g, pid, cell, fort = 0) => { cell.settlement = { name: `T${cell.i}`, god: pid, people: 'humans-north', fort, state: null, capital: false, founded: 1 }; return cell; };
 const flat = (g) => g.world.cells.filter((c) => isLand(c) && c.relief === 'lowland' && !c.feature && !c.settlement && !c.river && neighbors(g.world, c.i).every((n) => isLand(g.world.cells[n])));
+// Two more towns beside home, so a state can be founded there.
+const realm = (g, pid, home) => { for (const n of neighbors(g.world, home.i).map((i) => g.world.cells[i]).filter((c) => isLand(c) && !c.settlement).slice(0, 2)) town(g, pid, n); };
 const resolve = (g) => { g.clashes = G.findClashes(g); for (const c of g.clashes) c.winner = 'all'; return G.resolveRound(g); };
 
 test('the rules data covers every domain', () => {
@@ -67,7 +69,7 @@ test('every domain action resolves and changes something', () => {
     const home = town(g, 0, land[0], 1);
     const foe = town(g, 1, g.world.cells.find((c) => c !== home && isLand(c) && !c.settlement && G.checkOrder(g, 0, 'attack', c.i) !== null && Math.abs(c.c - home.c) <= 1 && Math.abs(c.r - home.r) === 2) || land[1], 2);
     g.artifacts.push({ id: 99, name: 'Thing', effect: 'crown', god: 1, hex: foe.i });
-    if (d === 'Order') { g.orders = {}; G.addOrder(g, 0, 'state', home.i); resolve(g); g.phase = 'planning'; }
+    if (d === 'Order') { g.orders = {}; realm(g, 0, home); G.addOrder(g, 0, 'state', home.i); resolve(g); g.phase = 'planning'; }
     if (d === 'Darkness') foe.settlement.fort = 0;
     if (d === 'Death') home.feature = null, land[3].feature = { type: 'ruins', explored: true };
     const ring = neighbors(g.world, home.i).map((n) => g.world.cells[n]).filter((c) => isLand(c) && !c.settlement);
@@ -141,7 +143,8 @@ test('old saves load with the new fields filled in', () => {
 test('a domain action can\'t be stacked on one hex in a round', () => {
   const g = setup('law', [['Order', 'Peace']]);
   const home = town(g, 0, flat(g)[0]);
-  G.addOrder(g, 0, 'state', home.i);
+  realm(g, 0, home);
+  assert.equal(G.addOrder(g, 0, 'state', home.i), null);
   resolve(g);
   g.phase = 'planning';
   assert.equal(G.addOrder(g, 0, 'law', home.i), null);
