@@ -190,19 +190,19 @@ const RACE_TRAITS = {
   stonecunning: { name: 'Stonecunning', race: 'Dwarves', text: 'Fortifying on hills or mountains adds 1 more wall.' },
   lucky: { name: 'Lucky', race: 'Halflings', text: 'Your attack rolls of 1 are rolled again.' },
   tinkerers: { name: 'Tinkerers', race: 'Gnomes', text: 'Your artifacts never fall dormant to wild magic.' },
-  relentless: { name: 'Relentless', race: 'Orcs', text: 'When your attack is repelled, it still knocks down 2 walls, not 1.' },
+  relentless: { name: 'Relentless', race: 'Orcs', text: '+1 to your attacks on walled settlements, and a repelled attack still knocks down 2 walls, not 1.' },
   raiders: { name: 'Raiders', race: 'Goblins', text: '+1 to attacks on independent settlements.' },
   hellish: { name: 'Hellish resistance', race: 'Tieflings', text: 'Eruptions and wildfires don\'t harm your settlements.' },
   celestial: { name: 'Celestial', race: 'Aasimar', text: '+1 to attacks on evils, monsters, rifts and would-be gods.' },
   breath: { name: 'Breath weapon', race: 'Dragonborn', text: '+1 to attacks on settlements with no walls.' },
   leafspeech: { name: 'Speech of beast and leaf', race: 'Firbolgs', text: 'Beast lairs never batter your settlements.' },
   mimics: { name: 'Mimicry', race: 'Kenku', text: '+1 on clash roll-offs.' },
-  seaborn: { name: 'Sea guardians', race: 'Tritons', text: 'Storms never harm your settlements.' },
-  feycharm: { name: 'Fey charm', race: 'Satyrs', text: 'Each round, an independent settlement next to one of yours may join you (6).' },
+  seaborn: { name: 'Sea guardians', race: 'Tritons', text: 'Your coastal settlements get +1 defense, and storms never harm your settlements.' },
+  feycharm: { name: 'Fey charm', race: 'Satyrs', text: 'Each round, an independent settlement within 2 hexes of one of yours may join you (5+).' },
   swampborn: { name: 'Swamp-born', race: 'Lizardfolk', text: '+1 defense in swamp and jungle.' },
-  powerful: { name: 'Powerful build', race: 'Goliaths', text: 'Your settlements with 2 or more walls get +1 defense.' },
-  underdark: { name: 'Underdark', race: 'Drow', text: 'Your settlements on or next to a chasm get +2 defense.' },
-  raven: { name: 'The Raven\'s due', race: 'Shadar-kai', text: '+1 Divine Power each time one of your settlements is razed.' },
+  powerful: { name: 'Powerful build', race: 'Goliaths', text: 'Your walled settlements get +1 defense.' },
+  underdark: { name: 'Underdark', race: 'Drow', text: 'Your settlements in hills or mountains get +1 defense, or +2 on or next to a chasm.' },
+  raven: { name: 'The Raven\'s due', race: 'Shadar-kai', text: '+1 Divine Power each time one of your settlements is razed or taken from you.' },
   titans: { name: 'Giant strength', race: 'Giants', text: '+1 to attacks of strength 2 or more (stacked attacks or a warhost).' },
   tideriders: { name: 'Tide-riders', race: 'Merfolk', text: 'Your peoples spread every round from coastal settlements.' },
   devoted: { name: 'Bound by belief', race: 'A group (not a race)', text: 'Faith gives 1 Divine Power for every 4 hexes your people live in, not 5.' },
@@ -1729,8 +1729,10 @@ function defense(g, hex, roll = false) {
   if (trait(g, q, 'winterfolk') && (COLD.includes(c.biome) || c.relief !== 'lowland')) d++;
   if (trait(g, q, 'kinfolk') && neighbors(w, hex).some((n) => w.cells[n].settlement?.god === q)) d++;
   if (trait(g, q, 'swampborn') && ['swamp', 'jungle'].includes(c.biome) && fired(g, q, 'swampborn')) d++;
-  if (trait(g, q, 'powerful') && s.fort >= 2 && fired(g, q, 'powerful')) d++;
-  if (trait(g, q, 'underdark') && [hex, ...neighbors(w, hex)].some((n) => w.cells[n].feature?.type === 'chasm') && fired(g, q, 'underdark')) d += 2;
+  if (trait(g, q, 'powerful') && s.fort >= 1 && fired(g, q, 'powerful')) d++;
+  if (trait(g, q, 'underdark') && (c.relief !== 'lowland' || c.feature?.type === 'chasm' || neighbors(w, hex).some((n) => w.cells[n].feature?.type === 'chasm')) && fired(g, q, 'underdark'))
+    d += [hex, ...neighbors(w, hex)].some((n) => w.cells[n].feature?.type === 'chasm') ? 2 : 1;
+  if (trait(g, q, 'seaborn') && coastal(w, c) && fired(g, q, 'seaborn')) d++;
   if (trait(g, q, 'tombkeepers') && nearTomb(g, hex)) d++;
   if (g.artifacts.some((a) => a.hex === hex && a.god === q && a.effect === 'ward' && !a.dormant)) d += 2;
   if (artNear(g, q, 'lantern', hex, 2)) d++;
@@ -1772,6 +1774,7 @@ function attackRoll(g, pid, hex, strength, rng) {
     if (has(g, pid, 'Death') && s.fort === 0) v++;
     if (trait(g, pid, 'breath') && s.fort === 0 && fire(g, pid, 'breath')) v++;
     if (trait(g, pid, 'raiders') && q === null && fire(g, pid, 'raiders')) v++;
+    if (trait(g, pid, 'relentless') && s.fort > 0 && fire(g, pid, 'relentless')) v++;
     if (s.fort > 0) v += (has(g, pid, 'Flame') ? 1 : 0) + (trait(g, pid, 'firebrands') ? 1 : 0);
     if (has(g, pid, 'Blood') && q !== null && (g.grudges || []).some((x) => x.by === q && x.on === pid && x.round >= g.round - 2)) v += 2;
     if ((has(g, pid, 'Tempest') || trait(g, pid, 'stormriders')) && coastal(w, cell)) v++;
@@ -1828,6 +1831,7 @@ function transfer(g, hex, to, out) {
   }
   if (to !== null && s.god !== null && s.god !== to) { tally(g, to, 'taken'); s.taken = g.round; }
   if (s.god !== null && s.god !== to) devote(g, s.god, -1);
+  if (s.god !== null && s.god !== to && trait(g, s.god, 'raven') && fire(g, s.god, 'raven')) { g.players[s.god].favor++; out?.(`The Raven Queen takes her due from ${s.name}: ${godName(g, s.god)} gains 1 Divine Power.`, 'note'); }
   if (s.god !== null && s.god !== to && wonderNear(g, s.god, 'Hall of the Fallen', hex, 3)) { g.players[s.god].favor++; out?.(`The fallen of ${s.name} go to the Hall: ${godName(g, s.god)} gains 1 Divine Power.`, 'note'); }
   for (const art of g.artifacts.filter((x) => x.hex === hex && x.god !== to)) { if (to !== null) tally(g, to, 'stolen'); art.god = to; if (out && to !== null) out(`${godName(g, to)} captures ${art.name}.`, 'war'); }
   s.god = to; s.state = null; s.capital = false;
@@ -2063,10 +2067,10 @@ function endOfRound(g, out, rng) {
   unclaimedEffects(g, out, rng);
   psychicLeech(g, out);
   mortalsAct(g, out, rng);
-  // Satyrs' fey charm draws in an independent neighbour now and then.
+  // Satyrs' fey charm draws in an independent settlement nearby now and then.
   for (const c of w.cells.filter((x) => x.settlement?.god === null)) {
-    const by = neighbors(w, c.i).map((n) => w.cells[n].settlement?.god).find((q) => q !== null && q !== undefined && trait(g, q, 'feycharm'));
-    if (by !== undefined && rng.die(6) === 6 && fire(g, by, 'feycharm')) { transfer(g, c.i, by); out(`Charmed by ${godName(g, by)}'s satyrs, the independent ${c.settlement.name} joins them.`); }
+    const by = w.cells.filter((x) => x.settlement && distance(w, x.i, c.i) <= 2).map((x) => x.settlement.god).find((q) => q !== null && q !== undefined && trait(g, q, 'feycharm'));
+    if (by !== undefined && rng.die(6) >= 5 && fire(g, by, 'feycharm')) { transfer(g, c.i, by); out(`Charmed by ${godName(g, by)}'s satyrs, the independent ${c.settlement.name} joins them.`); }
   }
   // Settlements of a people spread their tribes into neighbouring land.
   const spread = unclaimed(g, 'Blood') ? 0.25 : 0.5;
@@ -3358,7 +3362,7 @@ function planTurn(g, pid) {
   if (g.round >= 2 && x.own.length >= 2 && !g.legends.some((l) => l.alive && l.god === pid && !l.unbidden) && rng.die(6) <= 2) tryIntent(x, 'legend');
   // A god with towns outside any state unites them: its first state, or another once it has 6 or more towns.
   const unstated = x.own.filter((c) => c.settlement.state === null).length;
-  if (unstated >= 3 && (x.own.length >= 6 || !g.states.some((st) => st.god === pid && st.fallen === null))) tryIntent(x, 'state');
+  if (unstated >= 2 && (x.own.length >= 6 || !g.states.some((st) => st.god === pid && st.fallen === null))) tryIntent(x, 'state');
   const lead = leader(g);
   if (lead !== null && lead !== pid && tryIntent(x, 'attackLeader') && g.claims?.length) tryIntent(x, 'attackLeader');
   while (used() < spend) {

@@ -44,3 +44,17 @@ test('the chosen people carry their racial trait, and a group counts faith by 4'
   const own = g.world.cells.filter((c) => c.settlement?.god === 0 || c.people === id).length;
   assert.equal(G.scores(g)[0].faith, Math.floor(own / 4));
 });
+
+test('Drow hold the hills, Tritons the coast, Goliaths any walls', () => {
+  const town = (g, c, race) => { g.players[0].people.race = race; c.settlement = { name: 'T', god: 0, people: 'p', fort: 1, state: null, capital: false, founded: 1 }; };
+  const base = (g, c) => { g.players[0].people.race = 'Elves'; return G.defense(g, c.i); };
+  const g = setup('Drow');
+  const hill = g.world.cells.find((c) => isLand(c) && c.relief === 'hills' && !c.feature && !G.coastal(g.world, c));
+  const shore = g.world.cells.find((c) => G.coastal(g.world, c) && c.relief === 'lowland' && !c.feature);
+  for (const [c, race, more] of [[hill, 'Drow', 1], [shore, 'Tritons', 1], [hill, 'Goliaths', 1]]) {
+    town(g, c, race);
+    const d = G.defense(g, c.i);
+    assert.equal(d - base(g, c), more, race);
+    c.settlement = null;
+  }
+});
