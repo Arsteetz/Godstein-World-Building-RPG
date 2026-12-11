@@ -97,3 +97,42 @@ export const EVENT_DECKS = {
   middle: ['plague', 'eruption', 'civilwar', 'godlike', 'monsters', 'prophet', 'rift', 'newrace'],
   late: ['cataclysm', 'evil', 'godlike', 'civilwar', 'eruption', 'plague', 'monsters'],
 };
+
+// ---------- AI gods (PD section 8). Tune freely. ----------
+// plan: intents in priority order (see INTENTS in ai.js); terrain: favored MTG land type; people: chosen-people table.
+export const AI_STRATEGY = {
+  Arcana: { archetype: 'Seeker', terrain: 'island', people: 'Elves', plan: ['settleMagic', 'artifact', 'fortify'] },
+  Chaos: { archetype: 'Disruptor', terrain: 'swamp', people: 'Goblins', plan: ['attackNearest', 'settle', 'shape', 'landmark', 'spawn'] },
+  Commerce: { archetype: 'Trader', terrain: 'island', people: 'Halflings', plan: ['settleCoast', 'state', 'fortify'] },
+  Darkness: { archetype: 'Lurker', terrain: 'swamp', people: 'Drow', plan: ['settleUnder', 'attackPeople', 'spawn'] },
+  Death: { archetype: 'Reaper', terrain: 'swamp', people: 'Shadar-kai', plan: ['attackWeakest', 'settleRuins', 'legend'] },
+  Forge: { archetype: 'Builder', terrain: 'mountain', people: 'Dwarves', plan: ['attackGrudge', 'fortify', 'artifact', 'settle'] },
+  Infernal: { archetype: 'Tempter', terrain: 'mountain', people: 'Tieflings', plan: ['attackPeople', 'settle', 'artifact'] },
+  Knowledge: { archetype: 'Scholar', terrain: 'island', people: 'Gnomes', plan: ['settleRuins', 'settleFar', 'landmark', 'state'] },
+  Life: { archetype: 'Grower', terrain: 'plains', people: 'Halflings', plan: ['spawn', 'settle', 'fortify'] },
+  Light: { archetype: 'Crusader', terrain: 'plains', people: 'Aasimar', plan: ['attackDark', 'attackMonster', 'settle', 'fortify'] },
+  Nature: { archetype: 'Warden', terrain: 'forest', people: 'Wood elves', plan: ['attackSprawl', 'shape', 'settle'] },
+  Order: { archetype: 'Lawgiver', terrain: 'plains', people: 'Humans', plan: ['attackBetrayer', 'state', 'fortify', 'settle'] },
+  Peace: { archetype: 'Mediator', terrain: 'plains', people: 'Firbolgs', plan: ['attackAggressor', 'state', 'fortify', 'settle'] },
+  Prophecy: { archetype: 'Seer', terrain: 'mountain', people: 'Kenku', plan: ['fortifyEvent', 'settle', 'landmark'] },
+  Spirit: { archetype: 'Shepherd', terrain: 'forest', people: 'Firbolgs', plan: ['landmark', 'spawn', 'settle'] },
+  Tempest: { archetype: 'Stormcaller', terrain: 'island', people: 'Tritons', plan: ['settleCoast', 'attackCoast', 'fortify'] },
+  Time: { archetype: 'Patient', terrain: 'mountain', people: 'Elves', plan: ['fortify', 'state', 'settle'], late: ['attackWeakest', 'legend', 'artifact'] },
+  Trickery: { archetype: 'Deceiver', terrain: 'swamp', people: 'Kenku', plan: ['attackArtifact', 'settle', 'landmark'] },
+  Twilight: { archetype: 'Guardian', terrain: 'forest', people: 'Satyrs', plan: ['fortifyBorder', 'attackMonster', 'state', 'settle'] },
+  War: { archetype: 'Conqueror', terrain: 'plains', people: 'Orcs', plan: ['attackNearest', 'attackWeakest', 'settle'] },
+};
+
+// Domain pairs that make AI gods friendly or rivals (order doesn't matter). Everything else is neutral.
+export const FRIENDLY_PAIRS = [['Life', 'Peace'], ['Life', 'Nature'], ['Life', 'Light'], ['Order', 'Peace'], ['Commerce', 'Peace'], ['Commerce', 'Forge'],
+  ['Knowledge', 'Arcana'], ['Knowledge', 'Prophecy'], ['Forge', 'War'], ['Darkness', 'Trickery'], ['Death', 'Infernal'], ['Nature', 'Tempest'],
+  ['Spirit', 'Life'], ['Twilight', 'Peace'], ['Time', 'Prophecy']];
+export const RIVAL_PAIRS = [['Light', 'Darkness'], ['Light', 'Infernal'], ['Light', 'Death'], ['Life', 'Death'], ['Order', 'Chaos'], ['Peace', 'War'],
+  ['Knowledge', 'Trickery'], ['Nature', 'Forge'], ['Spirit', 'Infernal'], ['Twilight', 'Darkness'], ['Commerce', 'Chaos']];
+
+// These gods keep pacts always, or break them on a d6 roll of at least the number.
+export const PACT_KEEPERS = ['Order', 'Peace'];
+export const PACT_BREAKERS = { Trickery: 5, Infernal: 5, Chaos: 4 };
+
+export const AI_GOD_NAMES = ['Vaelith', 'Orsk', 'Mirrade', 'Tolvan', 'Seshet', 'Kauros', 'Ilmara', 'Brann', 'Zephine', 'Hadrel', 'Nyxa', 'Corvane'];
+export const AI_EPITHETS = ['the Unseen', 'the Old', 'of the Long Road', 'the Bright-Eyed', 'Who Waits', 'the Many-Handed', 'of Salt and Ash', 'the Quiet'];

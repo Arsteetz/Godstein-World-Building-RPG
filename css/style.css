@@ -54,3 +54,5 @@ button.ghost { background: transparent; }
 .log .k-event, .log .k-evil { color: #ffb3b3; } .log .k-wonder, .log .k-legend { color: #fff0a6; } .log .k-state { color: #a6e3ff; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
 @media (max-width: 900px) { .game { grid-template-columns: 1fr; } .mapwrap { max-height: 70vh; } }
+.check { display: flex; gap: .4rem; align-items: center; }
+.pacts li { margin: .3rem 0; }

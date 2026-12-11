@@ -9,14 +9,16 @@ export const YEARS_PER_ROUND = 50;
 
 const rngOf = (g) => makeRng(g.rng); // callers write back g.rng = rng.state() so saves resume the same dice
 
-export function newGame({ names, rounds = 8, diplomacyMin = 5, planningMin = 3, seed }) {
-  if (names.length < 1 || names.length > 6) throw new Error('Godstein needs 1 to 6 players.');
+// ais: number of AI gods added after the human players (solo mode, PD section 8).
+export function newGame({ names, ais = 0, rounds = 8, diplomacyMin = 5, planningMin = 3, skipTimers = false, seed }) {
+  if (names.length + ais < 1 || names.length + ais > 6) throw new Error('Godstein needs 1 to 6 gods.');
+  names = [...names, ...Array(ais).fill('AI')];
   const g = {
     version: 1, rng: hashString(seed || String(Date.now())), stage: 'draft', draftIndex: 0,
-    rounds, diplomacyMin, planningMin, round: 0, phase: null, event: null,
+    rounds, diplomacyMin, planningMin, skipTimers, solo: ais > 0, pacts: [], grudges: [], round: 0, phase: null, event: null,
     players: names.map((name, id) => ({ id, name, color: GOD_COLORS[id], letter: (name.trim()[0] || String(id + 1)).toUpperCase(),
       hand: [], domains: [], godName: '', alignment: '', followers: '', artifact: '', strong: '', weak: '', lore: '',
-      chosen: null, secrets: [] })),
+      chosen: null, secrets: [], ai: id >= names.length - ais })),
     unclaimed: [], world: null, mapSeeds: [], orders: {}, planIndex: 0, clashes: [], log: [], artifacts: [], states: [], legends: [], evilsDefeated: [],
   };
   const rng = rngOf(g);
@@ -154,6 +156,19 @@ export function rollOff(g, clash) {
   clash.winner = rolls.find((r) => r.roll === best).p;
   clash.rolls = rolls;
   return clash;
+}
+
+// ---------- Pacts (solo diplomacy) ----------
+
+const samePact = (x, a, b) => (x.a === a && x.b === b) || (x.a === b && x.b === a);
+export const hasPact = (g, a, b) => (g.pacts || []).some((x) => samePact(x, a, b));
+export function makePact(g, a, b) {
+  if (!hasPact(g, a, b)) (g.pacts ||= []).push({ a, b, round: g.round });
+  log(g, `${godName(g, a)} and ${godName(g, b)} swear a pact not to attack each other.`, 'note');
+}
+export function breakPact(g, a, b) {
+  g.pacts = g.pacts.filter((x) => !samePact(x, a, b));
+  (g.betrayers ||= []).push(a);
 }
 
 // ---------- Resolution ----------
@@ -299,6 +314,10 @@ function resolveAttack(g, a, out, rng) {
   if (!s || s.god === a.pid) { out(`${name}'s armies find nothing to fight at ${hexLabel(w, a.hex)}.`); return; }
   const def = rng.die(6) + defense(g, a.hex);
   const target = s.god === null ? 'independent' : godName(g, s.god) + '\'s';
+  if (s.god !== null) {
+    (g.grudges ||= []).push({ by: a.pid, on: s.god, round: g.round });
+    if (hasPact(g, a.pid, s.god)) { breakPact(g, a.pid, s.god); out(`${name} breaks the pact with ${godName(g, s.god)}!`, 'war'); }
+  }
   if (atk <= def) { out(`${name} attacks ${target} ${s.name} (${atk} vs ${def}) and is repelled.${war}`, 'war'); return; }
   out(`${name} conquers ${target} ${s.name} (${atk} vs ${def}).${war}`, 'war');
   for (const art of g.artifacts.filter((x) => x.hex === a.hex)) { art.god = a.pid; out(`${name} captures ${art.name}.`, 'war'); }
