@@ -1,7 +1,7 @@
 // Renders a world as an SVG string. Pointy-top hexes, odd rows shifted right.
 // Visual layers, bottom to top: biome fill → state territory wash → rivers and ley lines → state borders → relief texture → markers.
 // Every marker is drawn by one function (MARK) so the map, the map key and the hex card all show the same symbol.
-import { BIOMES, RELIEF, ARTIFACT_EFFECTS, ALL_TRAITS, WONDER_TEXT, BUILDINGS, CULT_ROUNDS, LESSER_POWERS } from './data.js';
+import { BIOMES, RELIEF, ARTIFACT_EFFECTS, ALL_TRAITS, WONDER_TEXT, BUILDINGS, CULT_ROUNDS, LESSER_POWERS, POWER_DEMANDS } from './data.js';
 import { hexLabel, neighbors } from './world.js';
 
 const S = 10, HW = Math.sqrt(3) * S;
@@ -155,11 +155,11 @@ export function hexFacts(world, i, { players = [], states = [], artifacts = [], 
   if (f) {
     const names = { volcano: 'A volcano', chasm: 'A chasm', reef: 'A reef', ruins: f.explored ? 'Explored ruins' : 'Unexplored ruins', wonder: `The ${f.name} (a wonder)`,
       evil: `${f.name}${f.awake ? `, AWAKE, threat ${f.threat}` : f.sealed ? ', sealed' : ' (sealed evil)'}`, monster: `A ${f.name}`, rift: 'A planar rift', pretender: `${f.name}, a would-be god`, throne: `The empty throne of ${f.domain}`,
-      power: `${f.name} (${(LESSER_POWERS[f.kind]?.name || 'lesser power').toLowerCase()})` };
+      power: `${f.name} (${(LESSER_POWERS[f.kind]?.name || 'lesser power').toLowerCase()})${f.wrath ? ', WRATHFUL' : ''}` };
     const notes = { evil: f.awake ? 'Attack it, alone or with other gods: attacks add up.' : '', monster: `Batters settlements within 2 hexes, about every other round${f.tamer !== undefined ? `, sparing ${god(f.tamer)}` : ''}.`,
       pretender: f.domain ? (f.ascended ? `Has seized ${f.domain}. Slay it to take the domain.` : `Reaches for ${f.domain}; ascends at the end of round ${f.ascends} unless slain.`) : '',
       throne: 'A god with a settlement on or next to it may claim this domain.', wonder: `${WONDER_TEXT[f.name] || ''} It works for the god with a settlement on or next to it.`,
-      power: `${LESSER_POWERS[f.kind]?.boon || ''} Patron: ${f.patron === null || f.patron === undefined ? 'none yet' : god(f.patron)}. Favour: ${Object.entries(f.favor || {}).filter(([, v]) => v).map(([k, v]) => `${god(+k)} ${v}`).join(', ') || 'none'}.`,
+      power: `${LESSER_POWERS[f.kind]?.boon || ''} Patron: ${f.patron === null || f.patron === undefined ? 'none yet' : god(f.patron)}. Favour: ${Object.entries(f.favor || {}).filter(([, v]) => v).map(([k, v]) => `${god(+k)} ${v}`).join(', ') || 'none'}. Demands: ${POWER_DEMANDS[f.demand?.kind || 'tribute'].name.toLowerCase()}${f.demand?.kind === 'foe' ? ` (${god(f.demand.foe)})` : ''}.${f.wrath ? ' Wrathful: it batters settlements within 2 hexes until a god courts or slays it.' : ''}`,
       rift: 'Demons, strange peoples or lost relics may come through each round. Attack it to close it (3 Divine Power), or settle beside it as an Infernal or Arcana god to bind it.' };
     rows.push({ svg: FEATURE[f.type] ? swatch('feature', { type: f.type }) : '', head: names[f.type] || f.type, text: notes[f.type] || '' });
   }

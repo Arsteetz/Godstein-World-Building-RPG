@@ -253,7 +253,7 @@ const INTENTS = {
   attackMonster: (x) => attack(x, x.own.length ? x.w.cells.filter((c) => G.isBeast(c) && x.dist(c.i) <= 6) : []),
   // Courts the nearest lesser power, most of all one whose kind suits its domains or that it is close to winning.
   court: (x) => ({ type: 'court', cands: G.powers(x.g).filter((c) => x.own.some((o) => distance(x.w, o.i, c.i) <= 3)),
-    goal: (c) => (LESSER_POWERS[c.feature.kind].domains.some((d) => x.p.domains.includes(d)) ? 3 : 0) + (c.feature.favor[x.pid] || 0) - (c.feature.favor[x.pid] >= 5 ? 9 : 0) }),
+    goal: (c) => (LESSER_POWERS[c.feature.kind].domains.some((d) => x.p.domains.includes(d)) ? 3 : 0) + (c.feature.favor[x.pid] || 0) + (G.demandMet(x.g, x.pid, c) ? 2 : 0) + (c.feature.wrath ? 2 : 0) - (c.feature.favor[x.pid] >= 5 ? 9 : 0) }),
   // Answers its peoples' prayer (peace is answered in diplomacy instead).
   prayer: (x) => {
     const pr = x.p.prayer?.round === x.g.round ? x.p.prayer : null;

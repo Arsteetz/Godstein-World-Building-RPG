@@ -1,5 +1,5 @@
 // The in-game wiki: every rule a player can look up, built from the rules tables so it changes when they do.
-import { DOMAINS, DOMAIN_INFO, DOMAIN_POWERS, UNCLAIMED_EFFECTS, NATURAL_DOMAINS, PEOPLE_TRAITS, PEOPLE_TRAIT_COUNT, RACES, ARTIFACT_EFFECTS, ANCIENT_ARTIFACTS, VICTORIES, PRAYER, PRAYERS, LESSER_POWERS, POWER_FAVOR, RELIC_TYPES, CURSE_TEXT, CURSE_CHANCE,
+import { DOMAINS, DOMAIN_INFO, DOMAIN_POWERS, UNCLAIMED_EFFECTS, NATURAL_DOMAINS, PEOPLE_TRAITS, PEOPLE_TRAIT_COUNT, RACES, ARTIFACT_EFFECTS, ANCIENT_ARTIFACTS, VICTORIES, PRAYER, PRAYERS, LESSER_POWERS, POWER_FAVOR, POWER_DEMANDS, RELIC_TYPES, CURSE_TEXT, CURSE_CHANCE,
   ANCIENT_EVILS, AMBITIONS, AMBITION_POWER, ACTIONS, MAX_DOMAINS, LEGEND_KINDS, LEGEND_ROUNDS, EVENTS, EVENT_DECKS, WONDERS, WONDER_TEXT, WONDER_LORE, BIOMES, RELIEF,
   BUILDINGS, MAX_BUILDINGS, CULT_ROUNDS, RACE_TRAITS, DEEDS, DEVOTION } from './data.js';
 import { MAX_ACTIONS, MAX_HEXES, YEARS_PER_ROUND, ENDLESS_TARGET, LEGEND_TEXT, POWER, ART_FULL } from './game.js';
@@ -36,7 +36,7 @@ export function wikiSections() {
     ] },
     { id: 'win', title: 'Win conditions', entries: [
       entry('Claims', p('Every early win works the same way. A god that meets its condition at the end of a round claims it, and every god is told. If the god still meets it at the end of the next round, it wins. That gives the table one round to stop it, and every AI god turns on a claimant.')),
-      ...['hegemony', 'concord', 'faith', 'wonders'].map((k) => entry(VICTORIES[k].name, p(`${VICTORIES[k].text} An early win, by Claim. Suits ${VICTORIES[k].suits}.`))),
+      ...['hegemony', 'concord', 'faith', 'wonders', 'apotheosis'].map((k) => entry(VICTORIES[k].name, p(`${VICTORIES[k].text} An early win, by Claim. Suits ${VICTORIES[k].suits}.`))),
       entry('Most Divine Power', p('When the last round ends, the god with the most Divine Power wins. A tie goes to the god with more settlements, then more thrones, then more Ambition steps; if all are equal, the gods share the age.')),
       entry('Endless age', p(`With no round limit, the age runs until a god wins early, claims ${ENDLESS_TARGET} Divine Power and still has it a round later, or the table ends it after any round (the most Divine Power wins).`)),
       entry('Long games', p('In games of 15 rounds or more, and in an endless age, every Ambition has a 4th and 5th step, at 1.5 and 2 times its 3rd.')),
@@ -83,6 +83,11 @@ export function wikiSections() {
     ] },
     { id: 'powers', title: 'Lesser powers', entries: [
       entry('Lesser powers', p(`Neutral beings on the map, 1 for every 3 gods. Any god with a settlement within 3 hexes can court one (1 action, +1 favour, up to ${POWER_FAVOR.max}). The god with the most favour, ${POWER_FAVOR.patron} or more, is its patron: ${POWER_FAVOR.power} Divine Power and the power's boon every round. A rival takes it over only by outbidding the patron.`), { svg: feat('power') }),
+      entry('Demands', p(`Each round a power asks for one thing, shown on its hover card. A court that meets the demand is worth ${POWER_FAVOR.demand} favour instead of 1.`)),
+      ...Object.values(POWER_DEMANDS).map((d) => entry(d.name, p(d.text))),
+      entry('Wrath', p(`A power nobody courts for ${POWER_FAVOR.neglect} rounds turns wrathful: it batters settlements within 2 hexes about every other round until a god courts it. In the late era a wrathful power may reach for an empty throne like a would-be god.`)),
+      entry('Slaying a power', p(`Any god may attack a lesser power (defense d6 + ${POWER_FAVOR.defense}; gods attacking it together add up). Each slayer gains ${POWER_FAVOR.slay} Divine Power and the hardest striker takes its heart as a relic, but every other god with favour loses 1 Devotion, and powers of the same kind drop the slayers' favour to 0.`)),
+      entry('Demigods', p(`The middle-era event A Demigod Is Born adds a demigod hero to the map. A legend that lives out a full span may also ascend as a demigod instead of dying (on a ${POWER_FAVOR.ascend}+), with its god as patron. That counts toward the Apotheosis victory.`)),
       ...Object.values(LESSER_POWERS).map((k) => entry(k.name, p(`${k.boon} Found at: ${k.site.toLowerCase()}. Suits ${k.domains.join(', ')}.`))),
     ] },
     { id: 'legends', title: 'Legends', entries: [

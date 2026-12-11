@@ -191,7 +191,7 @@ export function generateWorld(seed, players, held = []) {
     ancestors: (c) => neighbors(world, c.i).some((n) => cells[n].feature?.type === 'ruins'),
   };
   let powers = Math.max(1, Math.floor(players / 3));
-  for (const kind of rng.shuffle(Object.keys(LESSER_POWERS))) {
+  for (const kind of rng.shuffle(Object.keys(powerSite))) {
     if (!powers) break;
     const c = free((x) => isLand(x) && powerSite[kind](x))[0];
     if (c) { c.feature = { type: 'power', kind, name: LESSER_POWERS[kind].title, favor: {}, patron: null }; powers--; }
