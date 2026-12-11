@@ -71,6 +71,7 @@ A full game runs 4 to 6 hours and is played to a finish in one sitting.
 - **Claims (built):** every early win works the same way. A god that meets its condition at the end of a round claims it, the claim is announced and shown under the round header, and if the god still meets it at the end of the next round, it wins. Every AI god treats a claimant as the leader and attacks it (twice if it can). If two claims hold at once, the higher Divine Power wins.
 - **Hegemony (built, replaces dominance):** hold 30% of all settlements in the world, independents included (at least 6, and 1.5 ÷ the number of gods when that is higher, so 50% with 3 gods), or a quarter of the land in your states. Suits War, Darkness and Travel.
 - **Concord (built):** rule 2 states, hold pacts with at least half the other gods (rounded up, at least 1), and suffer no attack on your lands by a god for 3 rounds. Suits Order, Peace and Commerce.
+- **Faith (built):** have your peoples (settlements and tribes) on 15% of the land (10% ended most 20-round test games), hold 3 temples, and keep Devotion at 8 or more. Suits Life, Spirit, Nature and Moon.
 - **Divine Power (built):** otherwise, the god with the most Divine Power after the last round wins. A tie goes to more settlements, then more thrones, then more Ambition steps; if all are equal, the gods share the age.
 - **The god above all gods (endless mode only):** claim 120 Divine Power and still have it at the end of the next round. (It was 60, but with Mortal Agency every endless game ended by round 9.)
 - **In AI test games (6 gods):** early wins end about 5% of 10-round games and 12% of 20-round games, and about half of all claims are broken. Endless games last 15 to 18 rounds.
@@ -415,6 +416,9 @@ Legendary mortals can rise and reshape the world. A god spends **2 actions** in 
 - **Prophet:** brings 1 Divine Power each round and wins over up to 2 nearby tribes.
 - **Archmage:** each round shields its home from the next harm (like Ward against fate) and reveals hidden wonders, ruins, thrones and evils within 3 hexes to everyone. The first time, it founds a magic school in its home if there is room. When it dies at home, it leaves a staff behind: an artifact with the Beacon effect.
 - **Tyrant:** adds +2 to the god's attacks within 3 hexes and conquers a neighbouring settlement each round, but on a 1 in 6 turns on its god (**hubris**), and its home breaks away as an independent realm.
+- **Sage (as built):** each round wards its home, reveals hidden things within 3 hexes and brings 1 Divine Power. Rises from libraries; Knowledge AI gods raise sages.
+- **Merchant prince (as built):** each round its caravans bring 1 Divine Power, and 1 more while its god holds a pact. Rises from market halls; Commerce AI gods raise them.
+- **Explorer (as built):** each round reveals hidden things within 4 hexes, and the first time founds a settlement 3 to 5 hexes away. Rises from harbors; Travel AI gods raise them.
 - **Death:** a legend dies with its home if the settlement falls, and otherwise leaves a myth behind.
 - **Ascension:** a living legend can carry its god's Ascension rite (section 3).
 - **Unbidden legends:** legends also rise from buildings with no god's order (see Mortal agency below). They are worth the same 3 Divine Power and show "rose unbidden" in the hover card and export.
@@ -426,7 +430,7 @@ The peoples the gods make have a life of their own. At the end of every round, a
 
 | What happens | When | Effect |
 | --- | --- | --- |
-| **Raise a building** | About every other round, in the god's oldest settlement that is 2 or more rounds old and has room (2 buildings at most) | Picks a building by weight: 3 for each of the god's domains that favours it, 2 for each of its people's traits that favours it, plus the place (walls favour a castle, a landmark or wonder nearby a temple, ley lines, artifacts, ruins or a rift a school, rival towns nearby a war camp). |
+| **Raise a building** | About every other round, in the god's oldest settlement that is 2 or more rounds old and has room (2 buildings at most, 3 in a capital) | Picks a building by weight: 3 for each of the god's domains that favours it, 2 for each of its people's traits that favours it, plus the place (walls favour a castle, a landmark or wonder nearby a temple, ley lines, artifacts, ruins or a rift a school or library, rival towns nearby a war camp, a pact a market hall, the coast a harbor, a tomb or a dead legend nearby a barrow). |
 | **A legend rises unbidden** | 6% a round for each settlement with a building and no living legend, up to 30%; one unbidden legend per god at a time | Schools give archmagi, temples prophets, castles builders, war camps heroes (or tyrants, 1 in 3). It lives 3 rounds (Long-lived doesn't stretch unbidden legends). |
 | **A cult takes root** | 30% a round, in one of the god's settlements (not a capital, and not within 2 hexes of one of its own temples) that lies within 3 hexes of another god's temple or living prophet, within 2 of another god's landmark, or within 4 of an awakened evil | If nobody answers it, after 2 rounds the cult rises: the settlement turns to the god it worships, or breaks away as independent and raises the evil's threat by 1 (if the evil was sealed meanwhile, the cult withers). |
 | **A people starts a war** | 1 in 12 a round, +1 in 6 with a war camp, +1 in 6 for a War or Chaos god or a Warlike or Berserker people, +1 in 6 if another god attacked it last round | Its nearest settlement (a war camp first) attacks the weakest settlement of another god, or an independent one, within 2 hexes, preferring whoever wronged it. It rolls like a god's attack of strength 1 with all the god's bonuses. A win takes the settlement for its god and counts as a conquest for the War Ambition, but moves no Divine Power. It leaves a grudge either way. Peoples never march on a god their god holds a pact with, and Peace gods' peoples never start wars. |
@@ -460,6 +464,10 @@ The peoples the gods make have a life of their own. At the end of every round, a
 | Temple ⌂ | Spirit, Light, Life, Death, Prophecy, Peace, Grave, Moon, Astral; Devout, Ancestor-callers | +1 Divine Power (faith). No cult takes root within 2 hexes of it in its god's settlements, but its god's cults spread to rival towns within 3 hexes. Prophets rise from it. |
 | Magic School ✧ | Arcana, Knowledge, Psychic, Astral, Draconic; Spellwrights, Loremasters | Making an artifact here costs 1 action less. Archmagi rise from it. |
 | War Camp ⚑ | War, Chaos, Darkness, Infernal, Tempest, Blood, Flame; Warlike, Berserkers | +1 to its god's attacks within 2 hexes, and its people are likelier to start wars. Heroes and tyrants rise from it. |
+| Library ❦ | Knowledge, Prophecy, Time; Loremasters, Augurs | Every 2 rounds its god learns where one hidden thing lies. Sages rise from it. |
+| Market Hall ⚖ | Commerce, Travel, Peace; Merchant clans, Wayfarers | +1 Divine Power, and 1 more while its god holds a pact. Merchant princes rise from it. |
+| Harbor ⚓ (coast only) | Tempest, Moon, Travel, Commerce; Seafarers, Tide-riders, Stormriders | Each round its people spread into a free hex beside it. Explorers rise from it. |
+| Barrow ☗ | Death, Grave, Blood; Tomb-keepers, Ancestor-callers | Its god's dead legends within 2 hexes are worth 1 more Divine Power, and the walking dead spare it. Heroes rise from it. |
 
 A building stays with its settlement when the settlement changes hands, so a conquered castle defends its new god.
 

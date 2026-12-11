@@ -3,7 +3,7 @@
 import { makeRng } from './rng.js';
 import * as G from './game.js';
 import { RELIC_TYPES, AI_STRATEGY, FRIENDLY_PAIRS, RIVAL_PAIRS, PACT_KEEPERS, PACT_BREAKERS, AI_GOD_NAMES, AI_EPITHETS, ALIGNMENTS, BIOMES, ACTIONS,
-  DOMAIN_POWERS, RACES, PEOPLE_TRAITS, ARTIFACT_EFFECTS, PEOPLE_TRAIT_COUNT, MAX_DOMAINS, MAX_BUILDINGS, choicesFor } from './data.js';
+  DOMAIN_POWERS, RACES, PEOPLE_TRAITS, ARTIFACT_EFFECTS, PEOPLE_TRAIT_COUNT, MAX_DOMAINS, maxBuildings, choicesFor } from './data.js';
 import { neighbors, distance, isLand } from './world.js';
 
 const FALLBACK = ['settle', 'fortify', 'state', 'landmark'];
@@ -240,7 +240,7 @@ const INTENTS = {
   // Blesses the building its people lean toward most, in an older town with room.
   inspire: (x) => {
     const best = (c) => Object.entries(G.buildingWeights(x.g, x.pid, c)).sort((a, b) => b[1] - a[1])[0];
-    return { type: 'inspire', cands: x.own.filter((c) => (c.settlement.buildings || []).length < MAX_BUILDINGS && c.settlement.founded <= x.g.round - 1),
+    return { type: 'inspire', cands: x.own.filter((c) => (c.settlement.buildings || []).length < maxBuildings(c.settlement) && c.settlement.founded <= x.g.round - 1),
       goal: (c) => best(c)[1] - (c.settlement.buildings || []).length * 2, detail: (c) => best(c)[0] };
   },
   attackMonster: (x) => attack(x, x.own.length ? x.w.cells.filter((c) => G.isBeast(c) && x.dist(c.i) <= 6) : []),

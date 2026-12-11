@@ -70,7 +70,7 @@ export function renderMap(world, opts = {}) {
     const busy = s || (f && FEATURE[f.type]);
     // Relief is texture: drawn only where no marker sits on top of it.
     if (c.relief !== 'lowland' && !busy) relief.push(MARK[c.relief](x, y + 1));
-    if (s) (s.buildings || []).forEach((b, k, all) => tops.push(MARK.building(x - 7, y + (all.length > 1 ? (k ? 2.4 : -2.4) : 0), b)));
+    if (s) (s.buildings || []).forEach((b, k, all) => tops.push(MARK.building(x - 7, y + (k - (all.length - 1) / 2) * 4.8, b)));
     if (s?.cult) tops.push(MARK.cult(x + 7, y, godColor(s.cult.god)));
     if (s) tops.push(s.capital ? MARK.capital(x, y, godColor(s.god), letterOf(players, s.god)) : MARK.settlement(x, y, godColor(s.god), letterOf(players, s.god), s.fort));
     if (f && FEATURE[f.type]) tops.push(s ? MARK.feature(x + 5, y - 4.5, f.type) : MARK.feature(x, y, f.type));
