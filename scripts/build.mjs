@@ -3,7 +3,7 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
-const ORDER = ['rng', 'data', 'world', 'game', 'map', 'export', 'main']; // dependencies first
+const ORDER = ['rng', 'data', 'world', 'game', 'ai', 'map', 'export', 'main']; // dependencies first
 const dir = fileURLToPath(new URL('../js/', import.meta.url));
 
 export function bundle() {

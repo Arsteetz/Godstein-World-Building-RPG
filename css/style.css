@@ -123,3 +123,5 @@ summary { cursor: pointer; }
 .log .k-event, .log .k-evil { color: var(--err); } .log .k-wonder, .log .k-legend { color: #8a5f0c; } .log .k-state { color: #1f5a7a; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
 @media (max-width: 900px) { .game { grid-template-columns: 1fr; } .mapwrap { max-height: 70vh; } h1 { font-size: 2.4rem; } }
+.check { display: flex; gap: .4rem; align-items: center; }
+.pacts li { margin: .3rem 0; }

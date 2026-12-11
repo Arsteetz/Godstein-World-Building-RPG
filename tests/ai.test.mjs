@@ -1,0 +1,75 @@
+// Solo mode: one human against AI gods plays a whole game with no human input beyond "next".
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import * as G from '../js/game.js';
+import * as AI from '../js/ai.js';
+
+function soloGame(ais, seed) {
+  const g = G.newGame({ names: ['Me'], ais, rounds: 8, skipTimers: true, seed });
+  AI.setupAis(g);
+  for (const p of g.players.filter((x) => x.ai)) {
+    assert.equal(p.domains.length, 2);
+    assert.ok(p.hand.includes(p.domains[0]) && p.hand.includes(p.domains[1]));
+    assert.ok(p.godName && p.followers && p.strong);
+  }
+  const me = g.players[0];
+  me.domains = me.hand.slice(0, 2); me.godName = 'Me God';
+  g.draftIndex = 1;
+  AI.skipAiDraft(g);
+  assert.equal(g.stage, 'maps');
+  G.chooseMap(g, g.mapSeeds[0]);
+  AI.afterPhase(g);
+  return g;
+}
+
+for (const [ais, seed] of [[2, 'solo-a'], [3, 'solo-b'], [5, 'solo-c']]) {
+  test(`solo game with ${ais} AI gods runs to the end`, () => {
+    const g = soloGame(ais, seed);
+    let attacks = 0;
+    while (g.stage === 'play') {
+      if (g.phase === 'diplomacy' && g.players[1]) AI.proposePact(g, 0, 1);
+      if (g.phase === 'planning') {
+        assert.equal(g.planIndex, 0, 'only the human plans by hand');
+        AI.planTurn(g, 0); // the "let the AI plan for me" button
+      }
+      if (g.phase === 'execution') {
+        assert.ok(g.clashes.every((c) => c.winner !== undefined), 'solo clashes are settled automatically');
+        for (const p of g.players) {
+          const b = G.budget(g, p.id);
+          assert.ok(b.actions <= G.MAX_ACTIONS && b.hexes <= G.MAX_HEXES);
+        }
+        attacks += Object.values(g.orders).flat().filter((o) => o.type === 'attack').length;
+        assert.ok(Object.keys(g.orders).length >= 2, 'AI gods gave orders');
+      }
+      AI.advance(g);
+    }
+    assert.equal(g.stage, 'end');
+    for (const p of g.players.filter((x) => x.ai)) assert.ok(g.world.cells.some((c) => c.settlement?.god === p.id) || g.log.some((l) => l.text.includes(p.godName)), `${p.godName} did something`);
+    assert.doesNotThrow(() => JSON.parse(JSON.stringify(g)));
+    assert.ok(g.world.cells.every((c) => c.coastal === undefined), 'no scratch fields left in the save');
+    console.log(`  ${ais} AIs: winner ${g.winner.text} · attacks ${attacks} · pacts ${g.pacts.length}`);
+  });
+}
+
+test('pact keepers never attack a pact partner; anti-runaway targets the leader', () => {
+  const g = soloGame(3, 'pact');
+  g.players[1].domains = ['Order', 'War'];
+  AI.advance(g); // to planning
+  const w = g.world;
+  // Give the human a big lead next to the AI's settlement.
+  const land = w.cells.filter((c) => !c.water && c.relief === 'lowland' && !c.settlement && !c.feature);
+  const home = land[0];
+  home.settlement = { name: 'AIhome', god: 1, people: 'humans-north', fort: 0, state: null, capital: false, founded: 1 };
+  const near = land.filter((c) => c !== home && Math.abs(c.r - home.r) <= 2 && Math.abs(c.c - home.c) <= 2).slice(0, 2);
+  for (const c of near) c.settlement = { name: 'Mine', god: 0, people: 'humans-south', fort: 0, state: null, capital: false, founded: 1 };
+  g.artifacts.push({ id: 99, name: 'x', god: 0, hex: near[0].i }, { id: 100, name: 'y', god: 0, hex: near[0].i }, { id: 101, name: 'z', god: 0, hex: near[0].i });
+  assert.equal(AI.leader(g), 0);
+  G.makePact(g, 0, 1);
+  g.orders = {};
+  AI.planTurn(g, 1);
+  assert.ok(!G.ordersFor(g, 1).some((o) => o.type === 'attack' && w.cells[o.hex].settlement?.god === 0), 'Order keeps its pact');
+  g.pacts = [];
+  g.orders = {};
+  AI.planTurn(g, 1);
+  assert.ok(G.ordersFor(g, 1).some((o) => o.type === 'attack' && w.cells[o.hex].settlement?.god === 0), 'without a pact, War/anti-runaway attacks the leader');
+});

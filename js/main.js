@@ -1,5 +1,6 @@
 // The web player UI: lobby, domain draft, map vote, round loop and export. Hot-seat: one device is passed around.
 import * as G from './game.js';
+import * as AI from './ai.js';
 import { ALIGNMENTS, GOD_TERRAINS, ACTIONS, BIOMES, RELIEF, UNCLAIMED_EFFECTS, LEGEND_KINDS, DOMAIN_INFO } from './data.js';
 import { renderMap, describeHex } from './map.js';
 import { hexLabel } from './world.js';
@@ -10,7 +11,7 @@ const KEY = 'godstein-save-v1';
 const app = document.getElementById('app');
 const live = document.getElementById('live');
 let g = null;
-const ui = { selected: null, cursor: null, curtain: true, timer: null, zoom: 100, previews: {}, msg: '', confirmNew: false };
+const ui = { selected: null, cursor: null, curtain: true, timer: null, zoom: 100, previews: {}, msg: '', dip: '', confirmNew: false };
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch]);
 const god = (id) => esc(G.godName(g, id));
@@ -47,6 +48,8 @@ function render() {
 function renderLobby() {
   const saved = loadSaved();
   const n = +(app.dataset.players || 4);
+  const solo = (app.dataset.mode || 'solo') === 'solo';
+  const ais = +(app.dataset.ais || 3);
   app.innerHTML = `
   <section class="card narrow">
     <h1>Godstein</h1>
@@ -54,26 +57,33 @@ function renderLobby() {
     ${validSave(saved) ? `<p><button id="resume" class="primary">Resume saved game${saved.round ? ` (round ${saved.round})` : ''}</button></p>` : ''}
     <form id="lobby">
       <h2>New game</h2>
-      <label>Players <select id="count">${[3, 4, 5, 6].map((k) => `<option ${k === n ? 'selected' : ''}>${k}</option>`).join('')}</select></label>
+      <label>Mode <select id="mode"><option value="solo" ${solo ? 'selected' : ''}>Solo: you against AI gods</option><option value="group" ${solo ? '' : 'selected'}>Group: pass one device around</option></select></label>
+      ${solo ? `<div class="row"><label>Your name <input name="p0" required maxlength="24" value="${esc(app.dataset.p0 || '')}" autocomplete="off"></label>
+        <label>AI gods <select id="ais">${[2, 3, 4, 5].map((k) => `<option ${k === ais ? 'selected' : ''}>${k}</option>`).join('')}</select></label></div>
+        <p class="hint">Each AI god draws its domains in secret and plays a strategy set by them. The game settles every roll and clash for you.</p>`
+      : `<label>Players <select id="count">${[3, 4, 5, 6].map((k) => `<option ${k === n ? 'selected' : ''}>${k}</option>`).join('')}</select></label>
       <fieldset class="names"><legend>Player names</legend>
         ${[...Array(n)].map((_, k) => `<label>Player ${k + 1} <input name="p${k}" required maxlength="24" value="${esc(app.dataset[`p${k}`] || '')}" autocomplete="off"></label>`).join('')}
-      </fieldset>
+      </fieldset>`}
       <div class="row">
         <label>Rounds <select name="rounds">${[8, 9, 10].map((k) => `<option>${k}</option>`).join('')}</select></label>
         <label>Diplomacy (min) <input name="dip" type="number" min="1" max="30" value="5"></label>
         <label>Planning (min) <input name="plan" type="number" min="1" max="30" value="3"></label>
       </div>
-      <p class="hint">This first version is hot-seat: pass one device around the table. Each player's cards and orders stay hidden behind a "pass the device" screen.</p>
+      <label class="check"><input type="checkbox" name="skip"> Skip timers (for quick testing)</label>
+      ${solo ? '' : '<p class="hint">Hot-seat: pass one device around the table. Each player\'s cards and orders stay hidden behind a "pass the device" screen.</p>'}
       <button class="primary">Start the domain draft</button>
     </form>
     <p class="loadrow"><label class="filebtn">Load a saved game file <input type="file" id="loadfile" class="sr-only" accept=".json,application/json"></label></p>
     ${ui.msg ? `<p class="error" role="alert">${esc(ui.msg)}</p>` : ''}
   </section>`;
-  document.getElementById('count').onchange = (e) => {
+  const keep = (key) => (e) => {
     for (const inp of app.querySelectorAll('input[name^=p]')) app.dataset[inp.name] = inp.value;
-    app.dataset.players = e.target.value;
+    app.dataset[key] = e.target.value;
     render();
   };
+  document.getElementById('mode').onchange = keep('mode');
+  for (const [id, key] of [['count', 'players'], ['ais', 'ais']]) { const el = document.getElementById(id); if (el) el.onchange = keep(key); }
   document.getElementById('resume')?.addEventListener('click', () => { g = saved; ui.curtain = true; render(); });
   document.getElementById('loadfile').onchange = async (e) => {
     try {
@@ -85,14 +95,16 @@ function renderLobby() {
   document.getElementById('lobby').onsubmit = (e) => {
     e.preventDefault();
     const f = new FormData(e.target);
-    const names = [...Array(n)].map((_, k) => f.get(`p${k}`).trim());
-    g = G.newGame({ names, rounds: +f.get('rounds'), diplomacyMin: +f.get('dip'), planningMin: +f.get('plan'), seed: randomSeed() });
+    const names = [...Array(solo ? 1 : n)].map((_, k) => f.get(`p${k}`).trim());
+    g = G.newGame({ names, ais: solo ? ais : 0, rounds: +f.get('rounds'), diplomacyMin: +f.get('dip'), planningMin: +f.get('plan'), skipTimers: !!f.get('skip'), seed: randomSeed() });
+    if (solo) AI.setupAis(g);
     ui.curtain = true; ui.msg = '';
     render();
   };
 }
 
 function curtain(name, what, onGo) {
+  if (g.solo) { ui.curtain = false; return onGo(); } // nobody to hide from
   app.innerHTML = `<section class="card narrow curtain">
     <h1 class="screen">Pass the device to ${esc(name)}</h1><p>Everyone else, look away. ${what}</p>
     <button class="primary" id="go">I'm ${esc(name)}: show me</button></section>`;
@@ -135,7 +147,7 @@ function renderDraft() {
     for (const k of ['godName', 'alignment', 'followers', 'artifact', 'strong', 'weak', 'lore']) p[k] = String(f.get(k)).trim();
     g.draftIndex++;
     ui.curtain = true;
-    if (g.draftIndex >= g.players.length) G.finishDraft(g);
+    AI.skipAiDraft(g);
     render();
   };
 }
@@ -153,16 +165,19 @@ function renderMaps() {
     <ul class="unclaimed">${g.unclaimed.map((d) => `<li><strong>${esc(d)}</strong>${UNCLAIMED_EFFECTS[d] ? `: ${esc(UNCLAIMED_EFFECTS[d])}` : ': an empty throne any god may claim.'}</li>`).join('')}</ul>
     ${g.unclaimed.includes('Time') ? `<p><strong>Time is unclaimed:</strong> this Age of Gods lasts ${g.rounds} rounds.</p>` : ''}
     <h3>Choose a world</h3>
-    <p>${picker ? `${esc(picker.name)} holds Nature and picks the map.` : 'No one holds Nature: vote, then click the winner.'}
+    <p>${picker?.ai ? `${esc(picker.godName)} holds Nature and has chosen a world. <button class="primary" id="aipick">See the chosen world</button>`
+      : picker ? `${esc(picker.name)} holds Nature and picks the map.` : g.solo ? 'No god holds Nature: click the world you want.' : 'No one holds Nature: vote, then click the winner.'}
       ${nat.length ? ` Held natural domains (${nat.map(esc).join(', ')}) have pushed the terrain.` : ''}</p>
     <div class="maps">${g.mapSeeds.map((s, k) => `<figure><button class="mapbtn" data-seed="${esc(s)}" aria-labelledby="cap${k}">${renderMap(prev(s))}</button>
       <figcaption id="cap${k}">Choose world ${k + 1} · seed ${esc(s)}</figcaption></figure>`).join('')}</div>
     <p class="row"><button id="reroll">Roll 3 new worlds</button>
       <label>Or replay a seed <input id="seed" maxlength="40"></label><button id="useseed">Use seed</button></p>
   </section>`;
-  for (const b of app.querySelectorAll('.mapbtn')) b.onclick = () => { G.chooseMap(g, b.dataset.seed); ui.previews = {}; render(); };
+  const choose = (seed) => { G.chooseMap(g, seed); AI.afterPhase(g); ui.previews = {}; render(); };
+  document.getElementById('aipick')?.addEventListener('click', () => choose(AI.pickMap(g, picker)));
+  for (const b of app.querySelectorAll('.mapbtn')) b.onclick = () => { if (!picker?.ai) choose(b.dataset.seed); };
   document.getElementById('reroll').onclick = () => { g.mapSeeds = [1, 2, 3].map(() => randomSeed()); render(); };
-  document.getElementById('useseed').onclick = () => { const s = document.getElementById('seed').value.trim(); if (s) { G.chooseMap(g, s); render(); } };
+  document.getElementById('useseed').onclick = () => { const s = document.getElementById('seed').value.trim(); if (s && !picker?.ai) choose(s); };
 }
 
 // ---------- Main game ----------
@@ -199,7 +214,7 @@ function bindMap(onSelect) {
 function renderPlay() {
   const planning = g.phase === 'planning';
   const pid = g.planIndex;
-  if (planning && ui.curtain) return curtain(g.players[pid].name, 'Plan your orders in secret.', () => { startTimer(g.planningMin); render(); });
+  if (planning && ui.curtain) return curtain(g.players[pid].name, 'Plan your orders in secret.', () => { if (!g.skipTimers) startTimer(g.planningMin); render(); });
   const marked = planning ? new Set(G.ordersFor(g, pid).map((o) => o.hex)) : new Set();
   const era = G.era(g);
   app.innerHTML = `<div class="game">
@@ -240,8 +255,9 @@ function phasePanel() {
         <button class="primary" data-next>Begin diplomacy</button>`;
     }
     case 'diplomacy':
+      if (g.solo) return soloDiplomacy();
       return `<h2>Diplomacy</h2><p>Talk openly. Take private side talks to the Betrayal Garden. Promises aren't binding.</p>
-        <p><button id="starttimer">Start ${g.diplomacyMin}-minute timer</button></p>
+        ${g.skipTimers ? '' : `<p><button id="starttimer">Start ${g.diplomacyMin}-minute timer</button></p>`}
         <button class="primary" data-next>End diplomacy: start planning</button>`;
     case 'planning': return planningPanel();
     case 'execution': {
@@ -259,6 +275,24 @@ function phasePanel() {
         <button class="primary" data-next>${g.round >= g.rounds ? 'End the Age of Gods' : `Begin round ${g.round + 1}`}</button>`;
   }
   return '';
+}
+
+function soloDiplomacy() {
+  const me = g.players.find((p) => !p.ai).id;
+  const mood = { friendly: 'seems friendly', neutral: 'is wary of you', rival: 'is hostile' };
+  const row = (a) => {
+    const offer = (g.offers || []).some((o) => o.from === a.id);
+    const act = G.hasPact(g, me, a.id) ? '<em>pact sworn</em>'
+      : offer ? `<button data-accept="${a.id}">Accept their pact offer</button>`
+      : (g.asked || []).includes(a.id) ? '<span class="hint">refused this round</span>'
+      : `<button data-pact="${a.id}">Propose a pact</button>`;
+    return `<li>${chip(a)} <strong>${god(a.id)}</strong> ${mood[AI.stance(g, a.id, me)]}. ${act}</li>`;
+  };
+  return `<h2>Diplomacy</h2><p>The AI gods' domains are hidden. Their mood toward you is the only clue.</p>
+    <ul class="pacts">${g.players.filter((p) => p.ai).map(row).join('')}</ul>
+    ${ui.dip ? `<p role="status">${esc(ui.dip)}</p>` : ''}
+    <p class="hint">In a pact, neither god attacks the other. Some gods always keep their word; some break it when it suits them. Breaking one yourself makes enemies.</p>
+    <button class="primary" data-next>End diplomacy: start planning</button>`;
 }
 
 function planningPanel() {
@@ -285,18 +319,33 @@ function planningPanel() {
       <p class="error" id="err" role="alert"></p>
       <button>Add order</button>
     </form>`}
-    <p class="row"><button class="primary" data-next>Submit orders${pid < g.players.length - 1 ? ` and pass to ${esc(g.players[pid + 1].name)}` : ''}</button></p>`;
+    <p class="row"><button class="primary" data-next>Submit orders${pid < g.players.length - 1 && !g.players[pid + 1].ai ? ` and pass to ${esc(g.players[pid + 1].name)}` : ''}</button>
+      ${g.solo && !orders.length ? '<button id="autoplan" title="Uses the same rules as the AI gods, from your domains">Let the AI plan for me</button>' : ''}</p>`;
 }
 
 function bindPhase() {
   for (const b of app.querySelectorAll('[data-next]')) b.onclick = () => {
     const was = g.phase;
-    G.nextPhase(g);
+    AI.advance(g);
+    ui.dip = '';
     if (was === 'planning') { ui.curtain = true; ui.selected = null; ui.cursor = null; }
     stopTimer();
     render();
   };
   document.getElementById('starttimer')?.addEventListener('click', () => startTimer(g.diplomacyMin));
+  document.getElementById('autoplan')?.addEventListener('click', () => { AI.planTurn(g, g.planIndex); render(); });
+  const me = g.players.find((p) => !p.ai)?.id;
+  for (const b of app.querySelectorAll('[data-pact]')) b.onclick = () => {
+    const r = AI.proposePact(g, me, +b.dataset.pact);
+    ui.dip = `${G.godName(g, +b.dataset.pact)} ${r.accepted ? 'accepts' : 'refuses'} (rolled ${r.roll}${r.mod ? `, ${r.mod > 0 ? '+' : ''}${r.mod}` : ''}; 8 or more accepts).`;
+    render();
+  };
+  for (const b of app.querySelectorAll('[data-accept]')) b.onclick = () => {
+    G.makePact(g, +b.dataset.accept, me);
+    g.offers = g.offers.filter((o) => o.from !== +b.dataset.accept);
+    ui.dip = `You swear a pact with ${G.godName(g, +b.dataset.accept)}.`;
+    render();
+  };
   const settled = (c) => say(`${hexLabel(g.world, c.hex)}: ${c.rolls ? `rolls ${c.rolls.map((r) => `${G.godName(g, r.p)} ${r.roll}`).join(', ')}. ` : ''}${c.winner === 'all' ? 'All orders stand' : `${G.godName(g, c.winner)} prevails`}.`);
   for (const b of app.querySelectorAll('[data-roll]')) b.onclick = () => { const c = g.clashes[+b.dataset.roll]; G.rollOff(g, c); render(); settled(c); };
   for (const b of app.querySelectorAll('[data-win]')) b.onclick = () => { const [k, w] = b.dataset.win.split(':'); g.clashes[+k].winner = w === 'all' ? 'all' : +w; render(); settled(g.clashes[+k]); };
