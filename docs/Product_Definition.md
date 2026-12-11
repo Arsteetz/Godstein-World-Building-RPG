@@ -210,7 +210,7 @@ Every unclaimed domain is also an **empty throne**. A god can hold up to **3 dom
 - **Slay a would-be god:** the "Godlike Being" event raises a dragon or kraken that reaches for an empty throne. Gods can attack it together (defense d6 + 4). If it falls within 2 rounds, the god with the strongest roll takes the domain. Otherwise it ascends: the domain counts as held, and only the god who slays it (now defense d6 + 6) can take it.
 - **Ascension rite:** a god spends its whole turn (3 actions) in one of its settlements that holds two of its artifacts or a living legend, and reaches for an unclaimed domain whose throne isn't on the map. The gods above answer on a 4+ (d6); otherwise the turn is spent for nothing.
 
-A claimed domain gives its passive and action at once, ends its unclaimed effect. It is worth no Divine Power by itself: its worth is what its passive and action earn. A god that already holds 3 domains and takes a throne gains 3 Divine Power instead.
+A claimed domain gives its passive and action at once, ends its unclaimed effect. It is worth no Divine Power by itself: its worth is what its passive and action earn. A god that already holds 3 domains and takes a throne gains 1 Divine Power instead, and the throne vanishes to a hidden spot elsewhere on the map, to be found and claimed again.
 
 ### Domain reference
 

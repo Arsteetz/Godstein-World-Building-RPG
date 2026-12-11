@@ -326,7 +326,6 @@ export function checkOrder(g, pid, type, hex) {
     case 'claim': {
       const f = cell.feature;
       if (f?.type !== 'throne' || (f.hidden && !p.known.includes(hex))) return 'There is no known empty throne here.';
-      if (p.domains.length >= MAX_DOMAINS) return `A god can hold at most ${MAX_DOMAINS} domains.`;
       if (!nearOwn(g, pid, hex, 1)) return 'You need a settlement on or next to the throne.';
       break;
     }
@@ -634,8 +633,9 @@ function resolveOrder(g, o, out, rng) {
       break;
     case 'claim':
       if (cell.feature?.type !== 'throne') { out(`${name} reaches for a throne at ${at}, but it is gone.`); break; }
-      claimDomain(g, o.pid, cell.feature.domain, out, `at ${at}`);
-      cell.feature = null;
+      const f = cell.feature;
+      cell.feature = null; // cleared first, so a throne that flees can't land back here
+      claimDomain(g, o.pid, f.domain, out, `at ${at}`, rng);
       break;
     case 'ascend': {
       const opts = riteDomains(g);
@@ -643,7 +643,7 @@ function resolveOrder(g, o, out, rng) {
       if (!d || p.domains.length >= MAX_DOMAINS) { out(`${name}'s ascension rite in ${s.name} finds no throne to climb.`); break; }
       const roll = rng.die(6), need = RITE_ROLL - (wonderNear(g, o.pid, 'Mountain at the Center of the World', o.hex, 2) ? 1 : 0);
       if (roll < need) { out(`${name}'s ascension rite in ${s.name} goes unanswered (rolled ${roll}; it needs ${need}+).`, 'throne'); break; }
-      claimDomain(g, o.pid, d, out, `through an ascension rite in ${s.name}`);
+      claimDomain(g, o.pid, d, out, `through an ascension rite in ${s.name}`, rng);
       break;
     }
     case 'court': {
@@ -849,7 +849,7 @@ export function previewOrder(g, pid, type, hex, detail = '') {
   try {
     const cell = h.world.cells[hex];
     if (type === 'attack' || type === 'warhost') {
-      if (isBeast(cell)) beastFalls(h, hex, [{ pid, v: 99 }], none, '');
+      if (isBeast(cell)) beastFalls(h, hex, [{ pid, v: 99 }], none, '', rng);
       else if (cell.settlement && cell.settlement.god !== pid) { tally(h, pid, 'conquered'); if (cell.settlement.god !== null) { h.players[pid].favor++; h.players[cell.settlement.god].favor--; } cell.settlement.fort = 0; transfer(h, hex, pid); }
     } else if (['corrupt', 'steal'].includes(type)) {
       if (type === 'corrupt') transfer(h, hex, pid); else stealArtifact(h, hex, pid, none, '');
@@ -884,10 +884,17 @@ function splitDetail(detail, g, pid) {
   return [effect, (rest.length ? rest.join('|') : a).trim(), type];
 }
 
-function claimDomain(g, pid, d, out, how) {
+// A god already at MAX_DOMAINS gains 1 Divine Power instead, and the throne flees to a hidden spot elsewhere to be found again.
+function claimDomain(g, pid, d, out, how, rng) {
   const p = g.players[pid];
   if (p.domains.includes(d)) return;
-  if (p.domains.length >= MAX_DOMAINS) { p.favor += 3; out(`${godName(g, pid)} already holds ${MAX_DOMAINS} domains; the throne of ${d} gives 3 Divine Power instead.`, 'throne'); return; }
+  if (p.domains.length >= MAX_DOMAINS) {
+    p.favor += 1;
+    const spot = rng.pick(g.world.cells.filter((c) => isLand(c) && !c.feature && !c.settlement && c.relief !== 'mountains'));
+    if (spot) spot.feature = { type: 'throne', domain: d, hidden: true };
+    out(`${godName(g, pid)} already holds ${MAX_DOMAINS} domains; the throne of ${d} gives 1 Divine Power and ${spot ? 'vanishes, to be found again somewhere else' : 'crumbles'}.`, 'throne');
+    return;
+  }
   p.domains.push(d);
   g.unclaimed = g.unclaimed.filter((x) => x !== d);
   out(`${godName(g, pid)} claims the empty throne of ${d} ${how}! Its power is theirs, and its absence no longer shapes the world.`, 'throne');
@@ -1107,7 +1114,7 @@ function fightBeast(g, hex, list, out, rng) {
   const def = rng.die(6) + beastDefense(f);
   const together = list.length > 1 ? ' together' : '';
   const v = (one, many) => (list.length > 1 ? many : one);
-  if (total > def) beastFalls(g, hex, rolls, out, `${who}${together} ${v('strikes', 'strike')} ${f.name} (${total} vs ${def})`);
+  if (total > def) beastFalls(g, hex, rolls, out, `${who}${together} ${v('strikes', 'strike')} ${f.name} (${total} vs ${def})`, rng);
   else if (f.type === 'evil') {
     const was = f.threat;
     f.threat = Math.max(1, f.threat - Math.ceil(strength / 2));
@@ -1117,7 +1124,7 @@ function fightBeast(g, hex, list, out, rng) {
 
 const beastDefense = (f) => (f.type === 'evil' ? 2 + f.threat : f.type === 'pretender' ? (f.ascended ? 6 : 4) : f.type === 'power' ? POWER_FAVOR.defense : f.type === 'rift' ? 3 : 2);
 
-function beastFalls(g, hex, rolls, out, text) {
+function beastFalls(g, hex, rolls, out, text, rng) {
   const w = g.world;
   const cell = w.cells[hex];
   const f = cell.feature;
@@ -1133,7 +1140,7 @@ function beastFalls(g, hex, rolls, out, text) {
     const best = rolls.slice().sort((a, b) => b.v - a.v)[0].pid;
     cell.feature = null;
     out(`${text} and ${rolls.length > 1 ? 'slay' : 'slays'} the would-be god!`, 'throne');
-    if (f.domain) claimDomain(g, best, f.domain, out, `by slaying ${f.name}`);
+    if (f.domain) claimDomain(g, best, f.domain, out, `by slaying ${f.name}`, rng);
   } else if (f.type === 'power') {
     slayPower(g, cell, rolls, out, text);
   } else {
@@ -1355,7 +1362,7 @@ function legendsAct(g, out, rng) {
       if (foe) {
         const v = rng.die(6) + 3 + (has(g, l.god, 'Light') ? 2 : 0) + 2 * relicPower(g, l.god, 'weapon', l.hex, 0);
         const def = rng.die(6) + beastDefense(foe.feature);
-        if (v > def) beastFalls(g, foe.i, [{ pid: l.god, v }], out, `The hero ${l.name} rides out against ${foe.feature.name} (${v} vs ${def})`);
+        if (v > def) beastFalls(g, foe.i, [{ pid: l.god, v }], out, `The hero ${l.name} rides out against ${foe.feature.name} (${v} vs ${def})`, rng);
         else if (foe.feature.type === 'evil') { foe.feature.threat = Math.max(1, foe.feature.threat - 1); out(`The hero ${l.name} fights ${foe.feature.name} (${v} vs ${def}) and wounds it (threat ${foe.feature.threat}).`, 'legend'); }
         else out(`The hero ${l.name} fights ${foe.feature.name} (${v} vs ${def}) and barely escapes.`, 'legend');
       } else { s.fort++; out(`The hero ${l.name} trains the levies of ${s.name} (+1 wall).`, 'legend'); }
@@ -1850,7 +1857,7 @@ function powersAct(g, out, rng) {
       const foe = w.cells.filter((x) => x !== c && isBeast(x) && distance(w, x.i, c.i) <= 4).sort((a, b) => distance(w, a.i, c.i) - distance(w, b.i, c.i))[0];
       if (foe) {
         const v = rng.die(6) + 3, def = rng.die(6) + beastDefense(foe.feature);
-        if (v > def) beastFalls(g, foe.i, [{ pid: f.patron, v }], out, `${cap(f.name)} fights ${foe.feature.name} for ${godName(g, f.patron)} (${v} vs ${def})`);
+        if (v > def) beastFalls(g, foe.i, [{ pid: f.patron, v }], out, `${cap(f.name)} fights ${foe.feature.name} for ${godName(g, f.patron)} (${v} vs ${def})`, rng);
         else out(`${cap(f.name)} fights ${foe.feature.name} (${v} vs ${def}) and is thrown back.`, 'power');
       }
     }

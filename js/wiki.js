@@ -111,7 +111,7 @@ export function wikiSections() {
       ...['monster', 'rift', 'volcano', 'chasm'].map((t) => entry(FEATURE[t][2], p(FEATURE_NOTE[t]), { svg: feat(t) })),
     ] },
     { id: 'thrones', title: 'Thrones', entries: [
-      entry(FEATURE.throne[2], p(`${FEATURE_NOTE.throne}. A god holds at most ${MAX_DOMAINS} domains; a throne past that gives Divine Power instead.`), { svg: feat('throne') }),
+      entry(FEATURE.throne[2], p(`${FEATURE_NOTE.throne}. A god holds at most ${MAX_DOMAINS} domains; a throne past that gives 1 Divine Power and vanishes, hidden somewhere else on the map to be found again.`), { svg: feat('throne') }),
       entry(ACTIONS.claim.name, p(ACTIONS.claim.help)),
       entry(ACTIONS.ascend.name, p(ACTIONS.ascend.help)),
       entry(FEATURE.pretender[2], p(FEATURE_NOTE.pretender), { svg: feat('pretender') }),
