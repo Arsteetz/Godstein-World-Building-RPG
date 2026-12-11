@@ -440,9 +440,23 @@ export const WONDER_LORE = {
 };
 
 export const ANCIENT_ARTIFACTS = ['the Shattered Crown', 'the Ninth Key', 'a Starmetal Blade', 'the Drowned Bell', 'the Mirror of Ages',
-  'the Ember Chalice', 'a Precursor Lens', 'the Silent Horn'];
+  'the Ember Chalice', 'a Precursor Lens', 'the Silent Horn',
+  // From the Forgotten Realms books. Each ends in a noun that sets its relic type (see RELIC_TYPES).
+  'the Crown of Horns', 'the Wyrmskull Throne', 'the Korolnor Scepter', 'the Ring of Winter', 'the Circlet of Madness', 'the Throne of the Coronal',
+  'the Warhost Horn', 'the Horn of Valhalla', 'the Drum of Panic', 'the Bell of the Depths', 'the Sunglade Lyre',
+  'a Chardalyn Blade', 'the Sword of Determination', 'a Sunforged Blade', 'the Dagger of Blindsight', 'the Winter Lord\'s Axe', 'the Stormking\'s Spear', 'the Hillking\'s Hammer',
+  'the Shield of Missile Attraction', 'the Mantle of Eyes', 'the Dusk Aegis', 'the Cloak of the Bat',
+  'the Tome of the Dragon', 'the Tablet of Fate', 'the Black Crystal Tablet', 'the Elder Rune Scroll', 'the Alcaith Grimoire',
+  'the Cauldron of Floods', 'the Chalice of Angel\'s Blood', 'the Flask of the Dawn Titan', 'the Phylactery Urn', 'the Moonwell Cup',
+  'the Staff of Flowers', 'the Rod of Rulership', 'the Harrow Rod', 'the Staff of the First Magus',
+  'the Orb of Damara', 'the Weeping Orb', 'the Eye of the Oracle', 'the Moonfall Tear', 'the Calimemnon Crystal', 'the Pearl of Dread', 'the Gem of Brightness', 'the Heart of the Mythal',
+  'the Mask of Orlgaun', 'the Idol of Scrap and Wire', 'the Weeping Idol', 'the Lantern of Honesty', 'the Mirror of Life Trapping', 'the Lantern of Nightfall',
+  'the Gate Key', 'the Seal of Barriers', 'the Wyrm Rune Key', 'the Gavel Seal of Friendship', 'the Compass of the Wandering Isles'];
 
-export const ANCIENT_EVILS = ['the Hollow King', 'the Worm Beneath', 'the Pale Choir', 'the Hunger in the Ice', 'the Ash Leviathan'];
+export const ANCIENT_EVILS = ['the Hollow King', 'the Worm Beneath', 'the Pale Choir', 'the Hunger in the Ice', 'the Ash Leviathan',
+  // From the Forgotten Realms books. More are in docs/Lore_Ideas.md: seeded tests shift with this list's length, so it is held at 15.
+  'the Rusting', 'the Bone Titan', 'the Three Who Died', 'the White Worm', 'the Rime Queen',
+  'the Rotting War', 'the Five-Headed Queen', 'the Doom of the Sands', 'the Kraken Society', 'the Fire Primordial'];
 
 // target: what the hex must hold (checked in game.js checkOrder). domain: only a god holding it may take the action.
 export const ACTIONS = {
@@ -498,7 +512,20 @@ export const LEGEND_ROUNDS = 3;
 
 export const LEGEND_KINDS = ['hero', 'builder', 'prophet', 'archmage', 'tyrant', 'sage', 'merchant', 'explorer'];
 export const LEGEND_NAMES = ['Aldric', 'Sefa', 'Morn', 'Ilya', 'Tamsin', 'Garrow', 'Odile', 'Rusk', 'Ysolde', 'Barnabus', 'Quill', 'Hesper', 'Corin', 'Mab', 'Thane', 'Wren',
-  'Brisa', 'Caddoc', 'Delphine', 'Edric', 'Fenna', 'Gideon', 'Halvard', 'Isolde', 'Jory', 'Kestrel', 'Lucan', 'Maren', 'Nessa', 'Orrin', 'Perrin', 'Rhoswen'];
+  'Brisa', 'Caddoc', 'Delphine', 'Edric', 'Fenna', 'Gideon', 'Halvard', 'Isolde', 'Jory', 'Kestrel', 'Lucan', 'Maren', 'Nessa', 'Orrin', 'Perrin', 'Rhoswen',
+  // From the Forgotten Realms books (some invented in their spirit).
+  'Songal', 'Zengel', 'Saif', 'Calim', 'Memnon', 'Kendrick', 'Derid', 'Tristan', 'Araithe', 'Ulder', 'Dillar', 'Brevek', 'Karas', 'Manshoon',
+  'Valindra', 'Akar', 'Lac', 'Eltargrim', 'Fjuran', 'Isarr', 'Duvessa', 'Echomorne', 'Sigora', 'Povari', 'Sizarak', 'Thulra', 'Kestra', 'Algar',
+  'Mardon', 'Wendi', 'Folavani', 'Taydan', 'Shireen', 'Rendel', 'Raedra', 'Eldenser', 'Saerwyn', 'Mangan', 'Orrusk', 'Bruenor', 'Vajra', 'Jarant',
+  'Hoch', 'Bryam', 'Jhesiyra', 'Durnan', 'Obaya', 'Wakanga', 'Esvele', 'Kressando', 'Jalester', 'Joroth', 'Helion', 'Wylynd', 'Wyllow', 'Yinark',
+  'Muiral', 'Sylkress', 'Melith', 'Shunn', 'Nadia', 'Lurkana', 'Dumara', 'Drivvin', 'Erelal', 'Tendra', 'Mateen', 'Keresta', 'Fazrian', 'Valtagar',
+  'Aximus', 'Xerrion', 'Dezmyr', 'Zalthar', 'Arandraya', 'Maelweene', 'Arcturia', 'Serakath', 'Fzoul', 'Ashemmi', 'Riviar', 'Velya', 'Jotan', 'Asbarode',
+  'Cheiromara', 'Mortvenandi', 'Emiko', 'Meiristeena', 'Osklyn', 'Malanxa', 'Warl', 'Varkenbrand', 'Varalla', 'Endarakh', 'Gharraug', 'Athlogh', 'Roldrym', 'Harristor',
+  'Alsen', 'Harlshoon', 'Calkontor', 'Sememmon', 'Quillathe', 'Brottor', 'Euphemia', 'Maurandyr', 'Callie', 'Enialis', 'Mogor', 'Jayde', 'Andegor', 'Kaladan',
+  'Shabaka', 'Valmarath', 'Harshnag', 'Serissa', 'Mirran', 'Nym', 'Neri', 'Uthor', 'Guh', 'Kayalithica', 'Storvald', 'Zalto', 'Sansuri', 'Nirva',
+  'Blagothkus', 'Gunvald', 'Wolvig', 'Stellok', 'Tysis', 'Wormblod', 'Vaasha', 'Lifferlas', 'Linene', 'Yarvik', 'Ossa', 'Brannoch', 'Ilsabet', 'Haldis',
+  'Okoro', 'Ibrahet', 'Yseult', 'Kezmar', 'Anhuret', 'Sosselu', 'Thandrell', 'Ufemi', 'Zahrabet', 'Orik', 'Mirelle', 'Jorund', 'Vessarine', 'Telemnar',
+  'Nasreen', 'Gwyddan'];
 
 // ---------- Mortal agency (PD section 5): what peoples do on their own each round. Effects live in game.js (mortalsAct). ----------
 // domains and traits make a people more likely to raise a building; legend is the kind of legend that may rise from it unbidden.
@@ -623,5 +650,20 @@ export const RIVAL_PAIRS = [['Light', 'Darkness'], ['Light', 'Infernal'], ['Ligh
 export const PACT_KEEPERS = ['Order', 'Peace'];
 export const PACT_BREAKERS = { Trickery: 5, Infernal: 5, Chaos: 4, Blood: 5 };
 
-export const AI_GOD_NAMES = ['Vaelith', 'Orsk', 'Mirrade', 'Tolvan', 'Seshet', 'Kauros', 'Ilmara', 'Brann', 'Zephine', 'Hadrel', 'Nyxa', 'Corvane'];
-export const AI_EPITHETS = ['the Unseen', 'the Old', 'of the Long Road', 'the Bright-Eyed', 'Who Waits', 'the Many-Handed', 'of Salt and Ash', 'the Quiet', 'the Deep', 'of the First Fire', 'the Patient', 'the Hungry'];
+export const AI_GOD_NAMES = ['Vaelith', 'Orsk', 'Mirrade', 'Tolvan', 'Seshet', 'Kauros', 'Ilmara', 'Brann', 'Zephine', 'Hadrel', 'Nyxa', 'Corvane',
+  'Aurvane', 'Belmora', 'Calthus', 'Daravel', 'Eskarin', 'Fyrella', 'Gorvath', 'Halcyra', 'Isenmar', 'Jorvaska', 'Keshari', 'Lunthe',
+  'Morwenn', 'Naxarin', 'Ostrava', 'Pyrrhane', 'Qelara', 'Rhovan', 'Sylvane', 'Ulmeth', 'Vorrel', 'Wyndra', 'Xandrel', 'Yselle',
+  'Zorath', 'Ashkavar', 'Bryndolf', 'Cassivane', 'Drovenna', 'Elbrecht', 'Fenmora', 'Galdris', 'Harvethe', 'Ixmara', 'Jedrun', 'Kolvane',
+  'Lirael', 'Morrigath', 'Nethrin', 'Orvane', 'Phelor', 'Quorin', 'Rasmeth', 'Sevrin', 'Tavorra', 'Uldane', 'Valkrae', 'Wenhaldt',
+  'Yrsolde', 'Zhaelos'];
+export const AI_EPITHETS = ['the Unseen', 'the Old', 'of the Long Road', 'the Bright-Eyed', 'Who Waits', 'the Many-Handed', 'of Salt and Ash', 'the Quiet', 'the Deep', 'of the First Fire', 'the Patient', 'the Hungry',
+  // Original titles in the spirit of the Forgotten Realms books (none are a book god's own title).
+  'the Winter-Veiled', 'Who Hides the Sun', 'the Bone-Crowned', 'Who Waits Below', 'of the Rusting Tide', 'Who Counts Teeth', 'of Broken Mirrors', 'the Unremembered',
+  'the Moon-Tearful', 'Who Keeps the Horn', 'of the Last Dawn', 'the Clockwork Saint', 'the Silken Hunger', 'the Brass-Hearted', 'Who Drowns Quietly', 'the Many-Eyed',
+  'of the Blood Night', 'the Hollow Crown', 'Who Bargains in Ink', 'the Ever-Watching', 'the Manyfaced', 'Who Lives in Many', 'of the Black Sun',
+  'of Sealed Tongues', 'Who Pays Every Price', 'the Unsleeping', 'the Courteous Knife', 'of the Endless Stair', 'Who Listens in Shadows',
+  'of the Third Harvest', 'Who Counts the Dead', 'of Rusted Iron', 'the Unforgetting', 'of Glass and Rain', 'the Last Lantern', 'Who Keeps the Wall',
+  'of Ten Thousand Doors', 'the Patient Flood', 'Who Gnaws the Dark', 'the Seventh Bell', 'of Borrowed Light', 'Mother of Mists', 'the Unwritten', 'of the Long Winter',
+  'Who Walks Behind', 'the Unanswering', 'Who Shattered Order', 'the Tidebound', 'of Salt and Thunder', 'the Hungering', 'Who Wears the Winter',
+  'the Forge-Father', 'of Cinder and Oath', 'the Cloud-Crowned', 'Who Dreams in Stone', 'the Sleeping Titan', 'the Wyrm-Throned', 'of the Drowned Court', 'the Sundered Crown',
+  'the Rimeheart', 'of the Hollow Halls', 'the Seventh Son', 'the Forgetful', 'the Twelve-Eyed'];
