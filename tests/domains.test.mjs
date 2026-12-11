@@ -110,7 +110,7 @@ test('Astral calls down a star; Blood sacrifices tribes; Draconic burns walls', 
   const before = g.players[0].favor;
   resolve(g);
   assert.ok(star.feature?.star);
-  assert.equal(g.players[0].favor - before, 2);
+  assert.equal(g.players[0].favor - before, 1);
   const c = g.world.cells.find((x) => isLand(x) && !x.settlement && !x.feature && distance(g.world, x.i, a.i) === 2);
   town(g, 1, c);
   a.settlement.fort = 3;
