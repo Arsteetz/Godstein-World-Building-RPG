@@ -396,7 +396,7 @@ Chosen peoples exist as tribes or as states, and the web player draws state bord
 
 ### Mythic heroes and legends (as built)
 
-Legendary mortals can rise and reshape the world. A god spends **2 actions** in a hex where its chosen people live to raise one. A legend lives for **3 rounds** (5 for Long-lived peoples), acts at the end of each round, and is worth 3 Divine Power.
+Legendary mortals can rise and reshape the world. A god spends **2 actions** in a hex where its chosen people live to raise one. A legend raised among tribes, away from any settlement, makes its home in the god's nearest settlement, and a god with no settlement can't raise one. A legend lives for **3 rounds** (5 for Long-lived peoples), acts at the end of each round, and is worth 3 Divine Power.
 
 - **Hero:** fights the nearest evil, monster or would-be god within 3 hexes (d6 + 3, +2 for Light), and wounds an evil even when beaten. With no foe near, trains the walls (+1). When a hero dies at home, they leave a blade behind: an artifact with the Ward effect.
 - **Builder:** adds a wall each round and founds a new town next to its home.
@@ -496,6 +496,7 @@ The game is browser-only: there is nothing to install, and it plays in any moder
 - **Hot-seat play:** one device passed around the table, with a "pass the device" screen that hides each player's cards and orders. Solo play against AI gods (section 8).
 - **Illuminated codex look:** parchment and ink, with the map first and the god, orders and round beside it.
 - **Readable map:** territory washes in each god's colour, clear markers for settlements, walls, buildings, cults, artifacts, legends, lairs, evils, thrones, wonders and ruins, a **hover card** that says what is on any hex, and a **map key** of grouped symbol tables with a short meaning for each symbol.
+- **Moon phase:** the round header shows whether it is a full moon (even rounds) or a new moon (odd rounds).
 - **Domain powers in the UI:** hover a domain card, or open "Your powers" while planning, to read a domain's passive and action. The planning screen shows "Your Ambitions" and a preview of what each order would bring.
 - **In-game wiki:** a Wiki button on every screen, mid-game too, opens a searchable guide: how to play, win conditions, actions, domains, races and traits, artifacts, legends, peoples on their own, events, evils and dangers, thrones, wonders and terrain. It is built from the rules tables, so it changes when they do.
 - **Accessible:** playable with a keyboard (arrow keys move over the map, Enter selects), announces hexes to screen readers, uses colour-blind-safe god colours (10, one per god) with a letter for each god, and fits a phone screen.
