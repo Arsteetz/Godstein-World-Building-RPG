@@ -137,3 +137,28 @@ test('old saves load with the new fields filled in', () => {
   assert.ok(g.players.every((p) => Array.isArray(p.traits) && p.favor === 0 && p.people));
   assert.doesNotThrow(() => G.scores(g));
 });
+
+test('a domain action can\'t be stacked on one hex in a round', () => {
+  const g = setup('law', [['Order', 'Peace']]);
+  const home = town(g, 0, flat(g)[0]);
+  G.addOrder(g, 0, 'state', home.i);
+  resolve(g);
+  g.phase = 'planning';
+  assert.equal(G.addOrder(g, 0, 'law', home.i), null);
+  assert.match(G.addOrder(g, 0, 'law', home.i), /already ordered/);
+});
+
+test('an endless age runs past 10 rounds and ends by target, dominance or by hand', () => {
+  const g = G.newGame({ names: ['Ana', 'Bo', 'Cy'], rounds: 0, seed: 'endless' });
+  g.players.forEach((p, k) => { G.keepDomains(g, k, p.hand.slice(0, 2)); p.godName = `God ${p.name}`; });
+  G.finishKeep(g); G.resolveSwap(g); G.finishDraft(g);
+  assert.equal(g.rounds, 0, 'Time unclaimed does not roll a length for an endless age');
+  G.chooseMap(g, g.mapSeeds[0]);
+  while (g.round < 12 && g.stage === 'play') G.nextPhase(g);
+  assert.equal(g.stage, 'play');
+  assert.equal(G.era(g), 'late');
+  assert.equal(G.checkVictory(g), null);
+  G.endAge(g);
+  assert.equal(g.stage, 'end');
+  assert.match(g.winner.text, /most Divine Power/);
+});

@@ -67,7 +67,7 @@ function renderLobby() {
         ${[...Array(n)].map((_, k) => `<label>Player ${k + 1} <input name="p${k}" required maxlength="24" value="${esc(app.dataset[`p${k}`] || '')}" autocomplete="off"></label>`).join('')}
       </fieldset>`}
       <div class="row">
-        <label>Rounds <select name="rounds">${[8, 9, 10].map((k) => `<option>${k}</option>`).join('')}</select></label>
+        <label>Rounds <select name="rounds">${[8, 9, 10].map((k) => `<option>${k}</option>`).join('')}<option value="0">No limit (endless)</option></select></label>
         ${solo ? '' : `<label>Diplomacy (min) <input name="dip" type="number" min="1" max="30" value="5"></label>
         <label>Planning (min) <input name="plan" type="number" min="1" max="30" value="3"></label>`}
       </div>
@@ -234,7 +234,7 @@ function renderMaps() {
     <h3>Unclaimed domains shape the world</h3>
     <ul class="unclaimed">${g.unclaimed.map((d) => `<li><strong>${esc(d)}</strong>: ${esc(UNCLAIMED_EFFECTS[d] || '')}${g.lost.includes(d) ? ' <em>Lost to the world: its throne is hidden on the map.</em>' : ''}</li>`).join('')}</ul>
     <p class="hint">Every unclaimed domain is an empty throne. A god can claim one (up to 3 domains) by finding a hidden throne and settling beside it, by slaying a would-be god that reaches for one, or by an Ascension rite in a settlement holding an artifact or a living legend.</p>
-    ${g.unclaimed.includes('Time') ? `<p><strong>Time is unclaimed:</strong> this Age of Gods lasts ${g.rounds} rounds.</p>` : ''}
+    ${g.unclaimed.includes('Time') && g.rounds ? `<p><strong>Time is unclaimed:</strong> this Age of Gods lasts ${g.rounds} rounds.</p>` : ''}
     <h3>Choose a world</h3>
     <p>${picker?.ai ? `${esc(picker.godName)} holds Nature and has chosen a world. <button class="primary" id="aipick">See the chosen world</button>`
       : picker ? `${esc(picker.name)} holds Nature and picks the map.` : g.solo ? 'No god holds Nature: click the world you want.' : 'No one holds Nature: vote, then click the winner.'}
@@ -317,7 +317,7 @@ function renderPlay() {
     <section class="mapcol" aria-label="World map">${mapPanel({ marked })}
       ${planning ? '' : `<div class="below">${scoreboard()}${chronicle()}</div>`}</section>
     <aside class="side">
-      <header class="card tight roundbar"><h1 class="sr-only">Godstein, round ${g.round}</h1><div><strong>Round ${g.round} of ${g.rounds}</strong> · Years ${G.years(g.round)} · ${era[0].toUpperCase() + era.slice(1)} era
+      <header class="card tight roundbar"><h1 class="sr-only">Godstein, round ${g.round}</h1><div><strong>Round ${g.round}${g.rounds ? ` of ${g.rounds}` : ' (endless)'}</strong> · Years ${G.years(g.round)} · ${era[0].toUpperCase() + era.slice(1)} era
         <span id="timer" class="timer" aria-live="off"></span></div>${phaseTracker()}</header>
       <section class="card phase" id="phase">${phasePanel()}</section>
       <section class="card tight" id="hexinfo" aria-live="polite">${ui.selected === null ? '<p class="hint">Point at a hex to see what is there; click to select it.</p>' : hexCard(ui.selected)}</section>
@@ -368,7 +368,9 @@ function phasePanel() {
     }
     case 'results':
       return `<h2>What happened</h2><ul class="results">${(g.lastResults || []).map((t) => `<li>${esc(t)}</li>`).join('') || '<li>The gods rested.</li>'}</ul>
-        <button class="primary" data-next>${g.round >= g.rounds ? 'End the Age of Gods' : `Begin round ${g.round + 1}`}</button>`;
+        <p class="row"><button class="primary" data-next>${g.rounds && g.round >= g.rounds ? 'End the Age of Gods' : `Begin round ${g.round + 1}`}</button>
+        ${g.rounds ? '' : `<button id="endage">${ui.confirmEnd ? 'Really end it? The most Divine Power wins' : 'End the Age of Gods now'}</button>`}</p>
+        ${g.rounds ? '' : `<p class="hint">Endless age: it goes on until a god rules a quarter of the land, reaches ${G.ENDLESS_TARGET} Divine Power, or you end it.</p>`}`;
   }
   return '';
 }
@@ -436,6 +438,7 @@ function bindPhase() {
     render();
   };
   document.getElementById('starttimer')?.addEventListener('click', () => startTimer(g.diplomacyMin));
+  document.getElementById('endage')?.addEventListener('click', () => { if (!ui.confirmEnd) { ui.confirmEnd = true; return render(); } ui.confirmEnd = false; G.endAge(g); render(); });
   document.getElementById('autoplan')?.addEventListener('click', () => { AI.planTurn(g, g.planIndex); render(); });
   const me = g.players.find((p) => !p.ai)?.id;
   for (const b of app.querySelectorAll('[data-pact]')) b.onclick = () => {
