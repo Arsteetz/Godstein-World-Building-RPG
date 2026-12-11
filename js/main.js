@@ -123,7 +123,7 @@ function runSims(opts) {
   const step = () => {
     const sim = ui.sim;
     if (!sim || sim.opts !== opts) return;
-    for (let k = 0; k < 2 && sim.runs.length < opts.games; k++) sim.runs.push(SIM.runGame({ ...opts, seed: `${opts.seed}-${sim.runs.length + 1}` }));
+    for (let k = 0; k < 1 && sim.runs.length < opts.games; k++) sim.runs.push(SIM.runGame({ ...opts, seed: `${opts.seed}-${sim.runs.length + 1}` }));
     if (sim.runs.length < opts.games) { renderSim(); setTimeout(step, 0); return; }
     sim.summary = SIM.summarize(sim.runs);
     render();
@@ -397,7 +397,7 @@ function renderPlay() {
     <section class="mapcol" aria-label="World map">${mapPanel({ marked })}
       ${planning ? '' : `<div class="below">${scoreboard()}${chronicle()}</div>`}</section>
     <aside class="side">
-      <header class="card tight roundbar"><h1 class="sr-only">Godstein, round ${g.round}</h1><div><strong>Round ${g.round}${g.rounds ? ` of ${g.rounds}` : ' (endless)'}</strong> · Years ${G.years(g.round)} · ${era[0].toUpperCase() + era.slice(1)} era
+      <header class="card tight roundbar"><h1 class="sr-only">Godstein, round ${g.round}</h1><div><strong>Round ${g.round}${g.rounds ? ` of ${g.rounds}` : ' (endless)'}</strong> · Years ${G.years(g.round)} · ${era[0].toUpperCase() + era.slice(1)} era · ${G.fullMoon(g) ? '<span aria-hidden="true">●</span> Full moon' : '<span aria-hidden="true">○</span> New moon'}
         <span id="timer" class="timer" aria-live="off"></span></div>${phaseTracker()}</header>
       <section class="card phase" id="phase">${phasePanel()}</section>
       <section class="card tight" id="hexinfo" aria-live="polite">${ui.selected === null ? '<p class="hint">Point at a hex to see what is there; click to select it.</p>' : hexCard(ui.selected)}</section>
