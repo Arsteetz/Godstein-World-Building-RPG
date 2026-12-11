@@ -1313,12 +1313,25 @@ function swatch(kind, { color = NOGOD, letter = '', type } = {}) {
   return `<svg class="map sw" viewBox="0 0 12 12" width="20" height="20" aria-hidden="true">${body}</svg>`;
 }
 
-// The map key: every marker drawn exactly as on the map.
+// The map key, as grouped tables: every symbol drawn by the same code as the map, so the key can't drift.
+const FEATURE_NOTE = { volcano: 'May erupt', chasm: 'A deep crack in the land', reef: 'Shallows at sea', ruins: 'May hold an ancient artifact',
+  wonder: 'Hidden until a settlement is founded on it', evil: 'Sealed; may awaken', monster: 'Attack to drive it out', rift: 'A tear to other planes',
+  pretender: 'A creature claiming godhood' };
+const sym = (kind, label, note, o = {}) => ({ svg: swatch(kind, { color: NOGOD, ...o }), label, note });
 const MAP_KEY = [
-  ['settlement', 'Settlement (god letter; thicker ring = walls)'], ['capital', 'Capital of a state'], ['tribe', 'Tribe (a people without a town)'],
-  ['state', 'State territory and border'], ['landmark', 'Landmark'], ['mountains', 'Mountains'], ['hills', 'Hills'], ['river', 'River'], ['ley', 'Ley line'],
-  ...Object.entries(FEATURE).map(([type, [, , name]]) => ['feature', name, type]),
-].map(([kind, label, type]) => ({ svg: swatch(kind, { type, letter: kind === 'settlement' || kind === 'capital' ? 'A' : '', color: kind === 'state' ? '#56B4E9' : NOGOD }), label }));
+  { group: 'Peoples and powers', items: [
+    sym('settlement', 'Settlement', 'Letter and colour show its god; a thicker ring means stronger walls', { letter: 'A', color: '#E69F00' }),
+    sym('capital', 'Capital', 'Seat of a state', { letter: 'A', color: '#E69F00' }),
+    sym('tribe', 'Tribe', 'A people with no town yet; colour shows its god', { color: '#E69F00' }),
+    sym('tribe', 'Unclaimed tribe', 'Follows no god'),
+    sym('state', 'State', 'Shaded in its god\'s colour, outlined at the border', { color: '#E69F00' }),
+    sym('landmark', 'Landmark', 'A named place raised by a god')] },
+  { group: 'Land', items: [
+    sym('mountains', 'Mountains', `+${RELIEF.mountains.defense} defense`), sym('hills', 'Hills', `+${RELIEF.hills.defense} defense`),
+    sym('river', 'River', 'Lets desert hexes be settled normally'), sym('ley', 'Ley line', 'A current of magic')] },
+  { group: 'Places and dangers', items: Object.entries(FEATURE).map(([type, [, , name]]) => sym('feature', name, FEATURE_NOTE[type], { type })) },
+  { group: 'Terrain colours', items: Object.values(BIOMES).map((b) => sym('biome', b.name, b.note || (b.water ? 'Water' : ''), { color: b.color })) },
+];
 
 // Everything known about a hex, as structured rows: { title, sub, rows: [{ svg, head, text }] }. Text is plain (escape before use).
 function hexFacts(world, i, { players = [], states = [], artifacts = [], reveal = false } = {}) {
@@ -1630,7 +1643,7 @@ function mapPanel(opts = {}) {
   return `<div class="mapwrap" tabindex="0" id="map" role="application" aria-label="World map. Arrow keys move, Enter selects a hex." aria-describedby="hexinfo">
     <div style="width:${ui.zoom}%">${renderMap(g.world, { players: g.players, states: g.states, selected: ui.selected, cursor: ui.cursor, event: g.phase === 'event' ? g.event?.hex : null, ...opts })}</div></div>
     <div class="maptools"><label>Zoom <input type="range" id="zoom" min="100" max="300" step="25" value="${ui.zoom}"></label>
-    <details class="legend" id="mapkey" ${ui.keyClosed ? '' : 'open'}><summary>Map key</summary><ul class="keygrid">${MAP_KEY.map((k) => `<li>${k.svg}${esc(k.label)}</li>`).join('')}</ul></details></div>
+    <details class="legend" id="mapkey" ${ui.keyClosed ? '' : 'open'}><summary>Map key</summary><div class="keygrid">${MAP_KEY.map((g) => `<table class="keytable"><caption>${esc(g.group)}</caption><thead><tr><th scope="col">Symbol</th><th scope="col">Meaning</th></tr></thead><tbody>${g.items.map((k) => `<tr><td>${k.svg}</td><th scope="row">${esc(k.label)}${k.note ? `<span class="hint">${esc(k.note)}</span>` : ''}</th></tr>`).join('')}</tbody></table>`).join('')}</div></details></div>
     <div class="hextip card tight" id="hextip" hidden></div>`;
 }
 

@@ -186,7 +186,7 @@ function mapPanel(opts = {}) {
   return `<div class="mapwrap" tabindex="0" id="map" role="application" aria-label="World map. Arrow keys move, Enter selects a hex." aria-describedby="hexinfo">
     <div style="width:${ui.zoom}%">${renderMap(g.world, { players: g.players, states: g.states, selected: ui.selected, cursor: ui.cursor, event: g.phase === 'event' ? g.event?.hex : null, ...opts })}</div></div>
     <div class="maptools"><label>Zoom <input type="range" id="zoom" min="100" max="300" step="25" value="${ui.zoom}"></label>
-    <details class="legend" id="mapkey" ${ui.keyClosed ? '' : 'open'}><summary>Map key</summary><ul class="keygrid">${MAP_KEY.map((k) => `<li>${k.svg}${esc(k.label)}</li>`).join('')}</ul></details></div>
+    <details class="legend" id="mapkey" ${ui.keyClosed ? '' : 'open'}><summary>Map key</summary><div class="keygrid">${MAP_KEY.map((g) => `<table class="keytable"><caption>${esc(g.group)}</caption><thead><tr><th scope="col">Symbol</th><th scope="col">Meaning</th></tr></thead><tbody>${g.items.map((k) => `<tr><td>${k.svg}</td><th scope="row">${esc(k.label)}${k.note ? `<span class="hint">${esc(k.note)}</span>` : ''}</th></tr>`).join('')}</tbody></table>`).join('')}</div></details></div>
     <div class="hextip card tight" id="hextip" hidden></div>`;
 }
 
