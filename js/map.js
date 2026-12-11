@@ -1,7 +1,7 @@
 // Renders a world as an SVG string. Pointy-top hexes, odd rows shifted right.
 // Visual layers, bottom to top: biome fill → state territory wash → rivers and ley lines → state borders → relief texture → markers.
 // Every marker is drawn by one function (MARK) so the map, the map key and the hex card all show the same symbol.
-import { BIOMES, RELIEF, ARTIFACT_EFFECTS, PEOPLE_TRAITS, WONDER_TEXT } from './data.js';
+import { BIOMES, RELIEF, ARTIFACT_EFFECTS, ALL_TRAITS, WONDER_TEXT } from './data.js';
 import { hexLabel, neighbors } from './world.js';
 
 const S = 10, HW = Math.sqrt(3) * S;
@@ -162,7 +162,7 @@ export function hexFacts(world, i, { players = [], states = [], artifacts = [], 
 
 const traitText = (world, id) => {
   const t = world.peoples.find((p) => p.id === id)?.traits || [];
-  return t.length ? ` Traits: ${t.map((k) => PEOPLE_TRAITS[k]?.name).filter(Boolean).join(', ')}.` : '';
+  return t.length ? ` Traits: ${t.map((k) => ALL_TRAITS[k]?.name).filter(Boolean).join(', ')}.` : '';
 };
 
 // One-sentence version, for screen readers.

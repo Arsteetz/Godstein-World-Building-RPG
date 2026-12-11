@@ -2,7 +2,7 @@
 import * as G from './game.js';
 import * as AI from './ai.js';
 import { AMBITIONS, AMBITION_POWER, ALIGNMENTS, GOD_TERRAINS, ACTIONS, BIOMES, RELIEF, UNCLAIMED_EFFECTS, LEGEND_KINDS, DOMAIN_INFO, DOMAIN_POWERS, PEOPLE_TRAITS, PEOPLE_TRAIT_COUNT,
-  ARTIFACT_EFFECTS, RACES, choicesFor } from './data.js';
+  ARTIFACT_EFFECTS, RACES, choicesFor, RACE_TRAITS, ALL_TRAITS, raceTrait } from './data.js';
 import { renderMap, describeHex, hexFacts, MAP_KEY } from './map.js';
 import { hexLabel } from './world.js';
 import { toMarkdown, download } from './export.js';
@@ -266,8 +266,9 @@ function renderSheet() {
       <label>Alignment <select name="alignment">${opt(ALIGNMENTS, p.alignment || 'True Neutral')}</select></label>
       <fieldset><legend>Your chosen people</legend>
         <div class="row"><label>Their name <input name="pname" required maxlength="40" value="${esc(p.people?.name || '')}" placeholder="e.g. the Duskens"></label>
-        <label>They are <select name="race">${opt(RACES, p.people?.race || 'Humans')}</select></label></div>
-        <p class="hint">Pick ${PEOPLE_TRAIT_COUNT} traits. Shared traits suit any god; tagged ones come from your domains. They appear where you first settle or spawn a people.</p>
+        <label>They are <select name="race" id="race">${opt(RACES, p.people?.race || 'Humans')}</select></label></div>
+        <p id="racetrait" role="status"></p>
+        <p class="hint">Their race brings its own trait. Pick ${PEOPLE_TRAIT_COUNT} more. Shared traits suit any god; tagged ones come from your domains. They appear where you first settle or spawn a people.</p>
         <div class="picks">${traits.map((t) => `<label class="pick"><input type="checkbox" name="trait" value="${t}" ${p.traits.includes(t) ? 'checked' : ''}><span><strong>${esc(PEOPLE_TRAITS[t].name)}</strong>${tag(PEOPLE_TRAITS[t])}<br><span class="hint">${esc(PEOPLE_TRAITS[t].text)}</span></span></label>`).join('')}</div>
       </fieldset>
       <fieldset><legend>Your signature artifact</legend>
@@ -283,6 +284,10 @@ function renderSheet() {
       <p class="error" id="err" role="alert"></p>
       <button class="primary">Done: hide my sheet</button>
     </form></section>`;
+  const raceSel = document.getElementById('race');
+  const showRace = () => { const t = RACE_TRAITS[raceTrait(raceSel.value)]; document.getElementById('racetrait').innerHTML = t ? `Racial trait: <strong>${esc(t.name)}.</strong> ${esc(t.text)}` : ''; };
+  raceSel.onchange = showRace;
+  showRace();
   document.getElementById('sheet').onsubmit = (e) => {
     e.preventDefault();
     const f = new FormData(e.target);
@@ -479,12 +484,13 @@ function planningPanel() {
   const shapeOpts = [...Object.entries(RELIEF), ...Object.entries(BIOMES).filter(([, v]) => !v.water)].map(([k, v]) => `<option value="${k}">${esc(v.name)}</option>`).join('');
   const effects = choicesFor(ARTIFACT_EFFECTS, p.domains).map((k) => `<option value="${k}">${esc(ARTIFACT_EFFECTS[k].name)}${ARTIFACT_EFFECTS[k].domain ? ` (${esc(ARTIFACT_EFFECTS[k].domain)})` : ''}: ${esc(ARTIFACT_EFFECTS[k].text)}</option>`).join('');
   const rites = G.riteDomains(g).map((d) => `<option>${esc(d)}</option>`).join('');
-  const traits = p.traits.map((t) => PEOPLE_TRAITS[t]?.name).filter(Boolean);
+  const allTraits = [...p.traits, raceTrait(p.people?.race)].filter(Boolean);
+  const traits = allTraits.map((t) => ALL_TRAITS[t]?.name).filter(Boolean);
   return `<h2>${chip(p)} ${esc(p.godName)}: plan in secret</h2>
     <p class="hint">${esc(p.name)} · Domains: <strong>${p.domains.map(esc).join(' & ')}</strong> · Strongest ${esc(p.strong)}, weakest ${esc(p.weak)}${p.chosen ? ` · Chosen people: ${esc(g.world.peoples.find((x) => x.id === p.chosen)?.name)}` : ''}${traits.length ? ` (${traits.map(esc).join(', ')})` : ''}</p>
     <section class="ambitions" aria-label="Your Ambitions"><h3>Your Ambitions</h3><ul>${G.ambitions(g, pid).map((a) => `<li><strong>${esc(a.domain)}: ${esc(a.name)}.</strong> ${esc(a.text)}: <strong>${a.now}</strong>${a.next !== null ? ` of ${a.next} for the next step` : ', every step reached'}. <span class="hint">Steps ${a.steps.join(' / ')}, reached ${a.reached} of 3, +${AMBITION_POWER} Divine Power each.</span></li>`).join('')}</ul></section>
     <details><summary>Your powers</summary><ul class="powers">${p.domains.map((d) => `<li><strong>${esc(d)}.</strong> ${esc(DOMAIN_POWERS[d].passive)} <em>${esc(ACTIONS[DOMAIN_POWERS[d].action].name)}:</em> ${esc(ACTIONS[DOMAIN_POWERS[d].action].help)}</li>`).join('')}
-      ${p.traits.map((t) => `<li><strong>${esc(PEOPLE_TRAITS[t].name)}.</strong> ${esc(PEOPLE_TRAITS[t].text)}</li>`).join('')}</ul></details>
+      ${allTraits.map((t) => `<li><strong>${esc(ALL_TRAITS[t].name)}.</strong> ${esc(ALL_TRAITS[t].text)}</li>`).join('')}</ul></details>
     ${p.secrets.length ? `<details open><summary>Your secrets</summary><ul>${p.secrets.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></details>` : ''}
     <p><strong>Actions ${b.actions}/${b.max}</strong>${b.max > G.MAX_ACTIONS ? ' (extra from saved time or an hourglass)' : ''} · Hexes ${b.hexes}/${G.maxHexes(g, pid)}</p>
     <ol class="orders">${orders.map((o, k) => `<li>${esc(ACTIONS[o.type].name)} at ${hexLabel(g.world, o.hex)}${o.detail ? `: ${esc(o.type === 'artifact' ? o.detail.replace(/^(\w+)\|/, (m, e) => `${ARTIFACT_EFFECTS[e]?.name || e}, `) : o.detail)}` : ''}${o.cost > 1 ? ` (${o.cost} actions)` : ''}

@@ -2,6 +2,10 @@
 
 Dec 11, 2026 · @Andrew
 
+## What changed with racial traits
+
+- **Every race has a trait of its own (section 5):** the chosen people's race now brings one racial trait, on top of the 2 picked traits. For example, Humans found states with 2 settlements, Dwarves build stronger walls in the hills, and Orcs knock down 2 walls even when repelled. The god sheet shows the trait when you pick a race. The trait also appears on the planning screen, in hover cards, in the wiki and in the export. The traits are small on purpose: with them, 400 AI test games still give every domain a win rate between 8% and 30%.
+
 ## What changed with the 30-domain deck
 
 - **10 new domains (section 3):** Astral, Blood, Draconic, Earth, Flame, Frost, Grave, Moon, Psychic and Travel. Each has a passive, a unique action, an unclaimed effect, a people trait, an artifact effect, an AI archetype and an Ambition. Grave lays the dead to rest in tombs, where Death raises them. Moon works in phases (full moon on even rounds, new moon on odd ones), where Darkness hides and Twilight guards.
@@ -204,7 +208,7 @@ Each round covers **50 in-world years (400 to 500 years of history in a full gam
 - Domains (2)
 - Alignment (some limits, but alignment isn't tied to domains)
 - Art
-- **Chosen people (builder):** a name, a race (or "a group, not a race") and **2 traits**, picked from the 8 shared traits plus the traits of the god's domains.
+- **Chosen people (builder):** a name, a race (or "a group, not a race"), which brings its own **racial trait** (section 5), and **2 more traits**, picked from the 8 shared traits plus the traits of the god's domains.
 - **Signature artifact (builder):** a name and **1 effect**, picked from the 5 shared effects plus the effects of the god's domains. It is enshrined in the god's first settlement.
 - Terrain where the god is strongest and terrain where it is weakest, using Magic: The Gathering land types (plains, island, swamp, mountain, forest)
 - Extra lore, in any amount
@@ -373,7 +377,33 @@ Knowledge about a wonder can be split between gods: one god learns where it is a
 
 ### Chosen peoples (as built)
 
-Each god builds one chosen people on its god sheet: a name, a race (or a group, such as the magically gifted, mothers or blacksmiths) and 2 traits (section 3). The chosen people cost no action: they appear where the god first settles or spawns. Every settlement spreads its people into a free neighbouring hex each round, and those hexes count toward the god's faith. Gods can win over or corrupt other peoples through Spirit, Darkness, Infernal, Peace and some artifacts. In the campaign, the chosen peoples become the playable races.
+Each god builds one chosen people on its god sheet: a name, a race (or a group, such as the magically gifted, mothers or blacksmiths), the racial trait that race brings, and 2 picked traits (section 3). The chosen people cost no action: they appear where the god first settles or spawns. Every settlement spreads its people into a free neighbouring hex each round, and those hexes count toward the god's faith. Gods can win over or corrupt other peoples through Spirit, Darkness, Infernal, Peace and some artifacts. In the campaign, the chosen peoples become the playable races.
+
+**Racial traits (as built).** Every race brings one trait of its own, on top of the 2 the god picks. A race typed for an AI god (for example "Wood elves") takes the trait of the race it names.
+
+| Race | Racial trait |
+| --- | --- |
+| Humans | **Founders:** A state needs only 2 of your settlements, not 3. |
+| Elves | **Long memory:** Your legends live 1 round longer. |
+| Dwarves | **Stonecunning:** Fortifying on hills or mountains adds 1 more wall. |
+| Halflings | **Lucky:** Your attack rolls of 1 are rolled again. |
+| Gnomes | **Tinkerers:** Your artifacts never fall dormant to wild magic. |
+| Orcs | **Relentless:** When your attack is repelled, it still knocks down 2 walls, not 1. |
+| Goblins | **Raiders:** +1 to attacks on independent settlements. |
+| Tieflings | **Hellish resistance:** Eruptions and wildfires don't harm your settlements. |
+| Aasimar | **Celestial:** +1 to attacks on evils, monsters, rifts and would-be gods. |
+| Dragonborn | **Breath weapon:** +1 to attacks on settlements with no walls. |
+| Firbolgs | **Speech of beast and leaf:** Beast lairs never batter your settlements. |
+| Kenku | **Mimicry:** +1 on clash roll-offs. |
+| Tritons | **Sea guardians:** Storms never harm your settlements. |
+| Satyrs | **Fey charm:** Each round, an independent settlement next to one of yours may join you (6). |
+| Lizardfolk | **Swamp-born:** +1 defense in swamp and jungle. |
+| Goliaths | **Powerful build:** Your settlements with 2 or more walls get +1 defense. |
+| Drow | **Underdark:** Your settlements on or next to a chasm get +2 defense. |
+| Shadar-kai | **The Raven's due:** +1 Divine Power each time one of your settlements is razed. |
+| Giants | **Giant strength:** +1 to attacks of strength 2 or more (stacked attacks or a warhost). |
+| Merfolk | **Tide-riders:** Your peoples spread every round from coastal settlements. |
+| A group (not a race) | **Bound by belief:** Faith gives 1 Divine Power for every 4 hexes your people live in, not 5. |
 
 ### States and borders
 
