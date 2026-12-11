@@ -210,7 +210,6 @@ Each round covers **50 in-world years (400 to 500 years of history in a full gam
 - Art
 - **Chosen people (builder):** a name, a race (or "a group, not a race"), which brings its own **racial trait** (section 5), and **2 more traits**, picked from the 8 shared traits plus the traits of the god's domains.
 - **Signature artifact (builder):** a name and **1 effect**, picked from the 5 shared effects plus the effects of the god's domains. It is enshrined in the god's first settlement.
-- Terrain where the god is strongest and terrain where it is weakest, using Magic: The Gathering land types (plains, island, swamp, mountain, forest)
 - Extra lore, in any amount
 
 **Shared people traits:** Seafarers (coastal settlements +1 defense), Hardy (settling desert or jungle costs no extra action), Warlike (+1 to all your attacks), Masons (new settlements start with 1 wall), Fertile (your people spread every round), Devout (+1 Divine Power for every 4 settlements), Mountainfolk (can settle mountains; +1 defense on hills and mountains), Stealthy (attacks on your settlements roll −1).
@@ -328,7 +327,7 @@ The web player generates a new world on a hex grid for every game. The same seed
 - **Live editing:** terrain-shaping actions and events (earthquakes, cataclysms, upheaval) change the map during play.
 - **Not built yet:** inland seas, archipelagos as a separate landform, and fog of war (what each god can see).
 
-**Biome and feature effects (as built):** each biome also maps to one of the five god terrain types for the god sheet's strongest and weakest terrain. Defense values add to a settlement's defense roll.
+**Biome and feature effects (as built):** each biome also maps to one of five terrain types (plains, island, swamp, mountain, forest), which AI gods use to pick the land their archetype favors. Defense values add to a settlement's defense roll.
 
 | Biome or feature | God terrain | Effect |
 | --- | --- | --- |

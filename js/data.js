@@ -212,7 +212,6 @@ export const ALIGNMENTS = ['Lawful Good', 'Neutral Good', 'Chaotic Good', 'Lawfu
   'Lawful Evil', 'Neutral Evil', 'Chaotic Evil'];
 
 // Magic: The Gathering land types, as on the god sheet.
-export const GOD_TERRAINS = ['plains', 'island', 'swamp', 'mountain', 'forest'];
 
 // Okabe-Ito palette: stays distinct for colour-blind players. Each god also gets a letter on the map.
 export const GOD_COLORS = ['#E69F00', '#56B4E9', '#CC79A7', '#F0E442', '#D55E00', '#FFFFFF', '#009E73', '#BBCC33', '#B79FDD', '#A6761D'];
