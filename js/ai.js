@@ -204,7 +204,9 @@ const INTENTS = {
   fortifyBorder: (x) => ({ type: 'fortify', cands: x.own, goal: (c) => x.targetsNear(c, 3) * 2 - c.settlement.fort }),
   fortifyEvent: (x) => ({ type: 'fortify', cands: x.own, goal: (c) => -Math.min(...dangers(x).map((d) => distance(x.w, d, c.i)), 9) - c.settlement.fort }),
   state: (x) => ({ type: 'state', cands: x.own.filter((c) => c.settlement.state === null), goal: (c) => x.own.filter((o) => o.settlement.state === null && distance(x.w, o.i, c.i) <= 3).length }),
-  artifact: (x) => ({ type: 'artifact', cands: x.own, goal: (c) => G.defense(x.g, c.i), detail: () => { const e = pickEffect(x); const [type, nm] = relicFor(x.p, x.rng); return `${e}|${nm}|${type}`; } }),
+  // Safe towns first, but only where some effect would do something there.
+  artifact: (x) => ({ type: 'artifact', cands: x.own, goal: (c) => (pickEffect(x, c) ? 10 + G.defense(x.g, c.i) : 0), min: 1,
+    detail: (c) => { const e = pickEffect(x, c); const [type, nm] = relicFor(x.p, x.rng); return `${e}|${nm}|${type}`; } }),
   legend: (x) => ({ type: 'legend', cands: x.own.filter((c) => !x.g.legends.some((l) => l.alive && l.hex === c.i)), goal: (c) => -c.settlement.fort,
     detail: () => `${AI_STRATEGY[x.p.domains[0]].legend || 'hero'}: ${G.legendName(x.g, x.rng)}` }),
   power: (x, d) => powerIntent(x, d),
@@ -287,9 +289,35 @@ function dangers(x) {
 
 const isThrone = (x, c) => c.feature?.type === 'throne' && (!c.feature.hidden || x.p.known.includes(c.i));
 
-function pickEffect(x) {
+// Effects that work once per god however many it holds, so a second copy is wasted.
+const ONCE_EFFECTS = ['hourglass', 'compass', 'dice', 'lawcode', 'orb', 'scales', 'sunblade', 'heartwood'];
+
+// How much an artifact effect would do in this town; 0 means it would be wasted there.
+function effectUse(x, e, c) {
+  const mine = x.g.artifacts.filter((a) => a.god === x.pid && !a.lost && a.hex !== null);
+  if (mine.some((a) => a.effect === e && (a.hex === c.i || ONCE_EFFECTS.includes(e)))) return 0;
+  const ring = (r, f) => x.w.cells.filter((y) => y.i !== c.i && distance(x.w, y.i, c.i) <= r && f(y)).length;
+  const foe = (y) => y.settlement && y.settlement.god !== null && y.settlement.god !== x.pid;
+  switch (e) {
+    case 'anvil': return Math.max(0, 5 - c.settlement.fort);
+    case 'brand': return ring(1, (y) => foe(y) && !y.settlement.capital);
+    case 'olive': return ring(3, (y) => y.settlement?.god === null);
+    case 'mask': return ring(2, (y) => foe(y) && x.g.artifacts.some((a) => a.hex === y.i));
+    case 'horn': return ring(3, (y) => foe(y) && G.coastal(x.w, y));
+    case 'crystal': return ring(2, foe);
+    case 'bonebanner': return ring(3, (y) => y.feature?.type === 'ruins' && !y.settlement);
+    case 'planarkey': return ring(3, (y) => y.feature?.type === 'rift');
+    case 'harvest': case 'seed': return ring(1, (y) => isLand(y) && !y.settlement && !y.people) ? 1 : 0;
+    default: return 1;
+  }
+}
+
+// The most useful effect for this town: its own domains' effects two times in three, else a common one; null if all would be wasted.
+function pickEffect(x, c) {
   const own = Object.keys(ARTIFACT_EFFECTS).filter((e) => x.p.domains.includes(ARTIFACT_EFFECTS[e].domain));
-  return own.length && x.rng.die(3) > 1 ? x.rng.pick(own) : x.rng.pick(['ward', 'banner', 'crown', 'harvest']);
+  const common = ['ward', 'banner', 'crown', 'harvest'];
+  const best = (list) => list.map((e) => [e, effectUse(x, e, c)]).filter(([, u]) => u > 0).sort((a, b) => b[1] - a[1])[0]?.[0];
+  return (x.rng.die(3) > 1 && best(x.rng.shuffle(own))) || best(x.rng.shuffle(common)) || best(own) || null;
 }
 
 // The rite reaches for a domain that sits well with the god's own, else any.
@@ -387,6 +415,9 @@ export function planTurn(g, pid) {
   if (rng.die(2) === 1) tryIntent(x, 'callCult');
   if (g.round >= 2 && rng.die(4) === 1) tryIntent(x, 'inspire');
   if (g.round >= 2 && x.own.length >= 2 && !g.legends.some((l) => l.alive && l.god === pid && !l.unbidden) && rng.die(6) <= 2) tryIntent(x, 'legend');
+  // A god with towns outside any state unites them: its first state, or another once it has 6 or more towns.
+  const unstated = x.own.filter((c) => c.settlement.state === null).length;
+  if (unstated >= 2 && (x.own.length >= 6 || !g.states.some((st) => st.god === pid && st.fallen === null))) tryIntent(x, 'state');
   const lead = leader(g);
   if (lead !== null && lead !== pid && tryIntent(x, 'attackLeader') && g.claims?.length) tryIntent(x, 'attackLeader');
   while (used() < spend) {
