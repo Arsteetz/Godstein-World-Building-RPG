@@ -3,6 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as G from '../js/game.js';
 import { generateWorld, isLand, neighbors, distance } from '../js/world.js';
+import { POWER_FAVOR } from '../js/data.js';
 
 function setup(seed = 'powers-a') {
   const g = G.newGame({ names: ['Ana', 'Bo', 'Cy'], rounds: 10, seed });
@@ -111,10 +112,13 @@ test('a legend that lives out a full span may ascend as a demigod', () => {
   const home = g.world.cells.find((x) => isLand(x) && !x.feature && !x.settlement && neighbors(g.world, x.i).filter((n) => isLand(g.world.cells[n])).length >= 4);
   home.settlement = { name: 'Cradle', god: 0, people: 'humans-north', fort: 9, state: null, capital: true, founded: 1, buildings: [] };
   let out = '';
-  for (let k = 0; k < 30 && !/ascends as a demigod/.test(out); k++) {
+  const ascend = POWER_FAVOR.ascend;
+  POWER_FAVOR.ascend = 1; // every roll ascends, so the test does not hang on the die
+  for (let k = 0; k < 5 && !/ascends as a demigod/.test(out); k++) {
     g.legends.push({ name: `Hero ${k}`, kind: 'builder', god: 0, hex: home.i, born: g.round - 2, dies: g.round, alive: true });
     out += resolve(g);
   }
+  POWER_FAVOR.ascend = ascend;
   assert.match(out, /ascends as a demigod at .*, with God Ana as patron/);
   const d = G.powers(g, 'demigod').find((c) => c.feature.raised === 0);
   assert.equal(d.feature.patron, 0);
