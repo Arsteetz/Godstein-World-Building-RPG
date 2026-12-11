@@ -83,7 +83,7 @@ export function finishDraft(g) {
   g.unclaimed = DOMAINS.filter((d) => !held.has(d));
   if (g.unclaimed.includes('Time') && g.rounds) {
     const rng = rngOf(g);
-    g.rounds = 7 + rng.die(3);
+    g.rounds += rng.die(3) - 1; // unclaimed Time stretches the age by 0–2 rounds
     g.rng = rng.state();
   }
   g.stage = 'maps';
