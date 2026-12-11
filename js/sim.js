@@ -60,7 +60,7 @@ export function runGame(opts) {
 export const DUDS = [
   ['An order found nothing to act on', /has nothing to act on|finds nothing to act on|finds nothing to fight|finds no one to win over|beasts find no lair/],
   ['An order lost a clash', /fails: lost the clash/],
-  ['Settling failed: the hex was taken', /fails: the hex is taken/],
+  ['Settling failed: the hex was taken', /fails: the hex is taken/], ['Settling failed: another rose too close', /fails: another settlement rose too close/],
   ['An attack was repelled', /is repelled|thrown back/],
   ['Proclaim the law claimed no land', /claims 0 more hex/],
   ['Seek lore or Dawn found nothing', /nothing hidden remains|Nothing hidden lies there/],
