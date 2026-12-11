@@ -1,7 +1,7 @@
 // The web player UI: lobby, domain draft, map vote, round loop and export. Hot-seat: one device is passed around.
 import * as G from './game.js';
 import * as AI from './ai.js';
-import { BUILDINGS, DEVOTION, AMBITIONS, AMBITION_POWER, ALIGNMENTS, ACTIONS, BIOMES, RELIEF, UNCLAIMED_EFFECTS, LEGEND_KINDS, DOMAIN_INFO, DOMAIN_POWERS, PEOPLE_TRAITS, PEOPLE_TRAIT_COUNT,
+import { RELIC_TYPES, VICTORIES, PRAYER, PRAYERS, BUILDINGS, DEVOTION, AMBITIONS, AMBITION_POWER, ALIGNMENTS, ACTIONS, BIOMES, RELIEF, UNCLAIMED_EFFECTS, LEGEND_KINDS, DOMAIN_INFO, DOMAIN_POWERS, PEOPLE_TRAITS, PEOPLE_TRAIT_COUNT,
   ARTIFACT_EFFECTS, RACES, choicesFor, RACE_TRAITS, ALL_TRAITS, raceTrait } from './data.js';
 import { renderMap, describeHex, hexFacts, MAP_KEY } from './map.js';
 import { hexLabel } from './world.js';
@@ -300,7 +300,9 @@ function renderSheet() {
         <div class="picks">${traits.map((t) => `<label class="pick"><input type="checkbox" name="trait" value="${t}" ${p.traits.includes(t) ? 'checked' : ''}><span><strong>${esc(PEOPLE_TRAITS[t].name)}</strong>${tag(PEOPLE_TRAITS[t])}<br><span class="hint">${esc(PEOPLE_TRAITS[t].text)}</span></span></label>`).join('')}</div>
       </fieldset>
       <fieldset><legend>Your signature artifact</legend>
-        <label>Its name <input name="artifact" maxlength="60" value="${esc(p.artifact)}" placeholder="e.g. the Scythe of Dusk"></label>
+        <div class="row"><label>Its name <input name="artifact" maxlength="60" value="${esc(p.artifact)}" placeholder="e.g. the Scythe of Dusk"></label>
+        <label>Its type <select name="atype" id="atype">${Object.entries(RELIC_TYPES).map(([k, t]) => `<option value="${k}" ${(p.artifactType || 'weapon') === k ? 'selected' : ''}>${esc(t.name)}</option>`).join('')}</select></label></div>
+        <p id="atypetext" class="hint" role="status"></p>
         <p class="hint">Pick its one effect. It is enshrined in your first settlement; whoever holds it gets the effect.</p>
         <div class="picks">${effects.map((k, n) => `<label class="pick"><input type="radio" name="effect" value="${k}" ${(p.artifactEffect || (n === 0 ? k : '')) === k ? 'checked' : ''}><span><strong>${esc(ARTIFACT_EFFECTS[k].name)}</strong>${tag(ARTIFACT_EFFECTS[k])}<br><span class="hint">${esc(ARTIFACT_EFFECTS[k].text)}</span></span></label>`).join('')}</div>
       </fieldset>
@@ -312,6 +314,10 @@ function renderSheet() {
   const showRace = () => { const t = RACE_TRAITS[raceTrait(raceSel.value)]; document.getElementById('racetrait').innerHTML = t ? `Racial trait: <strong>${esc(t.name)}.</strong> ${esc(t.text)}` : ''; };
   raceSel.onchange = showRace;
   showRace();
+  const typeSel = document.getElementById('atype');
+  const showType = () => { document.getElementById('atypetext').textContent = `${RELIC_TYPES[typeSel.value].name}: ${RELIC_TYPES[typeSel.value].text}`; };
+  typeSel.onchange = showType;
+  showType();
   document.getElementById('sheet').onsubmit = (e) => {
     e.preventDefault();
     const f = new FormData(e.target);
@@ -322,6 +328,7 @@ function renderSheet() {
     p.followers = p.people.name;
     p.traits = picked;
     p.artifactEffect = f.get('effect') || 'crown';
+    p.artifactType = RELIC_TYPES[f.get('atype')] ? f.get('atype') : 'weapon';
     nextDrafter();
   };
 }
@@ -422,7 +429,7 @@ function renderPlay() {
       ${planning ? '' : `<div class="below">${scoreboard()}${chronicle()}</div>`}</section>
     <aside class="side">
       <header class="card tight roundbar"><h1 class="sr-only">Godstein, round ${g.round}</h1><div><strong>Round ${g.round}${g.rounds ? ` of ${g.rounds}` : ' (endless)'}</strong> · Years ${G.years(g.round)} · ${era[0].toUpperCase() + era.slice(1)} era · ${G.fullMoon(g) ? '<span aria-hidden="true">●</span> Full moon' : '<span aria-hidden="true">○</span> New moon'}
-        <span id="timer" class="timer" aria-live="off"></span></div>${phaseTracker()}</header>
+        <span id="timer" class="timer" aria-live="off"></span></div>${(g.claims || []).map((c) => `<p class="claim"><strong>${esc(g.players[c.id].godName)} claims ${esc(VICTORIES[c.path].name)}</strong>: ${esc(VICTORIES[c.path].claim)}. ${c.round === g.round ? 'Unless it is broken by the end of next round' : 'Unless it is broken by the end of this round'}, ${esc(g.players[c.id].godName)} wins.</p>`).join('')}${phaseTracker()}</header>
       <section class="card phase" id="phase">${phasePanel()}</section>
       <section class="card tight" id="hexinfo" aria-live="polite">${ui.selected === null ? '<p class="hint">Point at a hex to see what is there; click to select it.</p>' : hexCard(ui.selected)}</section>
       ${menu(`<button id="newgame" class="ghost">${g.watch ? 'Back to test results' : ui.confirmNew ? 'Really abandon this game?' : 'New game'}</button>`)}
@@ -475,7 +482,7 @@ function phasePanel() {
       return `<h2>What happened</h2><ul class="results">${(g.lastResults || []).map((t) => `<li>${esc(t)}</li>`).join('') || '<li>The gods rested.</li>'}</ul>
         <p class="row"><button class="primary" data-next>${g.rounds && g.round >= g.rounds ? 'End the Age of Gods' : `Begin round ${g.round + 1}`}</button>
         ${g.rounds ? '' : `<button id="endage">${ui.confirmEnd ? 'Really end it? The most Divine Power wins' : 'End the Age of Gods now'}</button>`}</p>
-        ${g.rounds ? '' : `<p class="hint">Endless age: it goes on until a god rules a quarter of the land, reaches ${G.ENDLESS_TARGET} Divine Power, or you end it.</p>`}`;
+        ${g.rounds ? '' : `<p class="hint">Endless age: it goes on until a god wins early, holds ${G.ENDLESS_TARGET} Divine Power for a round, or you end it.</p>`}`;
   }
   return '';
 }
@@ -512,12 +519,13 @@ function planningPanel() {
   const traits = allTraits.map((t) => ALL_TRAITS[t]?.name).filter(Boolean);
   return `<h2>${chip(p)} ${esc(p.godName)}: plan in secret</h2>
     <p class="hint">${esc(p.name)} · Domains: <strong>${p.domains.map(esc).join(' & ')}</strong>${p.chosen ? ` · Chosen people: ${esc(g.world.peoples.find((x) => x.id === p.chosen)?.name)}` : ''}${traits.length ? ` (${traits.map(esc).join(', ')})` : ''}</p>
-    <section class="ambitions" aria-label="Your Ambitions"><h3>Your Ambitions</h3><ul>${G.ambitions(g, pid).map((a) => `<li><strong>${esc(a.domain)}: ${esc(a.name)}.</strong> ${esc(a.text)}: <strong>${a.now}</strong>${a.next !== null ? ` of ${a.next} for the next step` : ', every step reached'}. <span class="hint">Steps ${a.steps.join(' / ')}, reached ${a.reached} of 3, +${AMBITION_POWER} Divine Power each.</span></li>`).join('')}</ul></section>
+    <section class="ambitions" aria-label="Your Ambitions"><h3>Your Ambitions</h3><ul>${G.ambitions(g, pid).map((a) => `<li><strong>${esc(a.domain)}: ${esc(a.name)}.</strong> ${esc(a.text)}: <strong>${a.now}</strong>${a.next !== null ? ` of ${a.next} for the next step` : ', every step reached'}. <span class="hint">Steps ${a.steps.join(' / ')}, reached ${a.reached} of ${a.steps.length}, +${AMBITION_POWER} Divine Power each.</span></li>`).join('')}</ul></section>
     <details><summary>Your powers</summary><ul class="powers">${p.domains.map((d) => `<li><strong>${esc(d)}.</strong> ${esc(DOMAIN_POWERS[d].passive)} <em>${esc(ACTIONS[DOMAIN_POWERS[d].action].name)}:</em> ${esc(ACTIONS[DOMAIN_POWERS[d].action].help)}</li>`).join('')}
       ${allTraits.map((t) => `<li><strong>${esc(ALL_TRAITS[t].name)}.</strong> ${esc(ALL_TRAITS[t].text)}</li>`).join('')}</ul></details>
     ${p.secrets.length ? `<details open><summary>Your secrets</summary><ul>${p.secrets.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></details>` : ''}
+    ${p.prayer?.round === g.round ? `<p class="claim"><strong>Your peoples pray for ${esc(p.prayer.text)}.</strong> ${esc(PRAYERS[p.prayer.kind].answer)}${p.prayer.kind === 'peace' ? ' (in diplomacy)' : ''}. Answered: +${PRAYER.power} Divine Power and +${PRAYER.devotion} Devotion. Ignored: ${PRAYER.ignored} Devotion.${orders.some((o) => G.answers(g, pid, p.prayer, o)) ? ' <strong>An order below answers it.</strong>' : ''}</p>` : ''}
     <p><strong>Actions ${b.actions}/${b.max}</strong>${b.max > G.MAX_ACTIONS ? ' (extra from saved time or an hourglass)' : ''} · Hexes ${b.hexes}/${G.maxHexes(g, pid)}</p>
-    <ol class="orders">${orders.map((o, k) => `<li>${esc(ACTIONS[o.type].name)} at ${hexLabel(g.world, o.hex)}${o.detail ? `: ${esc(o.type === 'artifact' ? o.detail.replace(/^(\w+)\|/, (m, e) => `${ARTIFACT_EFFECTS[e]?.name || e}, `) : o.detail)}` : ''}${o.cost > 1 ? ` (${o.cost} actions)` : ''}
+    <ol class="orders">${orders.map((o, k) => `<li>${esc(ACTIONS[o.type].name)} at ${hexLabel(g.world, o.hex)}${o.detail ? `: ${esc(o.type === 'artifact' ? o.detail.replace(/^(\w+)\|/, (m, e) => `${ARTIFACT_EFFECTS[e]?.name || e}, `).replace(/\|(\w+)$/, (m, t) => ` (${RELIC_TYPES[t]?.name || t})`) : o.detail)}` : ''}${o.cost > 1 ? ` (${o.cost} actions)` : ''}${G.answers(g, pid, p.prayer?.round === g.round ? p.prayer : null, o) ? ' · <em>answers the prayer</em>' : ''}
       <button class="ghost" data-del="${k}" aria-label="Remove order ${k + 1}">✕</button></li>`).join('')}</ol>
     ${sel === null ? '<p>Select a hex on the map to give an order there.</p>' : `
     <form id="order">
@@ -530,6 +538,7 @@ function planningPanel() {
       <label id="olegend" hidden>Kind <select name="kind">${LEGEND_KINDS.map((k) => `<option>${k}</option>`).join('')}</select></label>
       <label id="obuild" hidden>Building <select name="build">${Object.entries(BUILDINGS).map(([k, b]) => `<option value="${k}" title="${esc(b.text)}">${esc(b.name)}: ${esc(b.text)}</option>`).join('')}</select></label>
       <label id="oeffect" hidden>Effect <select name="effect">${effects}</select></label>
+      <label id="orelic" hidden>Type <select name="rtype">${Object.entries(RELIC_TYPES).map(([k, t]) => `<option value="${k}">${esc(t.name)}</option>`).join('')}</select></label>
       <label id="orite" hidden>Domain to claim <select name="rite">${rites}</select></label>
       <p class="error" id="err" role="alert"></p>
       <button>Add order</button>
@@ -573,21 +582,24 @@ function bindPhase() {
   const sync = () => {
     const t = type.value;
     document.getElementById('ohelp').textContent = ACTIONS[t]?.help || 'You have no actions left for this hex.';
-    document.getElementById('opreview').textContent = t ? previewText(G.previewOrder(g, g.planIndex, t, ui.selected)) : '';
+    const pr = g.players[g.planIndex].prayer;
+    const prays = t && pr?.round === g.round && G.answers(g, g.planIndex, pr, { type: t, hex: ui.selected, detail: t === 'inspire' ? form.elements.build.value : '' });
+    document.getElementById('opreview').textContent = t ? `${previewText(G.previewOrder(g, g.planIndex, t, ui.selected))}${prays ? ` Answers your peoples' prayer: +${PRAYER.power} Divine Power, +${PRAYER.devotion} Devotion.` : ''}` : '';
     document.getElementById('oshape').hidden = t !== 'shape';
     document.getElementById('olegend').hidden = t !== 'legend';
     document.getElementById('oeffect').hidden = t !== 'artifact';
+    document.getElementById('orelic').hidden = t !== 'artifact';
     document.getElementById('obuild').hidden = t !== 'inspire';
     document.getElementById('orite').hidden = t !== 'ascend';
     document.getElementById('odetail').hidden = !['settle', 'spawn', 'landmark', 'state', 'artifact', 'legend', 'raise', 'waystation', 'inter', 'custom'].includes(t);
   };
-  type.onchange = sync; sync();
+  type.onchange = sync; form.elements.build.onchange = sync; sync();
   form.onsubmit = (e) => {
     e.preventDefault();
     const f = new FormData(form);
     const t = f.get('type');
     if (!t) return;
-    const detail = t === 'shape' ? f.get('shape') : t === 'legend' ? `${f.get('kind')}: ${f.get('detail')}` : t === 'artifact' ? `${f.get('effect')}|${f.get('detail')}` : t === 'ascend' ? f.get('rite') : t === 'inspire' ? f.get('build') : f.get('detail');
+    const detail = t === 'shape' ? f.get('shape') : t === 'legend' ? `${f.get('kind')}: ${f.get('detail')}` : t === 'artifact' ? `${f.get('effect')}|${f.get('detail')}|${f.get('rtype')}` : t === 'ascend' ? f.get('rite') : t === 'inspire' ? f.get('build') : f.get('detail');
     const err = G.addOrder(g, g.planIndex, t, ui.selected, detail);
     if (err) { document.getElementById('err').textContent = err; return; }
     render();
@@ -611,7 +623,7 @@ function scoreboard() {
   return `<section class="card tight"><h3>Divine Power</h3><table class="scores"><thead><tr><th scope="col">God</th><th scope="col">Power</th><th scope="col">Settl.</th><th scope="col">States</th><th scope="col" title="Divine Power from Ambition steps">Amb.</th><th scope="col" title="Devotion, 0 to 10: how the god's peoples feel about it">Dev.</th><th scope="col">Legacy</th><th scope="col">Land</th></tr></thead><tbody>
     ${g.players.map((p) => { const x = s[p.id]; const legacy = `${x.artifacts} artifacts, ${x.legends} legends, ${x.wonders} wonders, ${x.evils} evils fought down, ${x.thrones} thrones claimed; bonus power: Ambitions ${x.ambition}, trade ${x.trade}, domains ${x.domain}, faith ${x.faith}, favor ${x.favor}`;
       return `<tr><th scope="row">${chip(p)} ${esc(p.godName)}</th><td><span class="bar" style="--c:${p.color};--w:${(x.power / top) * 100}%">${x.power}</span></td><td>${x.settlements}</td><td>${x.states}</td><td>${x.ambition}</td><td>${devotionText(p)}</td><td title="${esc(legacy)}">${x.artifacts + x.legends + x.wonders + x.evils + x.thrones}</td><td>${Math.round(x.share * 100)}%</td></tr>`; }).join('')}
-    </tbody></table><p class="hint">A god whose states hold 25% of the land wins by dominance. Legacy counts artifacts, legends, wonders, evils fought down and thrones claimed (point at it for the full breakdown). Devotion of 8 or more (Fervent) gives a god's peoples 2 deeds a round; 3 or less (Restless) brings trouble; at 0 a town forsakes its god.</p></section>`;
+    </tbody></table><p class="hint">Early wins (Hegemony, Concord) are claimed for a round first: see the wiki. Legacy counts artifacts, legends, wonders, evils fought down and thrones claimed (point at it for the full breakdown). Devotion of 8 or more (Fervent) gives a god's peoples 2 deeds a round; 3 or less (Restless) brings trouble; at 0 a town forsakes its god.</p></section>`;
 }
 
 function chronicle() {

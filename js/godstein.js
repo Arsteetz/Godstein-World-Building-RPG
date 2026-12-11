@@ -256,6 +256,56 @@ const ARTIFACT_EFFECTS = {
   compass: { name: 'Wayfinder\'s compass', domain: 'Travel', text: 'You may act in 1 more hex each round.' },
 };
 
+// Relic types (PD section 6): every artifact is some kind of object, and each kind has a small power of its own on top of its one effect,
+// the way each race brings its racial trait. nouns let a name like "the Blade of Dusk" find its type. Effects live in game.js.
+const RELIC_TYPES = {
+  weapon: { name: 'Weapon', nouns: ['blade', 'sword', 'spear', 'axe', 'bow', 'hammer', 'scythe', 'lance', 'dagger'], text: '+1 to your attacks on hexes within 1 of it. A hero living with it fights at +2.' },
+  armor: { name: 'Armor or shield', nouns: ['shield', 'aegis', 'helm', 'mail', 'mantle', 'armor', 'armour', 'cloak'], text: 'Its settlement gets +1 defense.' },
+  regalia: { name: 'Regalia', nouns: ['crown', 'scepter', 'sceptre', 'diadem', 'circlet', 'throne', 'ring'], text: '+1 Divine Power while it sits in a state capital.' },
+  tome: { name: 'Tome', nouns: ['codex', 'book', 'tome', 'scroll', 'tablet', 'grimoire'], text: 'Every 3 rounds, you learn where one hidden thing lies.' },
+  vessel: { name: 'Vessel', nouns: ['chalice', 'cauldron', 'urn', 'cup', 'grail', 'bowl', 'flask'], text: 'Its settlement regains a wall each round, up to 2.' },
+  instrument: { name: 'Instrument', nouns: ['horn', 'bell', 'drum', 'lyre', 'harp', 'flute', 'pipes'], text: '+1 to your clash roll-offs, and +1 to wars your peoples start from within 2 hexes of it.' },
+  staff: { name: 'Staff or wand', nouns: ['staff', 'wand', 'rod'], text: 'Its hex is a ley line. An archmage living with it reveals 1 hex further.' },
+  jewel: { name: 'Jewel', nouns: ['gem', 'jewel', 'lens', 'pearl', 'stone', 'eye', 'heart', 'orb', 'egg', 'feather'], text: '+1 Divine Power, but thieves get +1 to steal it.' },
+  idol: { name: 'Idol', nouns: ['idol', 'totem', 'effigy', 'icon', 'mask', 'figure'], text: 'No cult takes root within 2 hexes of it in your settlements. A prophet living with it converts 1 more tribe.' },
+  key: { name: 'Key', nouns: ['key', 'seal', 'sigil', 'compass'], text: '+2 to your attacks on rifts, evils, monsters and would-be gods within 3 hexes of it.' },
+  mirror: { name: 'Mirror', nouns: ['mirror', 'glass', 'lantern', 'hourglass'], text: 'Every 3 rounds, it wards its settlement against the next harm, like Ward against fate.' },
+};
+// The type a name points to ("the Drowned Bell" is an instrument); a jewel when no word fits.
+const relicType = (name) => {
+  const words = String(name || '').toLowerCase().split(/[^a-z]+/);
+  return Object.keys(RELIC_TYPES).find((k) => RELIC_TYPES[k].nouns.some((n) => words.includes(n))) || 'jewel';
+};
+const CURSE_TEXT = 'Cursed: its type power counts twice, but its god loses 1 Devotion each round unless a temple stands in its settlement.';
+const CURSE_CHANCE = 4; // one ancient relic in this many is cursed
+
+// Prayers: each round a god's peoples ask for one thing, picked at random from what fits what is happening to them
+// (a sign when nothing else does). game.js makes the ask and checks the orders that answer it.
+const PRAYER = { power: 1, devotion: 2, ignored: -1 };
+const PRAYERS = {
+  walls: { name: 'Walls for a town', when: 'An enemy town, evil or lair stands within 2 hexes', answer: 'Fortify that town' },
+  temple: { name: 'A temple', when: 'They have no temple, and a rival god\'s temple stands within 3 hexes', answer: 'Inspire a temple in any of your settlements' },
+  vengeance: { name: 'Vengeance', when: 'A god attacked them this round', answer: 'Attack a settlement of that god' },
+  home: { name: 'A new home', when: 'A town has no free land beside it', answer: 'Found a settlement within 3 hexes of it' },
+  deliverance: { name: 'Deliverance', when: 'A lair, evil, rift or would-be god lies within 3 hexes', answer: 'Attack it' },
+  peace: { name: 'Peace', when: 'Their own war on a god failed this round', answer: 'Swear a pact with that god' },
+  sign: { name: 'A sign', when: 'Nothing else troubles them', answer: 'Raise a landmark or a legend anywhere' },
+};
+
+// Ways to win. Every path but Divine Power is an early win: claimed at the end of one round, won if it still holds at
+// the end of the next (game.js claimPaths). Faith, Wonders of the world and Apotheosis come with their systems.
+const VICTORIES = {
+  hegemony: { name: 'Hegemony', suits: 'War, Darkness, Travel', claim: 'it holds 30% of all settlements, or its states cover a quarter of the land',
+    text: 'Hold 30% of all settlements in the world, independents included (at least 6, and a bigger share with fewer than 5 gods: 1.5 divided by the number of gods), or a quarter of the land in your states.',
+    win: 'holds Hegemony for a full round: the world bends to one god!' },
+  concord: { name: 'Concord', suits: 'Order, Peace, Commerce', claim: 'it rules 2 states, is bound by pacts to half the gods, and no god has attacked it in 3 rounds',
+    text: 'Rule 2 states, hold pacts with at least half the other gods, and suffer no attack on your lands by a god for 3 rounds.',
+    win: 'keeps the Concord for a full round: the gods choose its law and its peace!' },
+  legend: { name: 'Divine Power', suits: 'Everyone', claim: 'it has reached the Divine Power that ends an endless age',
+    text: 'In an endless age, reach the Divine Power target and keep it for a round. In a game with a set length, the most Divine Power after the last round wins.',
+    win: 'holds the Divine Power target for a full round and becomes the god above all gods!' },
+};
+
 // Choices for a god's domains: shared entries plus those of the given domains.
 const choicesFor = (table, domains) => Object.keys(table).filter((k) => !table[k].domain || domains.includes(table[k].domain));
 
@@ -288,7 +338,11 @@ const RELIEF = {
   mountains: { name: 'Mountains', defense: 2 },
 };
 
-const WONDERS = ['Weather Stone', 'Fountain of Youth', 'Healing Gardens', 'Dream Grove', 'Arcane Well'];
+const WONDERS = ['Weather Stone', 'Fountain of Youth', 'Healing Gardens', 'Dream Grove', 'Arcane Well',
+  'World Tree', 'Mountain at the Center of the World', 'River of the Dead', 'Bridge of Judgment', 'Hidden Kingdom',
+  'Navel of the World', 'Hall of the Fallen', 'Fields of the Blessed', 'Well of Wisdom'];
+// A map gets this many wonders, plus 1 for every 2 gods, drawn from WONDERS. Each stands on its own kind of site (world.js).
+const WONDER_BASE = 5;
 // Ambitions: each domain's goal in 3 steps. A god scores AMBITION_POWER for every step it reaches, and keeps a step once reached.
 // steps are the counts to reach; the game measures each one (game.js, AMBITION_MEASURE).
 const AMBITION_POWER = 3;
@@ -332,6 +386,27 @@ const WONDER_TEXT = {
   'Healing Gardens': 'Plague and the dead spare your settlements within 3 hexes, and those within 2 regain a wall each round (up to 2).',
   'Dream Grove': 'You learn what next round\'s event is and where it strikes.',
   'Arcane Well': 'Your artifacts within 3 hexes never fall dormant, and making an artifact within 3 hexes costs 1 action less.',
+  'World Tree': 'Each round your peoples spread from your settlements within 3 hexes into a free hex beside them. Legends you raise within 2 hexes live 1 round longer.',
+  'Mountain at the Center of the World': 'Your ascension rites within 2 hexes are answered on a 3+, not a 4+.',
+  'River of the Dead': 'You gain 1 Divine Power each time a settlement within 3 hexes is razed.',
+  'Bridge of Judgment': 'A god who breaks a pact loses 2 Divine Power, and you gain 1 (unless you broke it).',
+  'Hidden Kingdom': 'Your settlements within 2 hexes can be attacked only by gods with a settlement within 3 hexes of them.',
+  'Navel of the World': 'Your states whose capital is within 3 hexes are worth 2 more Divine Power, and a state founded there needs 1 settlement fewer.',
+  'Hall of the Fallen': 'Your attacks on hexes within 3 get +1, and you gain 1 Divine Power whenever you lose a settlement within 3 hexes.',
+  'Fields of the Blessed': 'Your legends that died within 3 hexes are worth 1 more Divine Power.',
+  'Well of Wisdom': 'Each round you learn where one hidden thing lies.',
+};
+// Where each wonder's idea comes from. The game uses only the generic names, with no gods or figures from living faiths.
+const WONDER_LORE = {
+  'World Tree': 'Yggdrasil (Norse), and world trees in many cultures',
+  'Mountain at the Center of the World': 'Mount Meru (Hindu, Buddhist, Jain), Kunlun (Chinese), Hara Berezaiti (Zoroastrian)',
+  'River of the Dead': 'the Sanzu River (Japanese Buddhist), Gjöll (Norse)',
+  'Bridge of Judgment': 'the Chinvat Bridge (Zoroastrian)',
+  'Hidden Kingdom': 'Shambhala (Tibetan Buddhist)',
+  'Navel of the World': 'the omphalos stone (Greek)',
+  'Hall of the Fallen': 'Valhalla (Norse)',
+  'Fields of the Blessed': 'Elysium and the Fortunate Isles (Greek)',
+  'Well of Wisdom': 'Mímisbrunnr (Norse), the Well of Segais (Irish)',
 };
 
 const ANCIENT_ARTIFACTS = ['the Shattered Crown', 'the Ninth Key', 'a Starmetal Blade', 'the Drowned Bell', 'the Mirror of Ages',
@@ -510,12 +585,12 @@ const PACT_BREAKERS = { Trickery: 5, Infernal: 5, Chaos: 4, Blood: 5 };
 const AI_GOD_NAMES = ['Vaelith', 'Orsk', 'Mirrade', 'Tolvan', 'Seshet', 'Kauros', 'Ilmara', 'Brann', 'Zephine', 'Hadrel', 'Nyxa', 'Corvane'];
 const AI_EPITHETS = ['the Unseen', 'the Old', 'of the Long Road', 'the Bright-Eyed', 'Who Waits', 'the Many-Handed', 'of Salt and Ash', 'the Quiet', 'the Deep', 'of the First Fire', 'the Patient', 'the Hungry'];
 
-return { DOMAINS, DOMAIN_INFO, NATURAL_DOMAINS, UNCLAIMED_EFFECTS, DOMAIN_POWERS, PEOPLE_TRAITS, PEOPLE_TRAIT_COUNT, RACE_TRAITS, ALL_TRAITS, raceTrait, RACES, ARTIFACT_EFFECTS, choicesFor, ALIGNMENTS, GOD_COLORS, BIOMES, RELIEF, WONDERS, AMBITION_POWER, AMBITIONS, WONDER_TEXT, ANCIENT_ARTIFACTS, ANCIENT_EVILS, ACTIONS, MAX_DOMAINS, LEGEND_ROUNDS, LEGEND_KINDS, LEGEND_NAMES, BUILDINGS, MAX_BUILDINGS, DEVOTION, DEEDS, CULT_ROUNDS, PEACEFUL, EVENTS, EVENT_DECKS, AI_STRATEGY, FRIENDLY_PAIRS, RIVAL_PAIRS, PACT_KEEPERS, PACT_BREAKERS, AI_GOD_NAMES, AI_EPITHETS };
+return { DOMAINS, DOMAIN_INFO, NATURAL_DOMAINS, UNCLAIMED_EFFECTS, DOMAIN_POWERS, PEOPLE_TRAITS, PEOPLE_TRAIT_COUNT, RACE_TRAITS, ALL_TRAITS, raceTrait, RACES, ARTIFACT_EFFECTS, RELIC_TYPES, relicType, CURSE_TEXT, CURSE_CHANCE, PRAYER, PRAYERS, VICTORIES, choicesFor, ALIGNMENTS, GOD_COLORS, BIOMES, RELIEF, WONDERS, WONDER_BASE, AMBITION_POWER, AMBITIONS, WONDER_TEXT, WONDER_LORE, ANCIENT_ARTIFACTS, ANCIENT_EVILS, ACTIONS, MAX_DOMAINS, LEGEND_ROUNDS, LEGEND_KINDS, LEGEND_NAMES, BUILDINGS, MAX_BUILDINGS, DEVOTION, DEEDS, CULT_ROUNDS, PEACEFUL, EVENTS, EVENT_DECKS, AI_STRATEGY, FRIENDLY_PAIRS, RIVAL_PAIRS, PACT_KEEPERS, PACT_BREAKERS, AI_GOD_NAMES, AI_EPITHETS };
 })();
 M.world = (() => {
 // Seeded hex world generation. Pointy-top hexes in "odd-r" offset layout: odd rows shift right half a hex.
 const { makeRng, hashString } = M.rng;
-const { WONDERS, ANCIENT_ARTIFACTS, ANCIENT_EVILS } = M.data;
+const { WONDERS, WONDER_BASE, ANCIENT_ARTIFACTS, ANCIENT_EVILS } = M.data;
 
 // shortcut: map size per player count is a guess (PD open question), tune after playtests.
 function mapSize(players) {
@@ -663,8 +738,23 @@ function generateWorld(seed, players, held = []) {
   place(2 + rng.int(3), isLand, (c, k) => ({ type: 'ruins', artifact: rng.next() < 0.6 ? arts[k] : null, explored: false }));
   const evils = rng.shuffle(ANCIENT_EVILS);
   place(1 + rng.int(3), (c) => isLand(c) && !c.river, (c, k) => ({ type: 'evil', name: evils[k], hidden: true, awake: false, threat: 0 }));
-  const wonders = rng.shuffle(WONDERS);
-  place(5, isLand, (c, k) => ({ type: 'wonder', name: wonders[k], hidden: true }));
+  // Each wonder needs its own kind of site; one with none left on this map is skipped for the next.
+  const site = {
+    'World Tree': (c) => c.biome === 'forest',
+    'Mountain at the Center of the World': (c) => c.relief === 'mountains',
+    'River of the Dead': (c) => c.river,
+    'Hidden Kingdom': (c) => c.relief !== 'mountains' && neighbors(world, c.i).some((n) => cells[n].relief === 'mountains' && isLand(cells[n])),
+    'Navel of the World': (c) => c.biome === 'grassland',
+    'Hall of the Fallen': (c) => c.relief === 'hills',
+    'Fields of the Blessed': (c) => c.biome === 'grassland' || c.biome === 'savanna',
+    'Well of Wisdom': (c) => neighbors(world, c.i).some((n) => cells[n].water === 'lake'),
+  };
+  let wanted = WONDER_BASE + Math.floor(players / 2);
+  for (const name of rng.shuffle(WONDERS)) {
+    if (!wanted) break;
+    const c = free((x) => isLand(x) && (!site[name] || site[name](x)))[0];
+    if (c) { c.feature = { type: 'wonder', name, hidden: true }; wanted--; }
+  }
 
   for (let l = 0; l < 2; l++) {
     const [a, b] = free(isLand);
@@ -710,7 +800,7 @@ M.game = (() => {
 // Game rules: setup, orders, simultaneous resolution, events and scoring. No DOM here.
 const { makeRng, hashString } = M.rng;
 const { DOMAINS, NATURAL_DOMAINS, GOD_COLORS, BIOMES, RELIEF, ACTIONS, LEGEND_KINDS, EVENTS, EVENT_DECKS, MAX_DOMAINS, LEGEND_ROUNDS, ARTIFACT_EFFECTS, AMBITIONS, AMBITION_POWER,
-  BUILDINGS, MAX_BUILDINGS, CULT_ROUNDS, PEACEFUL, LEGEND_NAMES, DEVOTION, DEEDS, raceTrait } = M.data;
+  BUILDINGS, MAX_BUILDINGS, CULT_ROUNDS, PEACEFUL, LEGEND_NAMES, DEVOTION, DEEDS, VICTORIES, PRAYER, PRAYERS, RELIC_TYPES, CURSE_CHANCE, relicType, raceTrait } = M.data;
 const { generateWorld, neighbors, distance, isLand, hexLabel } = M.world;
 
 const MAX_ACTIONS = 3;
@@ -723,7 +813,11 @@ const RITE_ROLL = 4; // an ascension rite is answered on this or more (d6)
 const ART_FULL = 2; // artifacts past this many are worth 1 Divine Power each, not 2
 // Base Divine Power per thing a god holds (scores() adds domain, trait and artifact bonuses). The wiki reads these too.
 const POWER = { settlement: 1, state: 3, artifact: 2, landmark: 1, wonder: 2, legend: 3, deadLegend: 1, evil: 3, throne: 3, faithPer: 5 };
-const DOMINANCE = 0.25; // share of the land in your states that wins at once
+// Hegemony: a share of all settlements (more with few gods, and at least MIN), or of the land in your states.
+const HEGEMONY = { settlements: 0.3, perGod: 1.5, min: 6, land: 0.25 };
+const hegemonyShare = (g) => Math.max(HEGEMONY.settlements, HEGEMONY.perGod / g.players.length);
+const CONCORD = { states: 2, quiet: 3 }; // plus pacts with half the other gods
+const concordPacts = (g) => Math.max(1, Math.ceil((g.players.length - 1) / 2));
 const FOREST = ['forest', 'taiga', 'jungle', 'swamp'];
 const WOODS = ['forest', 'taiga', 'jungle']; // what burns
 const COLD = ['tundra', 'taiga'];
@@ -761,6 +855,7 @@ function migrate(g) {
     p.color = GOD_COLORS[p.id]; p.letter = String(p.letter || p.id + 1).slice(0, 1);
   }
   g.pool ||= []; g.lost ||= [];
+  for (const a of g.artifacts || []) a.type ||= relicType(a.name);
   if (g.stage === 'draft' && g.players.every((p) => p.domains.length === 2 && p.godName)) g.stage = 'maps';
   return g;
 }
@@ -824,12 +919,12 @@ function chooseMap(g, seed) {
   const spots = rng.shuffle(g.world.cells.filter((c) => isLand(c) && !c.feature && c.relief !== 'mountains' && !c.people));
   for (const d of g.lost) spots.pop().feature = { type: 'throne', domain: d, hidden: true };
   g.rng = rng.state();
-  for (const p of g.players) addArtifact(g, { name: p.artifact || `${p.godName}'s relic`, effect: p.artifactEffect || 'crown', god: p.id, hex: null, origin: 'Starting artifact', round: 0 });
+  for (const p of g.players) addArtifact(g, { name: p.artifact || `${p.godName}'s relic`, effect: p.artifactEffect || 'crown', type: p.artifactType, god: p.id, hex: null, origin: 'Starting artifact', round: 0 });
   log(g, `The world of seed "${seed}" is chosen. Humans stir in the north and the south.`, 'world');
 }
 
 // rounds 0 = endless: the age runs until a god wins or the table ends it. Its eras last 3 rounds each, then stay late.
-const ENDLESS_TARGET = 60;
+const ENDLESS_TARGET = 120;
 const eraLength = (g) => (g.rounds ? g.rounds / 3 : 3);
 const era = (g, round = g.round) => (round <= Math.ceil(eraLength(g)) ? 'early' : round <= Math.ceil(2 * eraLength(g)) ? 'middle' : 'late');
 const years = (round) => `${(round - 1) * YEARS_PER_ROUND}–${round * YEARS_PER_ROUND}`;
@@ -841,7 +936,7 @@ let live = 0;
 const fire = (g, pid, t) => { if (live) { g.fired ||= {}; g.fired[t] = (g.fired[t] || 0) + 1; } return true; };
 const playing = (f) => (...a) => { live++; try { return f(...a); } finally { live--; } };
 const trait = (g, pid, t) => pid !== null && pid !== undefined && ((g.players[pid].traits || []).includes(t) || raceTrait(g.players[pid].people?.race) === t);
-const stateMin = (g, pid) => STATE_MIN - (trait(g, pid, 'founders') ? 1 : 0);
+const stateMin = (g, pid, hex) => STATE_MIN - (trait(g, pid, 'founders') ? 1 : 0) - (wonderNear(g, pid, 'Navel of the World', hex, 3) ? 1 : 0);
 const coastal = (w, c) => isLand(c) && neighbors(w, c.i).some((n) => w.cells[n].water === 'ocean');
 const DARK = ['Darkness', 'Death', 'Infernal'];
 const isDark = (g, pid) => DARK.some((d) => has(g, pid, d));
@@ -854,7 +949,7 @@ function log(g, text, kind = 'note') {
 }
 
 function addArtifact(g, a) {
-  g.artifacts.push({ id: g.artifacts.length, ...a });
+  g.artifacts.push({ id: g.artifacts.length, ...a, type: RELIC_TYPES[a.type] ? a.type : relicType(a.name) });
   if (a.effect === 'orb' && a.hex !== null) placeOrb(g, a.hex);
 }
 
@@ -865,6 +960,9 @@ function placeOrb(g, hex) {
 // Artifacts that work for their god right now: held in one of that god's settlements, and not dormant.
 const liveArts = (g, pid) => g.artifacts.filter((a) => a.god === pid && a.hex !== null && !a.dormant && g.world.cells[a.hex].settlement?.god === pid);
 const hasArt = (g, pid, effect) => pid !== null && pid !== undefined && liveArts(g, pid).some((a) => a.effect === effect);
+// Relic types: the power of each live artifact of this type near a hex (a cursed one counts twice).
+const relicPower = (g, pid, type, hex, r = 0) => (pid === null || pid === undefined ? 0
+  : liveArts(g, pid).filter((a) => a.type === type && (hex === undefined || distance(g.world, a.hex, hex) <= r)).reduce((t, a) => t + (a.cursed ? 2 : 1), 0));
 const artNear = (g, pid, effect, hex, r) => pid !== null && pid !== undefined && liveArts(g, pid).some((a) => a.effect === effect && distance(g.world, a.hex, hex) <= r);
 const nearOwn = (g, pid, hex, r) => g.world.cells.some((c) => c.settlement?.god === pid && distance(g.world, c.i, hex) <= r);
 // A wonder works for the god with a settlement on it, or else next to it.
@@ -953,7 +1051,7 @@ function checkOrder(g, pid, type, hex) {
       if (!own) return 'Pick one of your own settlements.';
       if (type === 'state' && s.state !== null) return 'This settlement already belongs to a state.';
       if (type === 'inspire' && (s.buildings || []).length >= MAX_BUILDINGS) return `A settlement holds at most ${MAX_BUILDINGS} buildings.`;
-      if (type === 'state' && stateMembers(g, hex, pid).length < stateMin(g, pid)) return `A state needs ${stateMin(g, pid)} or more of your settlements, each within 3 hexes of another.`;
+      if (type === 'state' && stateMembers(g, hex, pid).length < stateMin(g, pid, hex)) return `A state needs ${stateMin(g, pid, hex)} or more of your settlements, each within 3 hexes of another.`;
       break;
     case 'ownstate':
       if (!own || s.state === null) return 'Pick one of your settlements inside a state.';
@@ -964,6 +1062,7 @@ function checkOrder(g, pid, type, hex) {
       break;
     case 'attack':
       if (!attackable(g, pid, cell)) return 'Attack another god\'s or an independent settlement, a monster lair, a would-be god or an awakened evil.';
+      if (cell.settlement && wonderNear(g, cell.settlement.god, 'Hidden Kingdom', hex, 2) && !nearOwn(g, pid, hex, 3)) return 'The Hidden Kingdom hides this settlement: only a god with a settlement within 3 hexes can find it to attack.';
       break;
     case 'shape': case 'land':
       if (!isLand(cell)) return 'Pick a land hex.';
@@ -1049,7 +1148,7 @@ const rollOff = playing((g, clash) => {
   const rng = rngOf(g);
   let rolls, best;
   do {
-    rolls = clash.players.map((p) => ({ p, roll: rng.die(6) + (has(g, p, 'Trickery') ? 2 : 0) + (trait(g, p, 'mimics') && fire(g, p, 'mimics') ? 1 : 0) }));
+    rolls = clash.players.map((p) => ({ p, roll: rng.die(6) + (has(g, p, 'Trickery') ? 2 : 0) + (trait(g, p, 'mimics') && fire(g, p, 'mimics') ? 1 : 0) + relicPower(g, p, 'instrument') }));
     best = Math.max(...rolls.map((r) => r.roll));
   } while (rolls.filter((r) => r.roll === best).length > 1);
   g.rng = rng.state();
@@ -1070,6 +1169,12 @@ function breakPact(g, a, b) {
   g.pacts = g.pacts.filter((x) => !samePact(x, a, b));
   (g.betrayers ||= []).push(a);
   devote(g, a, -1);
+  for (const c of wonders(g, 'Bridge of Judgment')) {
+    const judge = wonderHolder(g, c);
+    if (judge === null || judge === a) continue;
+    g.players[a].favor -= 2; g.players[judge].favor++;
+    log(g, `The Bridge of Judgment weighs ${godName(g, a)}'s broken oath: −2 Divine Power, and ${godName(g, judge)} gains 1.`, 'note');
+  }
 }
 
 // ---------- Resolution ----------
@@ -1088,6 +1193,8 @@ const resolveRound = playing((g) => {
     const how = c.winner === 'all' ? 'agreed that every order stands' : c.rolls ? `rolled off; ${godName(g, c.winner)} won` : `agreed ${godName(g, c.winner)} prevails`;
     out(`Clash at ${hexLabel(w, c.hex)} between ${c.players.map((p) => godName(g, p)).join(', ')}: ${how}.`, 'clash');
   }
+
+  answerPrayers(g, out);
 
   // Time gods save what they don't spend, and pay back what they borrowed.
   for (const p of g.players.filter((q) => has(g, q.id, 'Time'))) {
@@ -1126,6 +1233,8 @@ const resolveRound = playing((g) => {
   }
   for (const [hex, list] of beasts) fightBeast(g, hex, list, out, rng);
   endOfRound(g, out, rng);
+  stakeClaims(g, out);
+  for (const p of g.players) p.prayer = prayerFor(g, p.id, rng);
   g.rng = rng.state();
   g.orders = {};
   g.clashes = [];
@@ -1207,9 +1316,9 @@ function resolveOrder(g, o, out, rng) {
       out(`${name} raises ${cell.landmark.name} at ${at}.`);
       break;
     case 'artifact': {
-      const [effect, nm] = splitDetail(o.detail, g, o.pid);
-      addArtifact(g, { name: nm || `Relic of ${name}`, effect, god: o.pid, hex: o.hex, origin: `Made by ${name} in ${s.name}`, round: g.round });
-      out(`${name} forges ${nm || `Relic of ${name}`} in ${s.name}. ${ARTIFACT_TEXT(effect)}`, 'artifact');
+      const [effect, nm, type] = splitDetail(o.detail, g, o.pid);
+      addArtifact(g, { name: nm || `Relic of ${name}`, effect, type, god: o.pid, hex: o.hex, origin: `Made by ${name} in ${s.name}`, round: g.round });
+      out(`${name} forges ${nm || `Relic of ${name}`} in ${s.name}. ${ARTIFACT_TEXT(effect, g.artifacts.at(-1))}`, 'artifact');
       break;
     }
     case 'market':
@@ -1232,7 +1341,7 @@ function resolveOrder(g, o, out, rng) {
       // A legend raised among tribes makes its home in the god's nearest settlement, since legends live and die with their home.
       const home = s?.god === o.pid ? cell : ownCells(g, o.pid).sort((a, b) => distance(w, a.i, o.hex) - distance(w, b.i, o.hex))[0];
       if (!home) { out(`${name}'s legend at ${at} finds no settlement to call home.`); break; }
-      const life = LEGEND_ROUNDS + (trait(g, o.pid, 'longlived') ? 2 : 0) + (trait(g, o.pid, 'elvish') && fire(g, o.pid, 'elvish') ? 1 : 0) + (wonderNear(g, o.pid, 'Fountain of Youth', o.hex, 2) ? 2 : 0);
+      const life = LEGEND_ROUNDS + (trait(g, o.pid, 'longlived') ? 2 : 0) + (trait(g, o.pid, 'elvish') && fire(g, o.pid, 'elvish') ? 1 : 0) + (wonderNear(g, o.pid, 'Fountain of Youth', o.hex, 2) ? 2 : 0) + (wonderNear(g, o.pid, 'World Tree', o.hex, 2) ? 1 : 0);
       g.legends.push({ name: lname, kind: k, god: o.pid, hex: home.i, born: g.round, dies: g.round + life - 1, alive: true }); // it acts this round too
       out(`${/^[aeiou]/.test(k) ? 'An' : 'A'} ${k}, ${lname}, rises among ${name}'s people at ${at}${home === cell ? '' : ` and makes their home in ${home.settlement.name}`}, for ${life} rounds. ${LEGEND_TEXT[k]}`, 'legend');
       break;
@@ -1275,7 +1384,7 @@ function resolveOrder(g, o, out, rng) {
       break;
     }
     case 'steal': {
-      const roll = rng.die(6);
+      const roll = rng.die(6) + (g.artifacts.find((x) => x.hex === o.hex)?.type === 'jewel' ? 1 : 0);
       if (roll >= 3) stealArtifact(g, o.hex, o.pid, out, `${name} steals`);
       else out(`${name}'s thieves are caught in ${s.name} (rolled ${roll}).`);
       break;
@@ -1308,8 +1417,8 @@ function resolveOrder(g, o, out, rng) {
       const opts = riteDomains(g);
       const d = opts.includes(o.detail) ? o.detail : opts[0];
       if (!d || p.domains.length >= MAX_DOMAINS) { out(`${name}'s ascension rite in ${s.name} finds no throne to climb.`); break; }
-      const roll = rng.die(6);
-      if (roll < RITE_ROLL) { out(`${name}'s ascension rite in ${s.name} goes unanswered (rolled ${roll}; it needs ${RITE_ROLL}+).`, 'throne'); break; }
+      const roll = rng.die(6), need = RITE_ROLL - (wonderNear(g, o.pid, 'Mountain at the Center of the World', o.hex, 2) ? 1 : 0);
+      if (roll < need) { out(`${name}'s ascension rite in ${s.name} goes unanswered (rolled ${roll}; it needs ${need}+).`, 'throne'); break; }
       claimDomain(g, o.pid, d, out, `through an ascension rite in ${s.name}`);
       break;
     }
@@ -1393,8 +1502,8 @@ function resolveOrder(g, o, out, rng) {
         const f = cell.feature;
         const home = ownCells(g, o.pid).sort((a, b) => distance(w, a.i, o.hex) - distance(w, b.i, o.hex))[0];
         if (f.artifact && !f.explored && home) {
-          addArtifact(g, { name: f.artifact, effect: rng.pick(['ward', 'banner', 'crown', 'beacon', 'harvest']), god: o.pid, hex: home.i, origin: 'Grave goods from a tomb', round: g.round });
-          out(`${name}'s mourners carry ${f.artifact} from the ruins to ${home.settlement.name}. ${ARTIFACT_TEXT(g.artifacts[g.artifacts.length - 1].effect)}`, 'artifact');
+          addArtifact(g, { name: f.artifact, effect: rng.pick(['ward', 'banner', 'crown', 'beacon', 'harvest']), god: o.pid, hex: home.i, origin: 'Grave goods from a tomb', round: g.round, cursed: rng.die(CURSE_CHANCE) === 1 });
+          out(`${name}'s mourners carry ${f.artifact} from the ruins to ${home.settlement.name}. ${ARTIFACT_TEXT(g.artifacts[g.artifacts.length - 1].effect, g.artifacts[g.artifacts.length - 1])}`, 'artifact');
         }
         cell.feature = null; // laid to rest: the dead here can't be raised
       } else { out(`${name}'s mourners find no one to lay to rest at ${at}.`); break; }
@@ -1469,11 +1578,16 @@ const AMBITION_MEASURE = {
   Travel: (g, pid) => { const own = ownCells(g, pid); return Math.max(0, ...own.flatMap((a) => own.map((b) => distance(g.world, a.i, b.i)))); },
 };
 
+// Long games (15+ rounds, or endless) add a 4th and 5th step at 1.5 and 2 times the 3rd.
+const longGame = (g) => !g.rounds || g.rounds >= 15;
+const ambitionSteps = (g, steps) => (longGame(g) ? [...steps, Math.ceil(steps[2] * 1.5), steps[2] * 2] : steps);
+
 // Where a god stands on each of its Ambitions: the count now, the steps reached (kept once reached) and the next target.
 function ambitions(g, pid) {
   const p = g.players[pid];
   return p.domains.map((d) => {
-    const a = AMBITIONS[d];
+    const a = { ...AMBITIONS[d] };
+    a.steps = ambitionSteps(g, a.steps);
     const now = AMBITION_MEASURE[d](g, pid);
     const reached = Math.max(p.ambitions?.[d] || 0, a.steps.filter((t) => now >= t).length);
     return { domain: d, ...a, now, reached, next: a.steps[reached] ?? null };
@@ -1485,7 +1599,7 @@ function checkAmbitions(g, out) {
     const was = p.ambitions[a.domain] || 0;
     if (a.reached <= was) continue;
     p.ambitions[a.domain] = a.reached;
-    out(`${godName(g, p.id)} reaches step ${a.reached} of 3 of the ${a.domain} Ambition, ${a.name} (${a.text.toLowerCase()}: ${a.steps[a.reached - 1]}). +${(a.reached - was) * AMBITION_POWER} Divine Power.`, 'ambition');
+    out(`${godName(g, p.id)} reaches step ${a.reached} of ${a.steps.length} of the ${a.domain} Ambition, ${a.name} (${a.text.toLowerCase()}: ${a.steps[a.reached - 1]}). +${(a.reached - was) * AMBITION_POWER} Divine Power.`, 'ambition');
   }
 }
 
@@ -1522,13 +1636,14 @@ const LEGEND_TEXT = {
   tyrant: 'The tyrant adds +2 to attacks within 3 hexes and conquers a neighbour each round, but may rebel.',
 };
 
-const ARTIFACT_TEXT = (effect) => (ARTIFACT_EFFECTS[effect] ? `(${ARTIFACT_EFFECTS[effect].name}: ${ARTIFACT_EFFECTS[effect].text})` : '');
+const ARTIFACT_TEXT = (effect, a) => (ARTIFACT_EFFECTS[effect] ? `(${ARTIFACT_EFFECTS[effect].name}: ${ARTIFACT_EFFECTS[effect].text}${a ? ` ${RELIC_TYPES[a.type].name}: ${RELIC_TYPES[a.type].text}${a.cursed ? ' It is cursed: its type power counts twice, but it drains its god\'s Devotion unless a temple stands with it.' : ''}` : ''})` : '');
 
-// Artifact orders carry "effect|name".
+// An artifact order's detail: "effect|name", or "effect|name|type".
 function splitDetail(detail, g, pid) {
   const [a, ...rest] = String(detail || '').split('|');
   const effect = rest.length ? a : 'crown';
-  return [effect, (rest.length ? rest.join('|') : a).trim()];
+  const type = rest.length > 1 && RELIC_TYPES[rest.at(-1)] ? rest.pop() : undefined;
+  return [effect, (rest.length ? rest.join('|') : a).trim(), type];
 }
 
 function claimDomain(g, pid, d, out, how) {
@@ -1620,6 +1735,7 @@ function defense(g, hex, roll = false) {
   if (g.artifacts.some((a) => a.hex === hex && a.god === q && a.effect === 'ward' && !a.dormant)) d += 2;
   if (artNear(g, q, 'lantern', hex, 2)) d++;
   if (hasBuilding(c, 'castle')) d += 2;
+  d += relicPower(g, q, 'armor', hex, 0);
   return d;
 }
 
@@ -1641,7 +1757,9 @@ function attackRoll(g, pid, hex, strength, rng) {
   if (fullMoon(g)) v += (has(g, pid, 'Moon') ? 2 : 0) + (trait(g, pid, 'werefolk') ? 2 : 0);
   v += (has(g, pid, 'War') ? 1 : 0) + (trait(g, pid, 'warlike') ? 1 : 0) + (trait(g, pid, 'berserkers') ? 2 : 0);
   if (artNear(g, pid, 'banner', hex, 2)) v++;
+  if (wonderNear(g, pid, 'Hall of the Fallen', hex, 3)) v++;
   if (artNear(g, pid, 'warbanner', hex, 3)) v += 2;
+  v += relicPower(g, pid, 'weapon', hex, 1) + (isBeast(cell) ? 2 * relicPower(g, pid, 'key', hex, 3) : 0);
   if (w.cells.some((x) => x.settlement?.god === pid && hasBuilding(x, 'camp') && distance(w, x.i, hex) <= 2)) v++;
   if (g.legends.some((l) => l.alive && l.god === pid && l.kind === 'tyrant' && distance(w, l.hex, hex) <= 3)) v += 2;
   if (isBeast(cell)) {
@@ -1710,6 +1828,7 @@ function transfer(g, hex, to, out) {
   }
   if (to !== null && s.god !== null && s.god !== to) { tally(g, to, 'taken'); s.taken = g.round; }
   if (s.god !== null && s.god !== to) devote(g, s.god, -1);
+  if (s.god !== null && s.god !== to && wonderNear(g, s.god, 'Hall of the Fallen', hex, 3)) { g.players[s.god].favor++; out?.(`The fallen of ${s.name} go to the Hall: ${godName(g, s.god)} gains 1 Divine Power.`, 'note'); }
   for (const art of g.artifacts.filter((x) => x.hex === hex && x.god !== to)) { if (to !== null) tally(g, to, 'stolen'); art.god = to; if (out && to !== null) out(`${godName(g, to)} captures ${art.name}.`, 'war'); }
   s.god = to; s.state = null; s.capital = false;
   if (s.cult && s.cult.god === to) delete s.cult;
@@ -1814,8 +1933,8 @@ function discover(g, hex, pid, out, rng) {
     if (f?.type === 'ruins' && !f.explored) {
       f.explored = true;
       if (f.artifact) {
-        addArtifact(g, { name: f.artifact, effect: rng.pick(['ward', 'banner', 'crown', 'beacon', 'harvest']), god: pid, hex: w.cells[i].settlement?.god === pid ? i : hex, origin: 'Ancient artifact found in ruins', round: g.round });
-        out(`In the ruins, ${name}'s people unearth ${f.artifact}. ${ARTIFACT_TEXT(g.artifacts[g.artifacts.length - 1].effect)}`, 'artifact');
+        addArtifact(g, { name: f.artifact, effect: rng.pick(['ward', 'banner', 'crown', 'beacon', 'harvest']), god: pid, hex: w.cells[i].settlement?.god === pid ? i : hex, origin: 'Ancient artifact found in ruins', round: g.round, cursed: rng.die(CURSE_CHANCE) === 1 });
+        out(`In the ruins, ${name}'s people unearth ${f.artifact}. ${ARTIFACT_TEXT(g.artifacts[g.artifacts.length - 1].effect, g.artifacts[g.artifacts.length - 1])}`, 'artifact');
         if (rng.next() < 0.34) { out(`${f.artifact} was a seal...`, 'evil'); wakeEvil(g, null, out, rng); }
       } else out(`The ruins at ${hexLabel(w, i)} hold only dust.`);
     }
@@ -1852,7 +1971,7 @@ function stateMembers(g, hex, pid) {
 function foundState(g, hex, pid, detail, out) {
   const w = g.world;
   const members = stateMembers(g, hex, pid);
-  if (members.length < stateMin(g, pid)) { out(`${godName(g, pid)} tries to found a state at ${w.cells[hex].settlement.name}, but too few settlements stand near it.`); return; }
+  if (members.length < stateMin(g, pid, hex)) { out(`${godName(g, pid)} tries to found a state at ${w.cells[hex].settlement.name}, but too few settlements stand near it.`); return; }
   if (members.length < STATE_MIN) fire(g, pid, 'founders');
   const base = detail || `Realm of ${peopleName(g, w.cells[hex].settlement.people)}`;
   const st = { id: g.states.length, name: g.states.some((x) => x.name === base) ? `${base} of ${w.cells[hex].settlement.name}` : base, god: pid, capital: hex, people: w.cells[hex].settlement.people, founded: g.round, fallen: null };
@@ -1971,7 +2090,7 @@ function legendsAct(g, out, rng) {
     if (l.kind === 'hero') {
       const foe = w.cells.filter((x) => isBeast(x) && distance(w, x.i, l.hex) <= 3).sort((a, b) => distance(w, a.i, l.hex) - distance(w, b.i, l.hex))[0];
       if (foe) {
-        const v = rng.die(6) + 3 + (has(g, l.god, 'Light') ? 2 : 0);
+        const v = rng.die(6) + 3 + (has(g, l.god, 'Light') ? 2 : 0) + 2 * relicPower(g, l.god, 'weapon', l.hex, 0);
         const def = rng.die(6) + beastDefense(foe.feature);
         if (v > def) beastFalls(g, foe.i, [{ pid: l.god, v }], out, `The hero ${l.name} rides out against ${foe.feature.name} (${v} vs ${def})`);
         else if (foe.feature.type === 'evil') { foe.feature.threat = Math.max(1, foe.feature.threat - 1); out(`The hero ${l.name} fights ${foe.feature.name} (${v} vs ${def}) and wounds it (threat ${foe.feature.threat}).`, 'legend'); }
@@ -1985,7 +2104,7 @@ function legendsAct(g, out, rng) {
     } else if (l.kind === 'prophet') {
       g.players[l.god].favor++;
       devote(g, l.god, 1);
-      const tribes = w.cells.filter((x) => !x.settlement && x.people && x.people !== s.people && distance(w, x.i, l.hex) <= 2).slice(0, 2);
+      const tribes = w.cells.filter((x) => !x.settlement && x.people && x.people !== s.people && distance(w, x.i, l.hex) <= 2).slice(0, 2 + relicPower(g, l.god, 'idol', l.hex, 0));
       for (const t of tribes) t.people = s.people;
       out(`The prophet ${l.name} preaches ${name}'s word: +1 Divine Power${tribes.length ? `, and ${tribes.length} tribe${tribes.length > 1 ? 's' : ''} convert` : ''}.`, 'legend');
     } else if (l.kind === 'archmage') {
@@ -1993,7 +2112,7 @@ function legendsAct(g, out, rng) {
       const school = !hasBuilding(c, 'school') && (s.buildings || []).length < MAX_BUILDINGS;
       if (school) addBuilding(g, s, 'school');
       out(`The archmage ${l.name} weaves a ward over ${s.name}${school ? ' and founds a magic school there' : ''}.`, 'legend');
-      reveal(g, l.hex, 3, out, name);
+      reveal(g, l.hex, 3 + Math.min(1, relicPower(g, l.god, 'staff', l.hex, 0)), out, name);
     } else if (l.kind === 'tyrant') {
       if (rng.die(6) === 1) {
         l.alive = false;
@@ -2223,7 +2342,7 @@ function cultSources(g, c, pid) {
 function newCult(g, pid, mine, out, rng, sure = false) {
   const w = g.world;
   if (!sure && rng.next() >= 0.3) return false;
-  const guarded = (c) => w.cells.some((x) => x.settlement?.god === pid && hasBuilding(x, 'temple') && distance(w, x.i, c.i) <= 2);
+  const guarded = (c) => w.cells.some((x) => x.settlement?.god === pid && hasBuilding(x, 'temple') && distance(w, x.i, c.i) <= 2) || relicPower(g, pid, 'idol', c.i, 2) > 0;
   const cands = mine.filter((c) => !c.settlement.cult && !c.settlement.capital && !guarded(c)).map((c) => ({ c, src: cultSources(g, c, pid) })).filter((x) => x.src.length);
   if (!cands.length) return false;
   const { c, src } = rng.pick(cands);
@@ -2273,15 +2392,27 @@ function mortalWar(g, pid, mine, out, rng) {
   const ps = prey.settlement;
   const target = ps.god === null ? 'independent' : `${godName(g, ps.god)}'s`;
   const why = grudge.includes(ps.god) ? ' to avenge an old wrong' : hasBuilding(w.cells.find((c) => c.settlement === from), 'camp') ? ' from their war camp' : '';
-  const atk = attackRoll(g, pid, prey.i, 1, rng);
+  const fromCell = w.cells.find((c) => c.settlement === from);
+  const atk = attackRoll(g, pid, prey.i, 1, rng) + relicPower(g, pid, 'instrument', fromCell.i, 2);
   const def = rng.die(6) + defense(g, prey.i, true);
   if (ps.god !== null) (g.grudges ||= []).push({ by: pid, on: ps.god, round: g.round });
-  if (atk <= def) { out(`With no god's word, the ${peopleOf(g, from)} of ${from.name} march${why} on ${target} ${ps.name} (${atk} vs ${def}) and are driven back.`, 'mortal'); return; }
+  if (atk <= def) { if (ps.god !== null) g.players[pid].lostWar = { foe: ps.god, round: g.round }; out(`With no god's word, the ${peopleOf(g, from)} of ${from.name} march${why} on ${target} ${ps.name} (${atk} vs ${def}) and are driven back.`, 'mortal'); return; }
   tally(g, pid, 'conquered');
   ps.fort = 0;
   for (const l of g.legends.filter((x) => x.alive && x.hex === prey.i)) { l.alive = false; out(`The ${l.kind} ${l.name} falls with ${ps.name}.`, 'legend'); }
   out(`With no god's word, the ${peopleOf(g, from)} of ${from.name} march${why} on ${target} ${ps.name} (${atk} vs ${def}) and take it for ${godName(g, pid)}.`, 'mortal');
   transfer(g, prey.i, pid, out);
+}
+
+// What a relic's type does each round (a cursed relic doubles it, and drains Devotion unless a temple holds the curse).
+function relicAct(g, a, s, out) {
+  const w = g.world, pid = a.god, cell = w.cells[a.hex];
+  const age = g.round - (a.round || 0), every = a.cursed ? 2 : 3;
+  if (a.type === 'vessel' && s.fort < (a.cursed ? 4 : 2)) { s.fort++; out(`${a.name} restores the walls of ${s.name} (+1 wall).`, 'artifact'); }
+  if (a.type === 'staff') cell.ley = true;
+  if (a.type === 'tome' && age > 0 && age % every === 0) { const h = hiddenThings(g, pid)[0]; if (h) { learn(g, pid, h); out(`${a.name} reveals a secret to ${godName(g, pid)}.`, 'artifact'); } }
+  if (a.type === 'mirror' && age > 0 && age % every === 0 && !s.ward) { s.ward = true; out(`${a.name} shows ${s.name} what is coming: it is warded against the next harm.`, 'artifact'); }
+  if (a.cursed && !hasBuilding(cell, 'temple')) { devote(g, pid, -1); out(`The curse on ${a.name} gnaws at the faith of ${godName(g, pid)}'s people (−1 Devotion).`, 'artifact'); }
 }
 
 function artifactsAct(g, out, rng) {
@@ -2295,6 +2426,7 @@ function artifactsAct(g, out, rng) {
     if (w.cells[a.hex].settlement?.god !== pid) continue;
     const s = w.cells[a.hex].settlement;
     const free = (r) => w.cells.filter((c) => isLand(c) && !c.settlement && !c.people && !isBeast(c) && distance(w, c.i, a.hex) <= r);
+    relicAct(g, a, s, out);
     switch (a.effect) {
       case 'beacon': reveal(g, a.hex, 3, out, godName(g, pid)); break;
       case 'harvest': case 'seed': {
@@ -2356,6 +2488,21 @@ function wondersAct(g, out) {
     const mended = pid === null ? [] : w.cells.filter((x) => x.settlement?.god === pid && x.settlement.fort < 2 && distance(w, x.i, c.i) <= 2);
     for (const x of mended) x.settlement.fort++;
     if (mended.length) out(`The Healing Gardens mend ${mended.map((x) => x.settlement.name).join(', ')} (+1 wall).`);
+  }
+  for (const c of wonders(g, 'World Tree')) {
+    const pid = wonderHolder(g, c);
+    if (pid === null) continue;
+    let n = 0;
+    for (const t of w.cells.filter((x) => x.settlement?.god === pid && distance(w, x.i, c.i) <= 3)) {
+      const spot = neighbors(w, t.i).map((i) => w.cells[i]).find((x) => isLand(x) && !x.settlement && !x.people && !isBeast(x));
+      if (spot) { spot.people = t.settlement.people; n++; }
+    }
+    if (n) out(`The roots of the World Tree carry ${godName(g, pid)}'s peoples into ${n} new hex${n > 1 ? 'es' : ''}.`);
+  }
+  for (const c of wonders(g, 'Well of Wisdom')) {
+    const pid = wonderHolder(g, c);
+    const h = pid === null ? null : hiddenThings(g, pid)[0];
+    if (h) { learn(g, pid, h); out(`${godName(g, pid)} drinks from the Well of Wisdom and learns a secret.`); }
   }
 }
 
@@ -2465,6 +2612,7 @@ function razeSettlement(g, hex, text, out, sure = false) {
   out(`${text}; it falls to ruin.`, 'war');
   if (trait(g, q, 'raven') && fire(g, q, 'raven')) { g.players[q].favor++; out(`The Raven Queen takes her due from ${s.name}: ${godName(g, q)} gains 1 Divine Power.`, 'note'); }
   for (const p of g.players.filter((q) => has(g, q.id, 'Death') && nearOwn(g, q.id, hex, 3))) { p.favor++; out(`${godName(g, p.id)} gathers the souls of ${s.name} (+1 Divine Power).`, 'note'); }
+  for (const p of g.players.filter((q) => wonderNear(g, q.id, 'River of the Dead', hex, 3))) { p.favor++; out(`The souls of ${s.name} cross the River of the Dead: ${godName(g, p.id)} gains 1 Divine Power.`, 'note'); }
 }
 
 // ---------- Events ----------
@@ -2649,6 +2797,8 @@ function scores(g) {
     const held = wonders(g).filter((c) => wonderHolder(g, c) === pid).length;
     const legendPower = g.legends.filter((l) => l.god === pid).reduce((t, l) => t + (l.alive || !unclaimed(g, 'Grave') ? POWER.legend : POWER.deadLegend), 0);
     const legends = g.legends.filter((l) => l.god === pid).length;
+    const blessed = g.legends.filter((l) => l.god === pid && !l.alive && wonderNear(g, pid, 'Fields of the Blessed', l.hex, 3)).length;
+    const navel = states.filter((st) => wonderNear(g, pid, 'Navel of the World', st.capital, 3)).length * 2;
     const evils = g.evilsDefeated.filter((e) => e.god === pid).length;
     const thrones = Math.max(0, p.domains.length - 2);
     const followers = w.cells.filter((c) => c.settlement?.god === pid || (c.people && w.peoples.find((x) => x.id === c.people)?.god === pid)).length;
@@ -2678,8 +2828,9 @@ function scores(g) {
     const bonus = { trade: trade + markets, domain, faith, favor: p.favor || 0, ambition };
     // shortcut: draft point values from PD section 2 and first-guess bonuses; balance after playtests.
     const artPower = has(g, pid, 'Draconic') ? artifacts * POWER.artifact : Math.min(artifacts, ART_FULL) * POWER.artifact + Math.max(0, artifacts - ART_FULL);
-    const power = settlements * POWER.settlement + states.length * stateValue + artPower + arts.filter((a) => a.effect === 'crown' && !a.dormant).length + marks
-      + held * POWER.wonder + legendPower + evils * POWER.evil + thrones * POWER.throne + bonus.trade + bonus.domain + bonus.faith + bonus.favor + ambition;
+    const relics = liveArts(g, pid).reduce((t, a) => t + (a.cursed ? 2 : 1) * ((a.type === 'jewel' ? 1 : 0) + (a.type === 'regalia' && w.cells[a.hex].settlement.capital ? 1 : 0)), 0);
+    const power = settlements * POWER.settlement + states.length * stateValue + artPower + relics + arts.filter((a) => a.effect === 'crown' && !a.dormant).length + marks
+      + held * POWER.wonder + legendPower + blessed + navel + evils * POWER.evil + thrones * POWER.throne + bonus.trade + bonus.domain + bonus.faith + bonus.favor + ambition;
     return { id: pid, settlements, states: states.length, territory, share: territory / land, artifacts, landmarks, wonders: held, legends, evils, thrones, followers, ...bonus, power };
   });
 }
@@ -2696,13 +2847,91 @@ function endAge(g) {
 const TIEBREAKS = [['settlements', 'settlements'], ['thrones', 'thrones'], ['ambition', 'Ambition steps']];
 const rank = (a, b) => b.power - a.power || TIEBREAKS.reduce((d, [k]) => d || b[k] - a[k], 0);
 
-// Dominance ends the game early; faith, legacy and power are compared at the end.
+// ---------- Prayers ----------
+
+// What a god's peoples pray for next round, or null with no settlement. Built at the end of a round, answered by the next one's orders.
+function prayerFor(g, pid, rng) {
+  const w = g.world;
+  const own = ownCells(g, pid);
+  if (!own.length) return null;
+  const town = (c) => c.settlement.name;
+  const asks = [];
+  const lost = g.players[pid].lostWar;
+  if (lost?.round === g.round && !hasPact(g, pid, lost.foe)) asks.push({ kind: 'peace', foe: lost.foe, text: `peace with ${godName(g, lost.foe)}` });
+  const wrong = (g.grudges || []).find((x) => x.on === pid && x.by !== pid && x.round === g.round && ownCells(g, x.by).length);
+  if (wrong) asks.push({ kind: 'vengeance', foe: wrong.by, text: `vengeance on ${godName(g, wrong.by)}` });
+  const threat = own.find((c) => w.cells.some((x) => distance(w, x.i, c.i) <= 2 && ((x.settlement && x.settlement.god !== pid && x.settlement.god !== null) || isBeast(x))));
+  if (threat) asks.push({ kind: 'walls', hex: threat.i, text: `walls for ${town(threat)}` });
+  const beast = w.cells.find((x) => isBeast(x) && own.some((c) => distance(w, x.i, c.i) <= 3));
+  if (beast) asks.push({ kind: 'deliverance', hex: beast.i, text: `deliverance from the ${beast.feature.name || beast.feature.type} at ${hexLabel(w, beast.i)}` });
+  if (!own.some((c) => hasBuilding(c, 'temple')) && w.cells.some((x) => x.settlement && x.settlement.god !== pid && x.settlement.god !== null && hasBuilding(x, 'temple') && own.some((c) => distance(w, x.i, c.i) <= 3)))
+    asks.push({ kind: 'temple', text: 'a temple of their own' });
+  const crowded = own.find((c) => !neighbors(w, c.i).some((n) => isLand(w.cells[n]) && !w.cells[n].settlement && !w.cells[n].feature));
+  if (crowded) asks.push({ kind: 'home', hex: crowded.i, text: `a new home near ${town(crowded)}` });
+  const ask = asks.length ? rng.pick(asks) : { kind: 'sign', text: 'a sign of their god' };
+  return { ...ask, round: g.round + 1 };
+}
+
+// Does this order answer the prayer?
+function answers(g, pid, pr, o) {
+  if (!pr) return false;
+  const c = g.world.cells[o.hex];
+  const attack = o.type === 'attack' || o.type === 'warhost';
+  switch (pr.kind) {
+    case 'walls': return o.type === 'fortify' && o.hex === pr.hex;
+    case 'vengeance': return attack && c.settlement?.god === pr.foe;
+    case 'deliverance': return attack && o.hex === pr.hex;
+    case 'temple': return o.type === 'inspire' && o.detail === 'temple';
+    case 'home': return o.type === 'settle' && distance(g.world, o.hex, pr.hex) <= 3;
+    case 'sign': return o.type === 'landmark' || o.type === 'legend';
+    default: return false;
+  }
+}
+
+function answerPrayers(g, out) {
+  for (const p of g.players) {
+    const pr = p.prayer;
+    if (!pr || pr.round !== g.round) continue;
+    const ok = pr.kind === 'peace' ? hasPact(g, p.id, pr.foe) : ordersFor(g, p.id).some((o) => answers(g, p.id, pr, o));
+    if (ok) { p.favor += PRAYER.power; devote(g, p.id, PRAYER.devotion); out(`${godName(g, p.id)} answers its peoples' prayer for ${pr.text} (+${PRAYER.power} Divine Power, +${PRAYER.devotion} Devotion).`, 'mortal'); }
+    else { devote(g, p.id, PRAYER.ignored); out(`${godName(g, p.id)}'s peoples prayed for ${pr.text} and heard nothing (−${-PRAYER.ignored} Devotion).`, 'mortal'); }
+    p.prayer = null;
+  }
+}
+
+// Early wins. A god that meets a path at the end of a round claims it for all to see; if it still meets it at the end
+// of the next round, it wins. The table (and every AI god) has that round to stop it.
+function claimPaths(g, s = scores(g)) {
+  const w = g.world;
+  const towns = w.cells.filter((c) => c.settlement).length;
+  return s.flatMap((x) => {
+    const paths = [];
+    if ((x.settlements >= HEGEMONY.min && x.settlements >= towns * hegemonyShare(g)) || x.share >= HEGEMONY.land) paths.push('hegemony');
+    if (g.round >= CONCORD.quiet && x.states >= CONCORD.states && pactCount(g, x.id) >= concordPacts(g)
+      && !(g.grudges || []).some((r) => r.on === x.id && r.by !== x.id && r.round > g.round - CONCORD.quiet)) paths.push('concord');
+    if (!g.rounds && x.power >= ENDLESS_TARGET) paths.push('legend');
+    return paths.map((path) => ({ id: x.id, path }));
+  });
+}
+
+function stakeClaims(g, out) {
+  const old = g.claims || [];
+  g.claims = claimPaths(g).map((c) => old.find((o) => o.id === c.id && o.path === c.path) || { ...c, round: g.round });
+  for (const c of g.claims) {
+    const v = VICTORIES[c.path];
+    if (c.round === g.round) out(`${godName(g, c.id)} claims ${v.name}: ${v.claim}. If it still holds at the end of next round, ${godName(g, c.id)} wins.`, 'claim');
+    else out(`${godName(g, c.id)} has held ${v.name} for a full round!`, 'claim');
+  }
+  for (const o of old.filter((o) => !g.claims.some((c) => c.id === o.id && c.path === o.path))) out(`${godName(g, o.id)}'s claim to ${VICTORIES[o.path].name} is broken.`, 'claim');
+}
+
 function checkVictory(g) {
   const s = scores(g);
-  const dom = s.filter((x) => x.share >= DOMINANCE).sort((a, b) => b.share - a.share || rank(a, b))[0];
-  if (dom) return { id: dom.id, path: 'dominance', text: `${godName(g, dom.id)} rules a quarter of the land: victory by dominance!` };
+  if (!g.ended) {
+    const held = (g.claims || []).filter((c) => c.round < g.round).map((c) => ({ ...c, ...s[c.id] })).sort(rank)[0];
+    if (held) return { id: held.id, path: held.path, text: `${godName(g, held.id)} ${VICTORIES[held.path].win}` };
+  }
   const [best, next] = s.slice().sort(rank);
-  if (!g.rounds && best.power >= ENDLESS_TARGET) return { id: best.id, path: 'legend', text: `${godName(g, best.id)} reaches ${best.power} Divine Power and becomes the god above all gods!` };
   if (!g.ended && (!g.rounds || g.round < g.rounds)) return null;
   if (next && !rank(best, next)) {
     const tied = s.filter((x) => !rank(best, x)).map((x) => godName(g, x.id));
@@ -2712,21 +2941,30 @@ function checkVictory(g) {
   return { id: best.id, path: 'divine power', text: `${godName(g, best.id)} ends the Age of Gods with the most Divine Power (${best.power}${by}).` };
 }
 
-return { MAX_ACTIONS, MAX_HEXES, YEARS_PER_ROUND, ART_FULL, POWER, DOMINANCE, newGame, migrate, keepDomains, finishKeep, resolveSwap, finishDraft, heldNatural, previewWorld, mapPicker, chooseMap, ENDLESS_TARGET, era, years, godName, has, trait, coastal, isBeast, hasArt, wonderHolder, riteDomains, actionCost, maxHexes, maxActions, ordersFor, budget, actionsFor, checkOrder, addOrder, findClashes, rollOff, hasPact, makePact, breakPact, resolveRound, AMBITION_MEASURE, ambitions, previewOrder, LEGEND_TEXT, legendName, defense, fullMoon, hasBuilding, buildingWeights, devotion, deedWeights, rollEvent, nextPhase, scores, endAge, checkVictory };
+return { MAX_ACTIONS, MAX_HEXES, YEARS_PER_ROUND, ART_FULL, POWER, HEGEMONY, hegemonyShare, CONCORD, concordPacts, newGame, migrate, keepDomains, finishKeep, resolveSwap, finishDraft, heldNatural, previewWorld, mapPicker, chooseMap, ENDLESS_TARGET, era, years, godName, has, trait, coastal, isBeast, hasArt, wonderHolder, riteDomains, actionCost, maxHexes, maxActions, ordersFor, budget, actionsFor, checkOrder, addOrder, findClashes, rollOff, hasPact, makePact, breakPact, resolveRound, AMBITION_MEASURE, longGame, ambitionSteps, ambitions, previewOrder, LEGEND_TEXT, legendName, defense, fullMoon, hasBuilding, buildingWeights, devotion, deedWeights, rollEvent, nextPhase, scores, endAge, prayerFor, answers, claimPaths, checkVictory };
 })();
 M.ai = (() => {
 // AI gods for solo play (PD section 8): hidden domains, a 2+1 action split from the domain priority table,
 // target order (goal, favored terrain, nearest), diplomacy stances, honesty rolls and the anti-runaway rule. No DOM here.
 const { makeRng } = M.rng;
 const G = M.game;
-const { AI_STRATEGY, FRIENDLY_PAIRS, RIVAL_PAIRS, PACT_KEEPERS, PACT_BREAKERS, AI_GOD_NAMES, AI_EPITHETS, ALIGNMENTS, BIOMES, ACTIONS,
+const { RELIC_TYPES, AI_STRATEGY, FRIENDLY_PAIRS, RIVAL_PAIRS, PACT_KEEPERS, PACT_BREAKERS, AI_GOD_NAMES, AI_EPITHETS, ALIGNMENTS, BIOMES, ACTIONS,
   DOMAIN_POWERS, RACES, PEOPLE_TRAITS, ARTIFACT_EFFECTS, PEOPLE_TRAIT_COUNT, MAX_DOMAINS, MAX_BUILDINGS, choicesFor } = M.data;
 const { neighbors, distance, isLand } = M.world;
 
 const FALLBACK = ['settle', 'fortify', 'state', 'landmark'];
 const OFFERS_PACTS = ['Peace', 'Order', 'Commerce', 'Trickery', 'Infernal']; // Trickery and Infernal offer pacts they may not keep
 const TERRAIN_BIOME = { forest: 'forest', plains: 'grassland', swamp: 'swamp', island: 'grassland', mountain: 'hills' };
-const ARTIFACT_NOUNS = ['Crown', 'Blade', 'Chalice', 'Lantern', 'Horn', 'Mirror', 'Spear', 'Tome'];
+// The kind of relic each domain's AI god likes to make (relic types, PD section 6).
+const RELIC_PREFS = { War: 'weapon', Blood: 'weapon', Flame: 'weapon', Forge: 'weapon', Order: 'regalia', Infernal: 'regalia', Commerce: 'jewel', Draconic: 'jewel', Trickery: 'jewel',
+  Knowledge: 'tome', Prophecy: 'mirror', Time: 'mirror', Psychic: 'mirror', Moon: 'mirror', Darkness: 'mirror', Arcana: 'staff', Astral: 'staff', Spirit: 'idol', Grave: 'idol',
+  Death: 'idol', Nature: 'idol', Life: 'vessel', Peace: 'vessel', Light: 'key', Twilight: 'key', Travel: 'key', Earth: 'armor', Frost: 'armor', Tempest: 'instrument', Chaos: 'instrument' };
+// A relic type and a name for it, e.g. ['weapon', 'Spear of Vaelith'].
+function relicFor(p, rng) {
+  const type = rng.die(3) > 1 ? RELIC_PREFS[rng.pick(p.domains)] || rng.pick(Object.keys(RELIC_TYPES)) : rng.pick(Object.keys(RELIC_TYPES));
+  const noun = rng.pick(RELIC_TYPES[type].nouns);
+  return [type, `${noun[0].toUpperCase() + noun.slice(1)} of ${p.godName.split(' ')[0]}`];
+}
 
 
 // Names each AI god. Its cards are kept, swapped and its sheet filled in as the draft reaches it (skipAiDraft).
@@ -2759,9 +2997,10 @@ function aiDraftStep(g, p, rng) {
     const pick1 = rng.pick(own);
     const effects = choicesFor(ARTIFACT_EFFECTS, p.domains).filter((e) => ARTIFACT_EFFECTS[e].domain);
     const effect = rng.pick(effects);
+    const [artifactType, artifact] = relicFor(p, rng);
     Object.assign(p, {
       followers: a.people, people: { name: a.people, race: a.people }, traits: [pick1, rng.pick(traits.filter((t) => t !== pick1))].slice(0, PEOPLE_TRAIT_COUNT),
-      artifact: `${ARTIFACT_EFFECTS[effect].name} of ${p.godName.split(' ')[0]}`, artifactEffect: effect, lore: `${a.archetype} and ${b.archetype}.`,
+      artifact, artifactType, artifactEffect: effect, lore: `${a.archetype} and ${b.archetype}.`,
     });
   }
 }
@@ -2850,7 +3089,9 @@ const home = (p) => AI_STRATEGY[p.domains[0]].terrain;
 const nearWater = (w, c) => isLand(c) && (c.river || neighbors(w, c.i).some((n) => w.cells[n].water === 'ocean'));
 const favored = (w, p, c) => BIOMES[c.biome].terrain === home(p) || (home(p) === 'mountain' && c.relief !== 'lowland') || (home(p) === 'island' && nearWater(w, c));
 
+// A god with a Claim on an early win is the leader, whatever its Divine Power.
 function leader(g) {
+  if (g.claims?.length) return g.claims[0].id;
   const s = G.scores(g).sort((a, b) => b.power - a.power);
   if (s.length < 2) return null;
   const [top, next] = s;
@@ -2904,7 +3145,7 @@ const INTENTS = {
   fortifyBorder: (x) => ({ type: 'fortify', cands: x.own, goal: (c) => x.targetsNear(c, 3) * 2 - c.settlement.fort }),
   fortifyEvent: (x) => ({ type: 'fortify', cands: x.own, goal: (c) => -Math.min(...dangers(x).map((d) => distance(x.w, d, c.i)), 9) - c.settlement.fort }),
   state: (x) => ({ type: 'state', cands: x.own.filter((c) => c.settlement.state === null), goal: (c) => x.own.filter((o) => o.settlement.state === null && distance(x.w, o.i, c.i) <= 3).length }),
-  artifact: (x) => ({ type: 'artifact', cands: x.own, goal: (c) => G.defense(x.g, c.i), detail: () => { const e = pickEffect(x); return `${e}|${x.rng.pick(ARTIFACT_NOUNS)} of ${x.p.godName.split(' ')[0]}`; } }),
+  artifact: (x) => ({ type: 'artifact', cands: x.own, goal: (c) => G.defense(x.g, c.i), detail: () => { const e = pickEffect(x); const [type, nm] = relicFor(x.p, x.rng); return `${e}|${nm}|${type}`; } }),
   legend: (x) => ({ type: 'legend', cands: x.own.filter((c) => !x.g.legends.some((l) => l.alive && l.hex === c.i)), goal: (c) => -c.settlement.fort,
     detail: () => `${AI_STRATEGY[x.p.domains[0]].legend || 'hero'}: ${G.legendName(x.g, x.rng)}` }),
   power: (x, d) => powerIntent(x, d),
@@ -2949,6 +3190,20 @@ const INTENTS = {
       goal: (c) => best(c)[1] - (c.settlement.buildings || []).length * 2, detail: (c) => best(c)[0] };
   },
   attackMonster: (x) => attack(x, x.own.length ? x.w.cells.filter((c) => G.isBeast(c) && x.dist(c.i) <= 6) : []),
+  // Answers its peoples' prayer (peace is answered in diplomacy instead).
+  prayer: (x) => {
+    const pr = x.p.prayer?.round === x.g.round ? x.p.prayer : null;
+    const at = pr && pr.hex !== undefined ? [x.w.cells[pr.hex]] : [];
+    switch (pr?.kind) {
+      case 'walls': return { type: 'fortify', cands: at, goal: () => 0 };
+      case 'deliverance': return attack(x, at);
+      case 'vengeance': return attack(x, x.of([pr.foe]), (c) => -G.defense(x.g, c.i));
+      case 'temple': return { ...INTENTS.inspire(x), detail: () => 'temple' };
+      case 'home': return { ...settleIntent(x, (c) => (distance(x.w, c.i, pr.hex) <= 3 ? 5 : -99)), min: -20 };
+      case 'sign': return INTENTS.landmark(x);
+      default: return { type: 'fortify', cands: [] };
+    }
+  },
 };
 
 function settleIntent(x, extra) {
@@ -3068,11 +3323,13 @@ function planTurn(g, pid) {
   if (tryIntent(x, 'clearLair')) tryIntent(x, 'clearLair');
   // Mortal agency: answer a cult in its own lands, now and then call a cult that worships it, bless a building or raise a legend.
   tryIntent(x, 'stampCult');
+  // Two times in three, it answers its peoples' prayer.
+  if (rng.die(3) > 1) tryIntent(x, 'prayer');
   if (rng.die(2) === 1) tryIntent(x, 'callCult');
   if (g.round >= 2 && rng.die(4) === 1) tryIntent(x, 'inspire');
   if (g.round >= 2 && x.own.length >= 2 && !g.legends.some((l) => l.alive && l.god === pid && !l.unbidden) && rng.die(6) <= 2) tryIntent(x, 'legend');
   const lead = leader(g);
-  if (lead !== null && lead !== pid) tryIntent(x, 'attackLeader');
+  if (lead !== null && lead !== pid && tryIntent(x, 'attackLeader') && g.claims?.length) tryIntent(x, 'attackLeader');
   while (used() < spend) {
     const d = slots[used()] || p.domains[0];
     if (![...plan(x, d), ...FALLBACK].some((name) => tryIntent(x, name, d))) break;
@@ -3172,6 +3429,7 @@ const MORTAL = [
   ['Deeds: pilgrimage', /^Pilgrims of/], ['Deeds: expedition', /^Explorers set out/], ['Deeds: festival', /holds a great festival/], ['Deeds: saint', /^A saint of/], ['Deeds: tithes', /pay tithes to/], ['Deeds: spoils', /bring home spoils/],
   ['Deeds: intermarriage', /people wed the people of/], ['Deeds: caravan', /^Caravans of/], ['Deeds: petition', /petitions to join/],
   ['Deeds: schism', /^A schism splits/], ['Deeds: feud', /^A feud breaks out/], ['Deeds: bandits', /^Bandits raid/], ['Deeds: rebellion', /^Rebellion!|^Unrest in/], ['Apostasy', /^Apostasy!/],
+  ['Prayers answered', /answers its peoples' prayer/], ['Prayers ignored', /prayed for .* and heard nothing/],
 ];
 
 const count = (obj, k, n = 1) => { obj[k] = (obj[k] || 0) + n; };
@@ -3450,10 +3708,10 @@ return { FEATURE, MARK, visibleFeature, renderMap, swatch, FEATURE_NOTE, MAP_KEY
 })();
 M.wiki = (() => {
 // The in-game wiki: every rule a player can look up, built from the rules tables so it changes when they do.
-const { DOMAINS, DOMAIN_INFO, DOMAIN_POWERS, UNCLAIMED_EFFECTS, NATURAL_DOMAINS, PEOPLE_TRAITS, PEOPLE_TRAIT_COUNT, RACES, ARTIFACT_EFFECTS, ANCIENT_ARTIFACTS,
-  ANCIENT_EVILS, AMBITIONS, AMBITION_POWER, ACTIONS, MAX_DOMAINS, LEGEND_KINDS, LEGEND_ROUNDS, EVENTS, EVENT_DECKS, WONDERS, WONDER_TEXT, BIOMES, RELIEF,
+const { DOMAINS, DOMAIN_INFO, DOMAIN_POWERS, UNCLAIMED_EFFECTS, NATURAL_DOMAINS, PEOPLE_TRAITS, PEOPLE_TRAIT_COUNT, RACES, ARTIFACT_EFFECTS, ANCIENT_ARTIFACTS, VICTORIES, PRAYER, PRAYERS, RELIC_TYPES, CURSE_TEXT, CURSE_CHANCE,
+  ANCIENT_EVILS, AMBITIONS, AMBITION_POWER, ACTIONS, MAX_DOMAINS, LEGEND_KINDS, LEGEND_ROUNDS, EVENTS, EVENT_DECKS, WONDERS, WONDER_TEXT, WONDER_LORE, BIOMES, RELIEF,
   BUILDINGS, MAX_BUILDINGS, CULT_ROUNDS, RACE_TRAITS, DEEDS, DEVOTION } = M.data;
-const { MAX_ACTIONS, MAX_HEXES, YEARS_PER_ROUND, ENDLESS_TARGET, LEGEND_TEXT, POWER, ART_FULL, DOMINANCE } = M.game;
+const { MAX_ACTIONS, MAX_HEXES, YEARS_PER_ROUND, ENDLESS_TARGET, LEGEND_TEXT, POWER, ART_FULL } = M.game;
 const { swatch, FEATURE, FEATURE_NOTE } = M.map;
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch]);
@@ -3486,9 +3744,11 @@ function wikiSections() {
       entry('Domains and thrones', p(`Each god holds 2 domains from the draft and may claim more empty thrones, up to ${MAX_DOMAINS} in all. Every domain no god holds is unclaimed, and its absence changes the world.`)),
     ] },
     { id: 'win', title: 'Win conditions', entries: [
-      entry('Dominance', p(`A god whose states cover ${Math.round(DOMINANCE * 100)}% of the land wins at once.`)),
-      entry('Most Divine Power', p('When the last round ends, the god with the most Divine Power wins.')),
-      entry('Endless age', p(`With no round limit, the age runs until a god wins by dominance, reaches ${ENDLESS_TARGET} Divine Power, or the table ends it after any round (the most Divine Power wins).`)),
+      entry('Claims', p('Every early win works the same way. A god that meets its condition at the end of a round claims it, and every god is told. If the god still meets it at the end of the next round, it wins. That gives the table one round to stop it, and every AI god turns on a claimant.')),
+      ...['hegemony', 'concord'].map((k) => entry(VICTORIES[k].name, p(`${VICTORIES[k].text} An early win, by Claim. Suits ${VICTORIES[k].suits}.`))),
+      entry('Most Divine Power', p('When the last round ends, the god with the most Divine Power wins. A tie goes to the god with more settlements, then more thrones, then more Ambition steps; if all are equal, the gods share the age.')),
+      entry('Endless age', p(`With no round limit, the age runs until a god wins early, claims ${ENDLESS_TARGET} Divine Power and still has it a round later, or the table ends it after any round (the most Divine Power wins).`)),
+      entry('Long games', p('In games of 15 rounds or more, and in an endless age, every Ambition has a 4th and 5th step, at 1.5 and 2 times its 3rd.')),
       entry('Earning Divine Power', `<ul>${[
         `${POWER.settlement} for each settlement`,
         `${POWER.state} for each state`,
@@ -3525,6 +3785,11 @@ function wikiSections() {
       entry('Ancient artifacts', p(`Lost in ruins, waiting to be found: ${list(ANCIENT_ARTIFACTS)}.`), { svg: feat('ruins') }),
       ...Object.values(ARTIFACT_EFFECTS).map((t) => entry(t.name, p(t.text), { tag: t.domain })),
     ] },
+    { id: 'relics', title: 'Relic types', entries: [
+      entry('Relic types', p('Every artifact also has a type, besides its effect: you pick it, or its name gives it away ("the Drowned Bell" is an instrument). A type works only for the god holding it.')),
+      ...Object.values(RELIC_TYPES).map((t) => entry(t.name, p(`${t.text} Names like: ${t.nouns.slice(0, 4).join(', ')}.`))),
+      entry('Cursed relics', p(`About 1 ancient relic in ${CURSE_CHANCE} is cursed. ${CURSE_TEXT}`)),
+    ] },
     { id: 'legends', title: 'Legends', entries: [
       entry('Raising a legend', p(`${ACTIONS.legend.help} A legend lives ${LEGEND_ROUNDS} rounds.`)),
       ...LEGEND_KINDS.map((k) => entry(cap(k), p(LEGEND_TEXT[k]))),
@@ -3534,7 +3799,9 @@ function wikiSections() {
       ...Object.values(BUILDINGS).map((b) => entry(b.name, p(`${b.text} Favoured by ${list(b.domains)}. A settlement holds ${MAX_BUILDINGS} buildings at most.`), { svg: swatch('building', { type: Object.keys(BUILDINGS).find((k) => BUILDINGS[k] === b) }) })),
       entry('Unbidden legends', p(`Buildings sometimes raise a legend on their own: schools give archmagi, temples prophets, castles builders, war camps heroes or tyrants. A god has one unbidden legend at a time.`)),
       entry('Cults', p(`A town near another god's temple, landmark or prophet, or near an awakened evil, may take up a cult. Unless its god answers it, after ${CULT_ROUNDS} rounds it rises: the town turns to the god it worships, or breaks away and feeds the evil. Your own temples keep cults out within 2 hexes.`), { svg: swatch('cult', { color: '#56B4E9' }) }),
-      entry('Devotion', p(`Each god's Devotion runs from 0 to ${DEVOTION.max} and starts at ${DEVOTION.start}. Temples, landmarks, living prophets, festivals, saints and sealed evils raise it; lost or razed towns, broken pacts and risen cults lower it. At ${DEVOTION.fervent} or more (Fervent), its peoples do 2 deeds a round and rarely make trouble. At ${DEVOTION.restless} or less (Restless), trouble is far likelier and rebellions can break out. At 0, its least-defended town (not a capital) forsakes it, and Devotion steadies at ${DEVOTION.apostasyReset}.`)),
+      entry('Prayers', p(`At the end of every round, each god's peoples pray for one thing that fits what is happening to them. Answer it with your orders next round for +${PRAYER.power} Divine Power and +${PRAYER.devotion} Devotion; ignore it and lose ${-PRAYER.ignored} Devotion. The planning screen shows the prayer and marks the order that answers it.`)),
+      ...Object.values(PRAYERS).map((r) => entry(`Prayer: ${r.name}`, p(`When: ${r.when}. Answered by: ${r.answer}.`))),
+      entry('Devotion', p(`Each god's Devotion runs from 0 to ${DEVOTION.max} and starts at ${DEVOTION.start}. Temples, landmarks, living prophets, festivals, saints, sealed evils and answered prayers raise it; lost or razed towns, ignored prayers, broken pacts and risen cults lower it. At ${DEVOTION.fervent} or more (Fervent), its peoples do 2 deeds a round and rarely make trouble. At ${DEVOTION.restless} or less (Restless), trouble is far likelier and rebellions can break out. At 0, its least-defended town (not a capital) forsakes it, and Devotion steadies at ${DEVOTION.apostasyReset}.`)),
       entry('Mortal deeds', p('Every round, each god\'s peoples do one deed of their own (two when Fervent), picked by weight from what their god\'s domains and their traits lean toward, and only where it can happen.')),
       ...Object.values(DEEDS).map((d) => entry(d.name, p(`${d.text}${d.bad ? ' A trouble.' : ''}${d.domains.length ? ` Likelier for ${list(d.domains)}.` : ''}`))),
       entry('Wars peoples start', p('War camps, War or Chaos gods, Warlike or Berserker peoples and fresh grudges make a people likelier to attack the weakest town within 2 hexes. They never march on a god their god holds a pact with, and Peace gods\' peoples never start wars.')),
@@ -3552,7 +3819,7 @@ function wikiSections() {
     ] },
     { id: 'wonders', title: 'Wonders', entries: [
       entry('Finding wonders', p(FEATURE_NOTE.wonder), { svg: feat('wonder') }),
-      ...WONDERS.map((w) => entry(w, p(WONDER_TEXT[w]))),
+      ...WONDERS.map((w) => entry(w, p(`${WONDER_TEXT[w]}${WONDER_LORE[w] ? ` Inspired by ${WONDER_LORE[w]}.` : ''}`))),
     ] },
     { id: 'terrain', title: 'Terrain', entries: [
       ...Object.values(BIOMES).map((b) => entry(b.name, p(`${b.note || (b.water ? 'Water: no settlements.' : '')}${b.defense ? ` Defense +${b.defense}.` : ''}`), { svg: swatch('biome', { color: b.color }) })),
@@ -3574,7 +3841,7 @@ return { wikiSections, wikiHtml };
 })();
 M.export = (() => {
 // Turns a game into a TTRPG setting a GM can build on (PD section 9, "Setting export").
-const { BIOMES, RELIEF, UNCLAIMED_EFFECTS, DOMAIN_POWERS, PEOPLE_TRAITS, ARTIFACT_EFFECTS, WONDER_TEXT, BUILDINGS, ALL_TRAITS, RACE_TRAITS, raceTrait } = M.data;
+const { BIOMES, RELIEF, UNCLAIMED_EFFECTS, DOMAIN_POWERS, PEOPLE_TRAITS, ARTIFACT_EFFECTS, RELIC_TYPES, WONDER_TEXT, BUILDINGS, ALL_TRAITS, RACE_TRAITS, raceTrait } = M.data;
 const { hexLabel } = M.world;
 const { godName, scores, years, ambitions } = M.game;
 
@@ -3597,8 +3864,8 @@ function toMarkdown(g) {
       `- **Alignment:** ${p.alignment || 'unknown'}`,
       `- **Domain powers:** ${p.domains.map((d) => `${d}: ${DOMAIN_POWERS[d].passive}`).join(' ')}`,
       `- **Chosen people:** ${p.people?.name || p.followers || 'unknown'}${p.people?.race ? ` (${p.people.race})` : ''}${RACE_TRAITS[raceTrait(p.people?.race)] ? `. Racial trait: ${RACE_TRAITS[raceTrait(p.people.race)].name} (${RACE_TRAITS[raceTrait(p.people.race)].text})` : ''}${p.traits?.length ? `. Traits: ${p.traits.map((t) => `${PEOPLE_TRAITS[t].name} (${PEOPLE_TRAITS[t].text})`).join('; ')}` : ''}`,
-      `- **Signature artifact:** ${p.artifact || `${p.godName}'s relic`}${ARTIFACT_EFFECTS[p.artifactEffect] ? ` (${ARTIFACT_EFFECTS[p.artifactEffect].name}: ${ARTIFACT_EFFECTS[p.artifactEffect].text})` : ''}`,
-      `- **Ambitions:** ${ambitions(g, p.id).map((a) => `${a.domain}, ${a.name} (${a.text.toLowerCase()}: ${a.steps.join(', ')}): ${a.reached} of 3 steps`).join('; ')}`,
+      `- **Signature artifact:** ${p.artifact || `${p.godName}'s relic`}${RELIC_TYPES[p.artifactType] ? `, ${RELIC_TYPES[p.artifactType].name.toLowerCase()}` : ''}${ARTIFACT_EFFECTS[p.artifactEffect] ? ` (${ARTIFACT_EFFECTS[p.artifactEffect].name}: ${ARTIFACT_EFFECTS[p.artifactEffect].text})` : ''}`,
+      `- **Ambitions:** ${ambitions(g, p.id).map((a) => `${a.domain}, ${a.name} (${a.text.toLowerCase()}: ${a.steps.join(', ')}): ${a.reached} of ${a.steps.length} steps`).join('; ')}`,
       `- **Divine Power:** ${s.power} (${s.settlements} settlements, ${s.states} states, ${s.artifacts} artifacts, ${s.wonders} wonders, ${s.legends} legends, ${s.evils} evils fought down, ${s.thrones} thrones claimed, ${s.ambition} from Ambitions, ${s.trade + s.domain + s.faith + s.favor} from trade, domains, faith and favor)`);
     if (p.lore) L.push('', p.lore);
     L.push('');
@@ -3634,7 +3901,7 @@ function toMarkdown(g) {
   L.push('');
 
   L.push('## Artifacts and legends', '');
-  for (const a of g.artifacts) L.push(`- **${a.name}**: ${a.origin}.${ARTIFACT_EFFECTS[a.effect] ? ` ${ARTIFACT_EFFECTS[a.effect].name}: ${ARTIFACT_EFFECTS[a.effect].text}` : ''} ${a.lost ? 'Lost when its home fell.' : a.hex === null ? 'Never brought into the world.' : `Now held by ${godName(g, a.god)} at ${at(a.hex)}.`}`);
+  for (const a of g.artifacts) L.push(`- **${a.name}**${RELIC_TYPES[a.type] ? ` (${RELIC_TYPES[a.type].name}${a.cursed ? ', cursed' : ''})` : ''}: ${a.origin}.${ARTIFACT_EFFECTS[a.effect] ? ` ${ARTIFACT_EFFECTS[a.effect].name}: ${ARTIFACT_EFFECTS[a.effect].text}` : ''} ${a.lost ? 'Lost when its home fell.' : a.hex === null ? 'Never brought into the world.' : `Now held by ${godName(g, a.god)} at ${at(a.hex)}.`}`);
   for (const l of g.legends) L.push(`- **${l.name}**, a ${l.kind} of ${godName(g, l.god)}'s people, rose${l.unbidden ? ' unbidden, with no god\'s word,' : ''} in round ${l.born} at ${at(l.hex)}${l.alive ? ' and still lives' : ' and is now a myth'}.`);
   L.push('');
 
@@ -3668,7 +3935,7 @@ M.main = (() => {
 // The web player UI: lobby, domain draft, map vote, round loop and export. Hot-seat: one device is passed around.
 const G = M.game;
 const AI = M.ai;
-const { BUILDINGS, DEVOTION, AMBITIONS, AMBITION_POWER, ALIGNMENTS, ACTIONS, BIOMES, RELIEF, UNCLAIMED_EFFECTS, LEGEND_KINDS, DOMAIN_INFO, DOMAIN_POWERS, PEOPLE_TRAITS, PEOPLE_TRAIT_COUNT,
+const { RELIC_TYPES, VICTORIES, PRAYER, PRAYERS, BUILDINGS, DEVOTION, AMBITIONS, AMBITION_POWER, ALIGNMENTS, ACTIONS, BIOMES, RELIEF, UNCLAIMED_EFFECTS, LEGEND_KINDS, DOMAIN_INFO, DOMAIN_POWERS, PEOPLE_TRAITS, PEOPLE_TRAIT_COUNT,
   ARTIFACT_EFFECTS, RACES, choicesFor, RACE_TRAITS, ALL_TRAITS, raceTrait } = M.data;
 const { renderMap, describeHex, hexFacts, MAP_KEY } = M.map;
 const { hexLabel } = M.world;
@@ -3967,7 +4234,9 @@ function renderSheet() {
         <div class="picks">${traits.map((t) => `<label class="pick"><input type="checkbox" name="trait" value="${t}" ${p.traits.includes(t) ? 'checked' : ''}><span><strong>${esc(PEOPLE_TRAITS[t].name)}</strong>${tag(PEOPLE_TRAITS[t])}<br><span class="hint">${esc(PEOPLE_TRAITS[t].text)}</span></span></label>`).join('')}</div>
       </fieldset>
       <fieldset><legend>Your signature artifact</legend>
-        <label>Its name <input name="artifact" maxlength="60" value="${esc(p.artifact)}" placeholder="e.g. the Scythe of Dusk"></label>
+        <div class="row"><label>Its name <input name="artifact" maxlength="60" value="${esc(p.artifact)}" placeholder="e.g. the Scythe of Dusk"></label>
+        <label>Its type <select name="atype" id="atype">${Object.entries(RELIC_TYPES).map(([k, t]) => `<option value="${k}" ${(p.artifactType || 'weapon') === k ? 'selected' : ''}>${esc(t.name)}</option>`).join('')}</select></label></div>
+        <p id="atypetext" class="hint" role="status"></p>
         <p class="hint">Pick its one effect. It is enshrined in your first settlement; whoever holds it gets the effect.</p>
         <div class="picks">${effects.map((k, n) => `<label class="pick"><input type="radio" name="effect" value="${k}" ${(p.artifactEffect || (n === 0 ? k : '')) === k ? 'checked' : ''}><span><strong>${esc(ARTIFACT_EFFECTS[k].name)}</strong>${tag(ARTIFACT_EFFECTS[k])}<br><span class="hint">${esc(ARTIFACT_EFFECTS[k].text)}</span></span></label>`).join('')}</div>
       </fieldset>
@@ -3979,6 +4248,10 @@ function renderSheet() {
   const showRace = () => { const t = RACE_TRAITS[raceTrait(raceSel.value)]; document.getElementById('racetrait').innerHTML = t ? `Racial trait: <strong>${esc(t.name)}.</strong> ${esc(t.text)}` : ''; };
   raceSel.onchange = showRace;
   showRace();
+  const typeSel = document.getElementById('atype');
+  const showType = () => { document.getElementById('atypetext').textContent = `${RELIC_TYPES[typeSel.value].name}: ${RELIC_TYPES[typeSel.value].text}`; };
+  typeSel.onchange = showType;
+  showType();
   document.getElementById('sheet').onsubmit = (e) => {
     e.preventDefault();
     const f = new FormData(e.target);
@@ -3989,6 +4262,7 @@ function renderSheet() {
     p.followers = p.people.name;
     p.traits = picked;
     p.artifactEffect = f.get('effect') || 'crown';
+    p.artifactType = RELIC_TYPES[f.get('atype')] ? f.get('atype') : 'weapon';
     nextDrafter();
   };
 }
@@ -4089,7 +4363,7 @@ function renderPlay() {
       ${planning ? '' : `<div class="below">${scoreboard()}${chronicle()}</div>`}</section>
     <aside class="side">
       <header class="card tight roundbar"><h1 class="sr-only">Godstein, round ${g.round}</h1><div><strong>Round ${g.round}${g.rounds ? ` of ${g.rounds}` : ' (endless)'}</strong> · Years ${G.years(g.round)} · ${era[0].toUpperCase() + era.slice(1)} era · ${G.fullMoon(g) ? '<span aria-hidden="true">●</span> Full moon' : '<span aria-hidden="true">○</span> New moon'}
-        <span id="timer" class="timer" aria-live="off"></span></div>${phaseTracker()}</header>
+        <span id="timer" class="timer" aria-live="off"></span></div>${(g.claims || []).map((c) => `<p class="claim"><strong>${esc(g.players[c.id].godName)} claims ${esc(VICTORIES[c.path].name)}</strong>: ${esc(VICTORIES[c.path].claim)}. ${c.round === g.round ? 'Unless it is broken by the end of next round' : 'Unless it is broken by the end of this round'}, ${esc(g.players[c.id].godName)} wins.</p>`).join('')}${phaseTracker()}</header>
       <section class="card phase" id="phase">${phasePanel()}</section>
       <section class="card tight" id="hexinfo" aria-live="polite">${ui.selected === null ? '<p class="hint">Point at a hex to see what is there; click to select it.</p>' : hexCard(ui.selected)}</section>
       ${menu(`<button id="newgame" class="ghost">${g.watch ? 'Back to test results' : ui.confirmNew ? 'Really abandon this game?' : 'New game'}</button>`)}
@@ -4142,7 +4416,7 @@ function phasePanel() {
       return `<h2>What happened</h2><ul class="results">${(g.lastResults || []).map((t) => `<li>${esc(t)}</li>`).join('') || '<li>The gods rested.</li>'}</ul>
         <p class="row"><button class="primary" data-next>${g.rounds && g.round >= g.rounds ? 'End the Age of Gods' : `Begin round ${g.round + 1}`}</button>
         ${g.rounds ? '' : `<button id="endage">${ui.confirmEnd ? 'Really end it? The most Divine Power wins' : 'End the Age of Gods now'}</button>`}</p>
-        ${g.rounds ? '' : `<p class="hint">Endless age: it goes on until a god rules a quarter of the land, reaches ${G.ENDLESS_TARGET} Divine Power, or you end it.</p>`}`;
+        ${g.rounds ? '' : `<p class="hint">Endless age: it goes on until a god wins early, holds ${G.ENDLESS_TARGET} Divine Power for a round, or you end it.</p>`}`;
   }
   return '';
 }
@@ -4179,12 +4453,13 @@ function planningPanel() {
   const traits = allTraits.map((t) => ALL_TRAITS[t]?.name).filter(Boolean);
   return `<h2>${chip(p)} ${esc(p.godName)}: plan in secret</h2>
     <p class="hint">${esc(p.name)} · Domains: <strong>${p.domains.map(esc).join(' & ')}</strong>${p.chosen ? ` · Chosen people: ${esc(g.world.peoples.find((x) => x.id === p.chosen)?.name)}` : ''}${traits.length ? ` (${traits.map(esc).join(', ')})` : ''}</p>
-    <section class="ambitions" aria-label="Your Ambitions"><h3>Your Ambitions</h3><ul>${G.ambitions(g, pid).map((a) => `<li><strong>${esc(a.domain)}: ${esc(a.name)}.</strong> ${esc(a.text)}: <strong>${a.now}</strong>${a.next !== null ? ` of ${a.next} for the next step` : ', every step reached'}. <span class="hint">Steps ${a.steps.join(' / ')}, reached ${a.reached} of 3, +${AMBITION_POWER} Divine Power each.</span></li>`).join('')}</ul></section>
+    <section class="ambitions" aria-label="Your Ambitions"><h3>Your Ambitions</h3><ul>${G.ambitions(g, pid).map((a) => `<li><strong>${esc(a.domain)}: ${esc(a.name)}.</strong> ${esc(a.text)}: <strong>${a.now}</strong>${a.next !== null ? ` of ${a.next} for the next step` : ', every step reached'}. <span class="hint">Steps ${a.steps.join(' / ')}, reached ${a.reached} of ${a.steps.length}, +${AMBITION_POWER} Divine Power each.</span></li>`).join('')}</ul></section>
     <details><summary>Your powers</summary><ul class="powers">${p.domains.map((d) => `<li><strong>${esc(d)}.</strong> ${esc(DOMAIN_POWERS[d].passive)} <em>${esc(ACTIONS[DOMAIN_POWERS[d].action].name)}:</em> ${esc(ACTIONS[DOMAIN_POWERS[d].action].help)}</li>`).join('')}
       ${allTraits.map((t) => `<li><strong>${esc(ALL_TRAITS[t].name)}.</strong> ${esc(ALL_TRAITS[t].text)}</li>`).join('')}</ul></details>
     ${p.secrets.length ? `<details open><summary>Your secrets</summary><ul>${p.secrets.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></details>` : ''}
+    ${p.prayer?.round === g.round ? `<p class="claim"><strong>Your peoples pray for ${esc(p.prayer.text)}.</strong> ${esc(PRAYERS[p.prayer.kind].answer)}${p.prayer.kind === 'peace' ? ' (in diplomacy)' : ''}. Answered: +${PRAYER.power} Divine Power and +${PRAYER.devotion} Devotion. Ignored: ${PRAYER.ignored} Devotion.${orders.some((o) => G.answers(g, pid, p.prayer, o)) ? ' <strong>An order below answers it.</strong>' : ''}</p>` : ''}
     <p><strong>Actions ${b.actions}/${b.max}</strong>${b.max > G.MAX_ACTIONS ? ' (extra from saved time or an hourglass)' : ''} · Hexes ${b.hexes}/${G.maxHexes(g, pid)}</p>
-    <ol class="orders">${orders.map((o, k) => `<li>${esc(ACTIONS[o.type].name)} at ${hexLabel(g.world, o.hex)}${o.detail ? `: ${esc(o.type === 'artifact' ? o.detail.replace(/^(\w+)\|/, (m, e) => `${ARTIFACT_EFFECTS[e]?.name || e}, `) : o.detail)}` : ''}${o.cost > 1 ? ` (${o.cost} actions)` : ''}
+    <ol class="orders">${orders.map((o, k) => `<li>${esc(ACTIONS[o.type].name)} at ${hexLabel(g.world, o.hex)}${o.detail ? `: ${esc(o.type === 'artifact' ? o.detail.replace(/^(\w+)\|/, (m, e) => `${ARTIFACT_EFFECTS[e]?.name || e}, `).replace(/\|(\w+)$/, (m, t) => ` (${RELIC_TYPES[t]?.name || t})`) : o.detail)}` : ''}${o.cost > 1 ? ` (${o.cost} actions)` : ''}${G.answers(g, pid, p.prayer?.round === g.round ? p.prayer : null, o) ? ' · <em>answers the prayer</em>' : ''}
       <button class="ghost" data-del="${k}" aria-label="Remove order ${k + 1}">✕</button></li>`).join('')}</ol>
     ${sel === null ? '<p>Select a hex on the map to give an order there.</p>' : `
     <form id="order">
@@ -4197,6 +4472,7 @@ function planningPanel() {
       <label id="olegend" hidden>Kind <select name="kind">${LEGEND_KINDS.map((k) => `<option>${k}</option>`).join('')}</select></label>
       <label id="obuild" hidden>Building <select name="build">${Object.entries(BUILDINGS).map(([k, b]) => `<option value="${k}" title="${esc(b.text)}">${esc(b.name)}: ${esc(b.text)}</option>`).join('')}</select></label>
       <label id="oeffect" hidden>Effect <select name="effect">${effects}</select></label>
+      <label id="orelic" hidden>Type <select name="rtype">${Object.entries(RELIC_TYPES).map(([k, t]) => `<option value="${k}">${esc(t.name)}</option>`).join('')}</select></label>
       <label id="orite" hidden>Domain to claim <select name="rite">${rites}</select></label>
       <p class="error" id="err" role="alert"></p>
       <button>Add order</button>
@@ -4240,21 +4516,24 @@ function bindPhase() {
   const sync = () => {
     const t = type.value;
     document.getElementById('ohelp').textContent = ACTIONS[t]?.help || 'You have no actions left for this hex.';
-    document.getElementById('opreview').textContent = t ? previewText(G.previewOrder(g, g.planIndex, t, ui.selected)) : '';
+    const pr = g.players[g.planIndex].prayer;
+    const prays = t && pr?.round === g.round && G.answers(g, g.planIndex, pr, { type: t, hex: ui.selected, detail: t === 'inspire' ? form.elements.build.value : '' });
+    document.getElementById('opreview').textContent = t ? `${previewText(G.previewOrder(g, g.planIndex, t, ui.selected))}${prays ? ` Answers your peoples' prayer: +${PRAYER.power} Divine Power, +${PRAYER.devotion} Devotion.` : ''}` : '';
     document.getElementById('oshape').hidden = t !== 'shape';
     document.getElementById('olegend').hidden = t !== 'legend';
     document.getElementById('oeffect').hidden = t !== 'artifact';
+    document.getElementById('orelic').hidden = t !== 'artifact';
     document.getElementById('obuild').hidden = t !== 'inspire';
     document.getElementById('orite').hidden = t !== 'ascend';
     document.getElementById('odetail').hidden = !['settle', 'spawn', 'landmark', 'state', 'artifact', 'legend', 'raise', 'waystation', 'inter', 'custom'].includes(t);
   };
-  type.onchange = sync; sync();
+  type.onchange = sync; form.elements.build.onchange = sync; sync();
   form.onsubmit = (e) => {
     e.preventDefault();
     const f = new FormData(form);
     const t = f.get('type');
     if (!t) return;
-    const detail = t === 'shape' ? f.get('shape') : t === 'legend' ? `${f.get('kind')}: ${f.get('detail')}` : t === 'artifact' ? `${f.get('effect')}|${f.get('detail')}` : t === 'ascend' ? f.get('rite') : t === 'inspire' ? f.get('build') : f.get('detail');
+    const detail = t === 'shape' ? f.get('shape') : t === 'legend' ? `${f.get('kind')}: ${f.get('detail')}` : t === 'artifact' ? `${f.get('effect')}|${f.get('detail')}|${f.get('rtype')}` : t === 'ascend' ? f.get('rite') : t === 'inspire' ? f.get('build') : f.get('detail');
     const err = G.addOrder(g, g.planIndex, t, ui.selected, detail);
     if (err) { document.getElementById('err').textContent = err; return; }
     render();
@@ -4278,7 +4557,7 @@ function scoreboard() {
   return `<section class="card tight"><h3>Divine Power</h3><table class="scores"><thead><tr><th scope="col">God</th><th scope="col">Power</th><th scope="col">Settl.</th><th scope="col">States</th><th scope="col" title="Divine Power from Ambition steps">Amb.</th><th scope="col" title="Devotion, 0 to 10: how the god's peoples feel about it">Dev.</th><th scope="col">Legacy</th><th scope="col">Land</th></tr></thead><tbody>
     ${g.players.map((p) => { const x = s[p.id]; const legacy = `${x.artifacts} artifacts, ${x.legends} legends, ${x.wonders} wonders, ${x.evils} evils fought down, ${x.thrones} thrones claimed; bonus power: Ambitions ${x.ambition}, trade ${x.trade}, domains ${x.domain}, faith ${x.faith}, favor ${x.favor}`;
       return `<tr><th scope="row">${chip(p)} ${esc(p.godName)}</th><td><span class="bar" style="--c:${p.color};--w:${(x.power / top) * 100}%">${x.power}</span></td><td>${x.settlements}</td><td>${x.states}</td><td>${x.ambition}</td><td>${devotionText(p)}</td><td title="${esc(legacy)}">${x.artifacts + x.legends + x.wonders + x.evils + x.thrones}</td><td>${Math.round(x.share * 100)}%</td></tr>`; }).join('')}
-    </tbody></table><p class="hint">A god whose states hold 25% of the land wins by dominance. Legacy counts artifacts, legends, wonders, evils fought down and thrones claimed (point at it for the full breakdown). Devotion of 8 or more (Fervent) gives a god's peoples 2 deeds a round; 3 or less (Restless) brings trouble; at 0 a town forsakes its god.</p></section>`;
+    </tbody></table><p class="hint">Early wins (Hegemony, Concord) are claimed for a round first: see the wiki. Legacy counts artifacts, legends, wonders, evils fought down and thrones claimed (point at it for the full breakdown). Devotion of 8 or more (Fervent) gives a god's peoples 2 deeds a round; 3 or less (Restless) brings trouble; at 0 a town forsakes its god.</p></section>`;
 }
 
 function chronicle() {

@@ -2,14 +2,23 @@
 // target order (goal, favored terrain, nearest), diplomacy stances, honesty rolls and the anti-runaway rule. No DOM here.
 import { makeRng } from './rng.js';
 import * as G from './game.js';
-import { AI_STRATEGY, FRIENDLY_PAIRS, RIVAL_PAIRS, PACT_KEEPERS, PACT_BREAKERS, AI_GOD_NAMES, AI_EPITHETS, ALIGNMENTS, BIOMES, ACTIONS,
+import { RELIC_TYPES, AI_STRATEGY, FRIENDLY_PAIRS, RIVAL_PAIRS, PACT_KEEPERS, PACT_BREAKERS, AI_GOD_NAMES, AI_EPITHETS, ALIGNMENTS, BIOMES, ACTIONS,
   DOMAIN_POWERS, RACES, PEOPLE_TRAITS, ARTIFACT_EFFECTS, PEOPLE_TRAIT_COUNT, MAX_DOMAINS, MAX_BUILDINGS, choicesFor } from './data.js';
 import { neighbors, distance, isLand } from './world.js';
 
 const FALLBACK = ['settle', 'fortify', 'state', 'landmark'];
 const OFFERS_PACTS = ['Peace', 'Order', 'Commerce', 'Trickery', 'Infernal']; // Trickery and Infernal offer pacts they may not keep
 const TERRAIN_BIOME = { forest: 'forest', plains: 'grassland', swamp: 'swamp', island: 'grassland', mountain: 'hills' };
-const ARTIFACT_NOUNS = ['Crown', 'Blade', 'Chalice', 'Lantern', 'Horn', 'Mirror', 'Spear', 'Tome'];
+// The kind of relic each domain's AI god likes to make (relic types, PD section 6).
+const RELIC_PREFS = { War: 'weapon', Blood: 'weapon', Flame: 'weapon', Forge: 'weapon', Order: 'regalia', Infernal: 'regalia', Commerce: 'jewel', Draconic: 'jewel', Trickery: 'jewel',
+  Knowledge: 'tome', Prophecy: 'mirror', Time: 'mirror', Psychic: 'mirror', Moon: 'mirror', Darkness: 'mirror', Arcana: 'staff', Astral: 'staff', Spirit: 'idol', Grave: 'idol',
+  Death: 'idol', Nature: 'idol', Life: 'vessel', Peace: 'vessel', Light: 'key', Twilight: 'key', Travel: 'key', Earth: 'armor', Frost: 'armor', Tempest: 'instrument', Chaos: 'instrument' };
+// A relic type and a name for it, e.g. ['weapon', 'Spear of Vaelith'].
+function relicFor(p, rng) {
+  const type = rng.die(3) > 1 ? RELIC_PREFS[rng.pick(p.domains)] || rng.pick(Object.keys(RELIC_TYPES)) : rng.pick(Object.keys(RELIC_TYPES));
+  const noun = rng.pick(RELIC_TYPES[type].nouns);
+  return [type, `${noun[0].toUpperCase() + noun.slice(1)} of ${p.godName.split(' ')[0]}`];
+}
 
 
 // Names each AI god. Its cards are kept, swapped and its sheet filled in as the draft reaches it (skipAiDraft).
@@ -42,9 +51,10 @@ function aiDraftStep(g, p, rng) {
     const pick1 = rng.pick(own);
     const effects = choicesFor(ARTIFACT_EFFECTS, p.domains).filter((e) => ARTIFACT_EFFECTS[e].domain);
     const effect = rng.pick(effects);
+    const [artifactType, artifact] = relicFor(p, rng);
     Object.assign(p, {
       followers: a.people, people: { name: a.people, race: a.people }, traits: [pick1, rng.pick(traits.filter((t) => t !== pick1))].slice(0, PEOPLE_TRAIT_COUNT),
-      artifact: `${ARTIFACT_EFFECTS[effect].name} of ${p.godName.split(' ')[0]}`, artifactEffect: effect, lore: `${a.archetype} and ${b.archetype}.`,
+      artifact, artifactType, artifactEffect: effect, lore: `${a.archetype} and ${b.archetype}.`,
     });
   }
 }
@@ -133,7 +143,9 @@ const home = (p) => AI_STRATEGY[p.domains[0]].terrain;
 const nearWater = (w, c) => isLand(c) && (c.river || neighbors(w, c.i).some((n) => w.cells[n].water === 'ocean'));
 const favored = (w, p, c) => BIOMES[c.biome].terrain === home(p) || (home(p) === 'mountain' && c.relief !== 'lowland') || (home(p) === 'island' && nearWater(w, c));
 
+// A god with a Claim on an early win is the leader, whatever its Divine Power.
 export function leader(g) {
+  if (g.claims?.length) return g.claims[0].id;
   const s = G.scores(g).sort((a, b) => b.power - a.power);
   if (s.length < 2) return null;
   const [top, next] = s;
@@ -187,7 +199,7 @@ const INTENTS = {
   fortifyBorder: (x) => ({ type: 'fortify', cands: x.own, goal: (c) => x.targetsNear(c, 3) * 2 - c.settlement.fort }),
   fortifyEvent: (x) => ({ type: 'fortify', cands: x.own, goal: (c) => -Math.min(...dangers(x).map((d) => distance(x.w, d, c.i)), 9) - c.settlement.fort }),
   state: (x) => ({ type: 'state', cands: x.own.filter((c) => c.settlement.state === null), goal: (c) => x.own.filter((o) => o.settlement.state === null && distance(x.w, o.i, c.i) <= 3).length }),
-  artifact: (x) => ({ type: 'artifact', cands: x.own, goal: (c) => G.defense(x.g, c.i), detail: () => { const e = pickEffect(x); return `${e}|${x.rng.pick(ARTIFACT_NOUNS)} of ${x.p.godName.split(' ')[0]}`; } }),
+  artifact: (x) => ({ type: 'artifact', cands: x.own, goal: (c) => G.defense(x.g, c.i), detail: () => { const e = pickEffect(x); const [type, nm] = relicFor(x.p, x.rng); return `${e}|${nm}|${type}`; } }),
   legend: (x) => ({ type: 'legend', cands: x.own.filter((c) => !x.g.legends.some((l) => l.alive && l.hex === c.i)), goal: (c) => -c.settlement.fort,
     detail: () => `${AI_STRATEGY[x.p.domains[0]].legend || 'hero'}: ${G.legendName(x.g, x.rng)}` }),
   power: (x, d) => powerIntent(x, d),
@@ -232,6 +244,20 @@ const INTENTS = {
       goal: (c) => best(c)[1] - (c.settlement.buildings || []).length * 2, detail: (c) => best(c)[0] };
   },
   attackMonster: (x) => attack(x, x.own.length ? x.w.cells.filter((c) => G.isBeast(c) && x.dist(c.i) <= 6) : []),
+  // Answers its peoples' prayer (peace is answered in diplomacy instead).
+  prayer: (x) => {
+    const pr = x.p.prayer?.round === x.g.round ? x.p.prayer : null;
+    const at = pr && pr.hex !== undefined ? [x.w.cells[pr.hex]] : [];
+    switch (pr?.kind) {
+      case 'walls': return { type: 'fortify', cands: at, goal: () => 0 };
+      case 'deliverance': return attack(x, at);
+      case 'vengeance': return attack(x, x.of([pr.foe]), (c) => -G.defense(x.g, c.i));
+      case 'temple': return { ...INTENTS.inspire(x), detail: () => 'temple' };
+      case 'home': return { ...settleIntent(x, (c) => (distance(x.w, c.i, pr.hex) <= 3 ? 5 : -99)), min: -20 };
+      case 'sign': return INTENTS.landmark(x);
+      default: return { type: 'fortify', cands: [] };
+    }
+  },
 };
 
 function settleIntent(x, extra) {
@@ -351,11 +377,13 @@ export function planTurn(g, pid) {
   if (tryIntent(x, 'clearLair')) tryIntent(x, 'clearLair');
   // Mortal agency: answer a cult in its own lands, now and then call a cult that worships it, bless a building or raise a legend.
   tryIntent(x, 'stampCult');
+  // Two times in three, it answers its peoples' prayer.
+  if (rng.die(3) > 1) tryIntent(x, 'prayer');
   if (rng.die(2) === 1) tryIntent(x, 'callCult');
   if (g.round >= 2 && rng.die(4) === 1) tryIntent(x, 'inspire');
   if (g.round >= 2 && x.own.length >= 2 && !g.legends.some((l) => l.alive && l.god === pid && !l.unbidden) && rng.die(6) <= 2) tryIntent(x, 'legend');
   const lead = leader(g);
-  if (lead !== null && lead !== pid) tryIntent(x, 'attackLeader');
+  if (lead !== null && lead !== pid && tryIntent(x, 'attackLeader') && g.claims?.length) tryIntent(x, 'attackLeader');
   while (used() < spend) {
     const d = slots[used()] || p.domains[0];
     if (![...plan(x, d), ...FALLBACK].some((name) => tryIntent(x, name, d))) break;

@@ -52,7 +52,7 @@ These are draft base rules to build on. All numbers are first guesses to tune in
 | 0. Setup | Domain draft, swap pool and god sheets (about 30 minutes) | Pantheon, unclaimed domains, hidden thrones |
 | 1. World generation | The web player generates 3 candidate worlds; the Nature god picks one, or the players vote | Starting map, peoples and hidden ancient sites |
 | 2. Age of Gods | 8 to 10 rounds, or no limit in endless mode; each round is 50 in-world years | World history, states, artifacts, legends |
-| 3. End and scoring | After the last round, or at once when a god wins by dominance | A winner and a setting export |
+| 3. End and scoring | After the last round, or when a god's Claim to an early win holds for a round | A winner and a setting export |
 | Optional: campaign mode | D&D 5e in 1:1 time, with monthly god actions | Play inside the world the players built |
 
 ### Pacing and victory
@@ -63,19 +63,22 @@ A full game runs 4 to 6 hours and is played to a finish in one sitting.
 - **Rounds:** the lobby offers 8, 9 or 10 rounds, or no limit (endless). AI Player Mode takes any number from 0 (endless) to 60. If Time is unclaimed, the age runs 0 to 2 rounds longer than chosen (rolled after the draft; not in endless games). Each round takes 20 to 30 minutes in a group game.
 - **Timers:** group games time diplomacy (5 minutes by default) and planning (3 minutes by default); the lobby can change both or skip timers. Solo games have no timers.
 - **Eras:** the rounds split into early, middle and late thirds. Each era has its own event deck, and the stakes rise as the game goes on.
-- **End:** the game ends after the last round, or at once if a god wins by dominance. Endless games end as described below.
-- **Endless mode:** choose "No limit (endless)" under Rounds in the lobby. The Age of Gods goes on until a god rules a quarter of the land (dominance) or reaches **60 Divine Power**, or until a player clicks "End the Age of Gods now" after any round (it asks to confirm), in which case the god with the most Divine Power wins. Eras last 3 rounds each, and the game stays in the late era after round 6. An unclaimed Time doesn't roll the number of rounds. Autosave and save files carry a long game across sittings, which suits long solo worlds and growing a setting over several sessions.
+- **End:** the game ends after the last round, or when a god wins early by holding a Claim for a full round (see Victory). Endless games end as described below.
+- **Endless mode:** choose "No limit (endless)" under Rounds in the lobby. The Age of Gods goes on until a god wins early or claims **120 Divine Power** and still has it a round later, or until a player clicks "End the Age of Gods now" after any round (it asks to confirm), in which case the god with the most Divine Power wins. Eras last 3 rounds each, and the game stays in the late era after round 6. An unclaimed Time doesn't roll the number of rounds. Autosave and save files carry a long game across sittings, which suits long solo worlds and growing a setting over several sessions.
 
 ### Victory
 
-- **Dominance (built):** a god whose states cover a quarter of the world's land wins at once.
-- **Divine Power (built):** otherwise, the god with the most Divine Power after the last round wins.
-- **The god above all gods (endless mode only):** the first god to reach 60 Divine Power wins.
+- **Claims (built):** every early win works the same way. A god that meets its condition at the end of a round claims it, the claim is announced and shown under the round header, and if the god still meets it at the end of the next round, it wins. Every AI god treats a claimant as the leader and attacks it (twice if it can). If two claims hold at once, the higher Divine Power wins.
+- **Hegemony (built, replaces dominance):** hold 30% of all settlements in the world, independents included (at least 6, and 1.5 ÷ the number of gods when that is higher, so 50% with 3 gods), or a quarter of the land in your states. Suits War, Darkness and Travel.
+- **Concord (built):** rule 2 states, hold pacts with at least half the other gods (rounded up, at least 1), and suffer no attack on your lands by a god for 3 rounds. Suits Order, Peace and Commerce.
+- **Divine Power (built):** otherwise, the god with the most Divine Power after the last round wins. A tie goes to more settlements, then more thrones, then more Ambition steps; if all are equal, the gods share the age.
+- **The god above all gods (endless mode only):** claim 120 Divine Power and still have it at the end of the next round. (It was 60, but with Mortal Agency every endless game ended by round 9.)
+- **In AI test games (6 gods):** early wins end about 5% of 10-round games and 12% of 20-round games, and about half of all claims are broken. Endless games last 15 to 18 rounds.
 - **Faith, legacy and secret goals (not built yet):** followers already count toward Divine Power through faith, and artifacts, wonders and legends through their points. Separate win paths for them, and secret goals, are still to design. Ambitions (below) are public goals for each god based on its domains.
 
 ### Ambitions (as built)
 
-Each domain a god holds gives it an Ambition: one thing to grow, in 3 steps. A god scores **3 Divine Power for each step** it reaches, checked at the end of every round, and keeps a step once reached even if it later loses ground. A claimed third domain brings its Ambition too. Ambitions are open: they tell each player, and their rivals, what that god is playing for.
+Each domain a god holds gives it an Ambition: one thing to grow, in 3 steps (5 in games of 15 rounds or more and in endless games, the 4th and 5th at 1.5 and 2 times the 3rd). A god scores **3 Divine Power for each step** it reaches, checked at the end of every round, and keeps a step once reached even if it later loses ground. A claimed third domain brings its Ambition too. Ambitions are open: they tell each player, and their rivals, what that god is playing for.
 
 **Each round, in short:** read the omen and the threats on the map, check how far each Ambition has come, talk, then spend 3 actions on what moves an Ambition or protects it. On the planning screen, every order shows what it would bring if it works, for example "If it works: +2 Divine Power now · Commerce Ambition 4 → 5 (next step at 5), a step reached".
 
@@ -289,7 +292,7 @@ Each domain adds one people trait and one artifact effect to the builders of any
 1. **Map:** the web player generates 3 candidate worlds from random seeds (see Map generation below), and the table can reroll them. If a player holds Nature, that player picks one. If not, the players vote.
 2. **Natural domains** (Light, Darkness, Time, Tempest, Nature, Twilight, Frost and Flame) each push the starting terrain if a player holds them. For example, Tempest makes more sea, Time more mountains, Frost a colder world and Flame a volcano.
 3. **Map tools:** the web player shows the hex map and updates it as orders resolve. For tabletop play without the app, use a hex overlay in a virtual tabletop such as Roll20.
-4. **Hidden sites:** world generation hides 5 wonders, ruins (some holding ancient artifacts) and 1 to 3 sealed ancient evils. Thrones lost in the swap are hidden when the map is chosen.
+4. **Hidden sites:** world generation hides 5 wonders plus 1 for every 2 gods, ruins (some holding ancient artifacts) and 1 to 3 sealed ancient evils. Thrones lost in the swap are hidden when the map is chosen.
 5. **Events:** each era has its own event deck. One event, and where it strikes, is rolled at the start of every round except the first.
 
 ### Map generation (as built)
@@ -338,7 +341,7 @@ If Death is unclaimed, The Dead Walk joins every deck. If Astral is unclaimed, P
 
 ### Wonders
 
-**Starter wonder list:** Weather Stone, Fountain of Youth, Healing Gardens, Dream Grove, Arcane Well. A wonder is hidden until a people settles on it (or next to it, with Knowledge or Loremasters) or a god reveals it, and it works for, and is worth 2 Divine Power to, the god with a settlement on it or next to it, so wonders are worth fighting over.
+**Wonder list:** 14 wonders: the 5 starters (Weather Stone, Fountain of Youth, Healing Gardens, Dream Grove, Arcane Well) and 9 drawn from world myth. A map gets 5 wonders plus 1 for every 2 gods (8 with 6 gods), drawn at random, and each myth wonder stands only on its own kind of site. The game uses generic names only, and the wiki says where each idea comes from. A wonder is hidden until a people settles on it (or next to it, with Knowledge or Loremasters) or a god reveals it, and it works for, and is worth 2 Divine Power to, the god with a settlement on it or next to it, so wonders are worth fighting over.
 
 | Wonder | Effect for the god holding it |
 | --- | --- |
@@ -347,6 +350,15 @@ If Death is unclaimed, The Dead Walk joins every deck. If Astral is unclaimed, P
 | Healing Gardens | Plague and the dead spare its settlements within 3 hexes, and those within 2 regain a wall each round (up to 2). |
 | Dream Grove | It learns what next round's event is and where it strikes. |
 | Arcane Well | Its artifacts within 3 hexes never fall dormant, and making an artifact within 3 hexes costs 1 action less. |
+| World Tree (site: forest; from Yggdrasil (Norse), world trees in many cultures) | Each round its peoples spread from its settlements within 3 hexes into a free hex beside them; legends it raises within 2 hexes live 1 round longer. |
+| Mountain at the Center of the World (site: mountains; from Mount Meru, Kunlun, Hara Berezaiti) | Its ascension rites within 2 hexes are answered on a 3+, not a 4+. |
+| River of the Dead (site: river; from the Sanzu River, Gjöll) | +1 Divine Power each time a settlement within 3 hexes is razed. |
+| Bridge of Judgment (site: any land; from the Chinvat Bridge) | A god who breaks a pact loses 2 Divine Power, and the holder gains 1. |
+| Hidden Kingdom (site: beside mountains; from Shambhala) | Its settlements within 2 hexes can be attacked only by gods with a settlement within 3 hexes of them. |
+| Navel of the World (site: grassland; from the omphalos (Greek)) | Its states whose capital is within 3 hexes are worth 2 more Divine Power, and a state founded there needs 1 settlement fewer. |
+| Hall of the Fallen (site: hills; from Valhalla (Norse)) | Its attacks on hexes within 3 get +1, and it gains 1 Divine Power whenever it loses a settlement within 3 hexes. |
+| Fields of the Blessed (site: grassland or savanna; from Elysium, the Fortunate Isles) | Its legends that died within 3 hexes are worth 1 more Divine Power. |
+| Well of Wisdom (site: beside a lake; from Mímisbrunnr, the Well of Segais) | Each round it learns where one hidden thing lies. |
 
 Knowledge about a wonder can be split between gods: one god learns where it is and another learns what it does, which creates bargaining.
 
@@ -419,7 +431,7 @@ The peoples the gods make have a life of their own. At the end of every round, a
 | **A cult takes root** | 30% a round, in one of the god's settlements (not a capital, and not within 2 hexes of one of its own temples) that lies within 3 hexes of another god's temple or living prophet, within 2 of another god's landmark, or within 4 of an awakened evil | If nobody answers it, after 2 rounds the cult rises: the settlement turns to the god it worships, or breaks away as independent and raises the evil's threat by 1 (if the evil was sealed meanwhile, the cult withers). |
 | **A people starts a war** | 1 in 12 a round, +1 in 6 with a war camp, +1 in 6 for a War or Chaos god or a Warlike or Berserker people, +1 in 6 if another god attacked it last round | Its nearest settlement (a war camp first) attacks the weakest settlement of another god, or an independent one, within 2 hexes, preferring whoever wronged it. It rolls like a god's attack of strength 1 with all the god's bonuses. A win takes the settlement for its god and counts as a conquest for the War Ambition, but moves no Divine Power. It leaves a grudge either way. Peoples never march on a god their god holds a pact with, and Peace gods' peoples never start wars. |
 
-**Devotion and deeds (as built):** each god has a Devotion score from 0 to 10, starting at 5, shown on the scoreboard. Temples (+1), landmarks (+1), a living prophet (+1 a round), festivals (+1), saints (+2) and sealed evils (+1) raise it. A lost or razed settlement (−1), a broken pact (−1) and a risen cult (−2 in all) lower it. Every round, after the deeds above, each god's peoples do one deed of their own, or two at 8 or more (Fervent). Deeds are picked by weight from the god's domains and its people's traits, and only where they can happen. Troubles are four times likelier at 3 or less (Restless) and a quarter as likely when Fervent. At 0, the god's least-defended settlement that isn't a capital forsakes it and becomes independent, and Devotion steadies at 3.
+**Devotion and deeds (as built):** each god has a Devotion score from 0 to 10, starting at 5, shown on the scoreboard. Temples (+1), landmarks (+1), a living prophet (+1 a round), festivals (+1), saints (+2), sealed evils (+1) and answered prayers (+2) raise it. A lost or razed settlement (−1), a broken pact (−1), an ignored prayer (−1) and a risen cult (−2 in all) lower it. Every round, after the deeds above, each god's peoples do one deed of their own, or two at 8 or more (Fervent). Deeds are picked by weight from the god's domains and its people's traits, and only where they can happen. Troubles are four times likelier at 3 or less (Restless) and a quarter as likely when Fervent. At 0, the god's least-defended settlement that isn't a capital forsakes it and becomes independent, and Devotion steadies at 3.
 
 | Deed | Effect | Likelier for |
 | --- | --- | --- |
@@ -453,6 +465,18 @@ A building stays with its settlement when the settlement changes hands, so a con
 
 **How gods steer it:** Inspire your people (raise the building you want, where you want it), Answer a cult (stamp out your own, or call a rival's that worships you), Broker a peace or any pact (holds peoples back from war), and temples, landmarks and prophets of your own (which seed cults in rival towns nearby). AI gods stamp out cults in their lands first, call cults that worship them half the time, inspire the building their people lean toward about one round in four, and raise a legend of their primary domain's kind about one round in three when they have none.
 
+**Prayers (as built):** at the end of every round, each god with a settlement gets one prayer from its peoples, picked at random from those that fit (a sign when none does). Answering it with next round's orders (or, for peace, holding the pact when orders resolve) gives +1 Divine Power and +2 Devotion; ignoring it costs 1 Devotion. The planning screen shows the prayer, marks the order that answers it, and adds it to the order preview. AI gods answer their prayer two times in three.
+
+| Prayer | Comes up when | Answered by |
+| --- | --- | --- |
+| Walls for a town | An enemy town, evil or lair stands within 2 hexes of a town | Fortify that town |
+| A temple | No temple of their own, and a rival god's temple within 3 hexes | Inspire a temple in any settlement |
+| Vengeance | A god attacked them this round | Attack a settlement of that god |
+| A new home | A town has no free land beside it | Found a settlement within 3 hexes of it |
+| Deliverance | A lair, evil, rift or would-be god within 3 hexes | Attack it |
+| Peace | Their own war on a god failed this round | Swear a pact with that god in diplomacy |
+| A sign | Nothing else troubles them | Raise a landmark or a legend anywhere |
+
 **Where it shows:** every mortal deed is written in the chronicle and the setting export's history, buildings and cults have their own map symbols and map-key rows, the hover card lists a hex's buildings and any cult (with the round it will rise), and the export lists each settlement's buildings, its cult, and which legends rose unbidden, with festering cults among the adventure hooks. AI Player Mode counts buildings, unbidden legends, cults and wars peoples started.
 
 ## 6. Artifacts
@@ -466,7 +490,24 @@ Artifacts are powerful items tied to a chosen people. Gods can make them, find t
 - **Losing and stealing:** an army that takes the hex captures the artifact, and it serves its new holder. Trickery can steal artifacts without war. While Arcana is unclaimed, from round 2 one artifact of each god may fall dormant for a round (1 in 6). A god's signature artifact whose home is razed is carried to the god's nearest settlement; other artifacts are lost in the ruins.
 - **AI gods:** Arcana, Forge and Trickery AI gods treat getting artifacts as a top priority.
 - **In the campaign:** artifacts become legendary items and quest hooks. Players whose gods held them know their lore.
-- **Still to decide:** whether a god's artifact count should be capped, and how corrupted artifacts would work.
+- **Relic types (as built):** besides its effect, every artifact has one of 11 types, like a race's trait. The maker picks it (on the god sheet or in the order), or its name gives it away ("the Drowned Bell" is an instrument); a name with no telling word makes a jewel. A type works only for the god holding it. AI gods lean to types that suit their domains.
+
+| Type | Names like | Power |
+|---|---|---|
+| Weapon | blade, sword, spear, axe, scythe | +1 to attacks on hexes within 1; a hero living with it fights at +2 |
+| Armor or shield | shield, aegis, helm, mantle | its settlement gets +1 defense |
+| Regalia | crown, scepter, diadem, ring | +1 Divine Power while it sits in a state capital |
+| Tome | codex, book, scroll, tablet | every 3 rounds, learn where one hidden thing lies |
+| Vessel | chalice, cauldron, urn, grail | its settlement regains a wall each round, up to 2 |
+| Instrument | horn, bell, drum, lyre | +1 to clash roll-offs, and +1 to mortal wars started within 2 hexes |
+| Staff or wand | staff, wand, rod | its hex is a ley line; an archmage living with it reveals 1 hex further |
+| Jewel | gem, pearl, orb, eye, heart | +1 Divine Power, but thieves get +1 to steal it (the default type) |
+| Idol | idol, totem, mask, icon | no cult takes root within 2 hexes; a prophet living with it converts 1 more tribe |
+| Key | key, seal, sigil, compass | +2 to attacks on rifts, evils, monsters and would-be gods within 3 hexes |
+| Mirror | mirror, glass, lantern | every 3 rounds, wards its settlement against the next harm |
+
+- **Cursed relics (as built):** about 1 ancient relic in 4 (from ruins or grave goods) is cursed. Its type power counts twice, but its god loses 1 Devotion each round unless a temple stands in its settlement.
+- **Still to decide:** whether a god's artifact count should be capped.
 
 ## 7. Ancient evils and other threats
 
@@ -581,7 +622,7 @@ Campaign mode is optional and isn't part of the core game. After a game ends, th
 
 ## 12. Open questions
 
-- **Endless mode:** whether 60 Divine Power is the right target, whether the late-era deck should escalate in very long games, and whether ending the age in a group game should take a vote instead of one player's click.
+- **Endless mode:** whether 120 Divine Power is the right target, whether the late-era deck should escalate in very long games, and whether ending the age in a group game should take a vote instead of one player's click.
 - **Ties:** a tiebreaker for equal Divine Power at the end (for example, most settlements, then most thrones).
 - **Victory paths:** whether faith, legacy and per-god secret goals become separate ways to win, and their thresholds.
 - **Long games:** in 20-round AI games, Life and Order fall behind the other domains, and most gods finish every Ambition step, so Ambitions stop separating them. Options include more steps in long or endless games, or step targets that scale with the number of rounds.
@@ -590,6 +631,6 @@ Campaign mode is optional and isn't part of the core game. After a game ends, th
 - **Events:** a fuller event table for each era, and what reversed tarot cards would do if the tarot system replaces it.
 - **Council of the Gods:** how the vote and secret commitments work in the web player.
 - **Networked multiplayer:** the architecture comparison in section 9, plus fog of war and AI gods filling seats in a group game.
-- **AI-only test games:** dominance never ends an AI game, and part of each domain's win rate comes from how the AI picks its moves, so balance numbers from AI Player Mode need checking against human playtests.
+- **AI-only test games:** early wins end only a few AI games, and part of each domain's win rate comes from how the AI picks its moves, so balance numbers from AI Player Mode need checking against human playtests.
 - **Campaign mode:** how god results turn into 5e rules (cleric domains, divine intervention, artifacts and wonders in play), and how the Divine Council's voting and rule changes work.
 - **Hidden claims:** whether secret territory claims that all land on the same area need a rule beyond clashes.

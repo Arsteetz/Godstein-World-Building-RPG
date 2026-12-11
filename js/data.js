@@ -205,6 +205,56 @@ export const ARTIFACT_EFFECTS = {
   compass: { name: 'Wayfinder\'s compass', domain: 'Travel', text: 'You may act in 1 more hex each round.' },
 };
 
+// Relic types (PD section 6): every artifact is some kind of object, and each kind has a small power of its own on top of its one effect,
+// the way each race brings its racial trait. nouns let a name like "the Blade of Dusk" find its type. Effects live in game.js.
+export const RELIC_TYPES = {
+  weapon: { name: 'Weapon', nouns: ['blade', 'sword', 'spear', 'axe', 'bow', 'hammer', 'scythe', 'lance', 'dagger'], text: '+1 to your attacks on hexes within 1 of it. A hero living with it fights at +2.' },
+  armor: { name: 'Armor or shield', nouns: ['shield', 'aegis', 'helm', 'mail', 'mantle', 'armor', 'armour', 'cloak'], text: 'Its settlement gets +1 defense.' },
+  regalia: { name: 'Regalia', nouns: ['crown', 'scepter', 'sceptre', 'diadem', 'circlet', 'throne', 'ring'], text: '+1 Divine Power while it sits in a state capital.' },
+  tome: { name: 'Tome', nouns: ['codex', 'book', 'tome', 'scroll', 'tablet', 'grimoire'], text: 'Every 3 rounds, you learn where one hidden thing lies.' },
+  vessel: { name: 'Vessel', nouns: ['chalice', 'cauldron', 'urn', 'cup', 'grail', 'bowl', 'flask'], text: 'Its settlement regains a wall each round, up to 2.' },
+  instrument: { name: 'Instrument', nouns: ['horn', 'bell', 'drum', 'lyre', 'harp', 'flute', 'pipes'], text: '+1 to your clash roll-offs, and +1 to wars your peoples start from within 2 hexes of it.' },
+  staff: { name: 'Staff or wand', nouns: ['staff', 'wand', 'rod'], text: 'Its hex is a ley line. An archmage living with it reveals 1 hex further.' },
+  jewel: { name: 'Jewel', nouns: ['gem', 'jewel', 'lens', 'pearl', 'stone', 'eye', 'heart', 'orb', 'egg', 'feather'], text: '+1 Divine Power, but thieves get +1 to steal it.' },
+  idol: { name: 'Idol', nouns: ['idol', 'totem', 'effigy', 'icon', 'mask', 'figure'], text: 'No cult takes root within 2 hexes of it in your settlements. A prophet living with it converts 1 more tribe.' },
+  key: { name: 'Key', nouns: ['key', 'seal', 'sigil', 'compass'], text: '+2 to your attacks on rifts, evils, monsters and would-be gods within 3 hexes of it.' },
+  mirror: { name: 'Mirror', nouns: ['mirror', 'glass', 'lantern', 'hourglass'], text: 'Every 3 rounds, it wards its settlement against the next harm, like Ward against fate.' },
+};
+// The type a name points to ("the Drowned Bell" is an instrument); a jewel when no word fits.
+export const relicType = (name) => {
+  const words = String(name || '').toLowerCase().split(/[^a-z]+/);
+  return Object.keys(RELIC_TYPES).find((k) => RELIC_TYPES[k].nouns.some((n) => words.includes(n))) || 'jewel';
+};
+export const CURSE_TEXT = 'Cursed: its type power counts twice, but its god loses 1 Devotion each round unless a temple stands in its settlement.';
+export const CURSE_CHANCE = 4; // one ancient relic in this many is cursed
+
+// Prayers: each round a god's peoples ask for one thing, picked at random from what fits what is happening to them
+// (a sign when nothing else does). game.js makes the ask and checks the orders that answer it.
+export const PRAYER = { power: 1, devotion: 2, ignored: -1 };
+export const PRAYERS = {
+  walls: { name: 'Walls for a town', when: 'An enemy town, evil or lair stands within 2 hexes', answer: 'Fortify that town' },
+  temple: { name: 'A temple', when: 'They have no temple, and a rival god\'s temple stands within 3 hexes', answer: 'Inspire a temple in any of your settlements' },
+  vengeance: { name: 'Vengeance', when: 'A god attacked them this round', answer: 'Attack a settlement of that god' },
+  home: { name: 'A new home', when: 'A town has no free land beside it', answer: 'Found a settlement within 3 hexes of it' },
+  deliverance: { name: 'Deliverance', when: 'A lair, evil, rift or would-be god lies within 3 hexes', answer: 'Attack it' },
+  peace: { name: 'Peace', when: 'Their own war on a god failed this round', answer: 'Swear a pact with that god' },
+  sign: { name: 'A sign', when: 'Nothing else troubles them', answer: 'Raise a landmark or a legend anywhere' },
+};
+
+// Ways to win. Every path but Divine Power is an early win: claimed at the end of one round, won if it still holds at
+// the end of the next (game.js claimPaths). Faith, Wonders of the world and Apotheosis come with their systems.
+export const VICTORIES = {
+  hegemony: { name: 'Hegemony', suits: 'War, Darkness, Travel', claim: 'it holds 30% of all settlements, or its states cover a quarter of the land',
+    text: 'Hold 30% of all settlements in the world, independents included (at least 6, and a bigger share with fewer than 5 gods: 1.5 divided by the number of gods), or a quarter of the land in your states.',
+    win: 'holds Hegemony for a full round: the world bends to one god!' },
+  concord: { name: 'Concord', suits: 'Order, Peace, Commerce', claim: 'it rules 2 states, is bound by pacts to half the gods, and no god has attacked it in 3 rounds',
+    text: 'Rule 2 states, hold pacts with at least half the other gods, and suffer no attack on your lands by a god for 3 rounds.',
+    win: 'keeps the Concord for a full round: the gods choose its law and its peace!' },
+  legend: { name: 'Divine Power', suits: 'Everyone', claim: 'it has reached the Divine Power that ends an endless age',
+    text: 'In an endless age, reach the Divine Power target and keep it for a round. In a game with a set length, the most Divine Power after the last round wins.',
+    win: 'holds the Divine Power target for a full round and becomes the god above all gods!' },
+};
+
 // Choices for a god's domains: shared entries plus those of the given domains.
 export const choicesFor = (table, domains) => Object.keys(table).filter((k) => !table[k].domain || domains.includes(table[k].domain));
 
@@ -237,7 +287,11 @@ export const RELIEF = {
   mountains: { name: 'Mountains', defense: 2 },
 };
 
-export const WONDERS = ['Weather Stone', 'Fountain of Youth', 'Healing Gardens', 'Dream Grove', 'Arcane Well'];
+export const WONDERS = ['Weather Stone', 'Fountain of Youth', 'Healing Gardens', 'Dream Grove', 'Arcane Well',
+  'World Tree', 'Mountain at the Center of the World', 'River of the Dead', 'Bridge of Judgment', 'Hidden Kingdom',
+  'Navel of the World', 'Hall of the Fallen', 'Fields of the Blessed', 'Well of Wisdom'];
+// A map gets this many wonders, plus 1 for every 2 gods, drawn from WONDERS. Each stands on its own kind of site (world.js).
+export const WONDER_BASE = 5;
 // Ambitions: each domain's goal in 3 steps. A god scores AMBITION_POWER for every step it reaches, and keeps a step once reached.
 // steps are the counts to reach; the game measures each one (game.js, AMBITION_MEASURE).
 export const AMBITION_POWER = 3;
@@ -281,6 +335,27 @@ export const WONDER_TEXT = {
   'Healing Gardens': 'Plague and the dead spare your settlements within 3 hexes, and those within 2 regain a wall each round (up to 2).',
   'Dream Grove': 'You learn what next round\'s event is and where it strikes.',
   'Arcane Well': 'Your artifacts within 3 hexes never fall dormant, and making an artifact within 3 hexes costs 1 action less.',
+  'World Tree': 'Each round your peoples spread from your settlements within 3 hexes into a free hex beside them. Legends you raise within 2 hexes live 1 round longer.',
+  'Mountain at the Center of the World': 'Your ascension rites within 2 hexes are answered on a 3+, not a 4+.',
+  'River of the Dead': 'You gain 1 Divine Power each time a settlement within 3 hexes is razed.',
+  'Bridge of Judgment': 'A god who breaks a pact loses 2 Divine Power, and you gain 1 (unless you broke it).',
+  'Hidden Kingdom': 'Your settlements within 2 hexes can be attacked only by gods with a settlement within 3 hexes of them.',
+  'Navel of the World': 'Your states whose capital is within 3 hexes are worth 2 more Divine Power, and a state founded there needs 1 settlement fewer.',
+  'Hall of the Fallen': 'Your attacks on hexes within 3 get +1, and you gain 1 Divine Power whenever you lose a settlement within 3 hexes.',
+  'Fields of the Blessed': 'Your legends that died within 3 hexes are worth 1 more Divine Power.',
+  'Well of Wisdom': 'Each round you learn where one hidden thing lies.',
+};
+// Where each wonder's idea comes from. The game uses only the generic names, with no gods or figures from living faiths.
+export const WONDER_LORE = {
+  'World Tree': 'Yggdrasil (Norse), and world trees in many cultures',
+  'Mountain at the Center of the World': 'Mount Meru (Hindu, Buddhist, Jain), Kunlun (Chinese), Hara Berezaiti (Zoroastrian)',
+  'River of the Dead': 'the Sanzu River (Japanese Buddhist), Gjöll (Norse)',
+  'Bridge of Judgment': 'the Chinvat Bridge (Zoroastrian)',
+  'Hidden Kingdom': 'Shambhala (Tibetan Buddhist)',
+  'Navel of the World': 'the omphalos stone (Greek)',
+  'Hall of the Fallen': 'Valhalla (Norse)',
+  'Fields of the Blessed': 'Elysium and the Fortunate Isles (Greek)',
+  'Well of Wisdom': 'Mímisbrunnr (Norse), the Well of Segais (Irish)',
 };
 
 export const ANCIENT_ARTIFACTS = ['the Shattered Crown', 'the Ninth Key', 'a Starmetal Blade', 'the Drowned Bell', 'the Mirror of Ages',

@@ -106,6 +106,7 @@ summary { cursor: pointer; }
 .roundbar { display: grid; gap: .5rem; }
 .timer { float: right; font-variant-numeric: tabular-nums; font-weight: 700; }
 .timer.out { color: var(--err); }
+.claim { margin: 0; padding: .3rem .6rem; border-left: 3px solid var(--rubric); background: var(--card-2); font-size: .9rem; }
 .tracker { display: flex; list-style: none; margin: 0; padding: 0; font-size: .78rem; font-variant: small-caps; letter-spacing: .04em; }
 .tracker li { flex: 1; text-align: center; padding: .2rem 0; color: var(--muted); border-bottom: 2px solid var(--line); }
 .tracker li.done { color: var(--text); border-color: var(--gilt); }

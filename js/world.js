@@ -1,6 +1,6 @@
 // Seeded hex world generation. Pointy-top hexes in "odd-r" offset layout: odd rows shift right half a hex.
 import { makeRng, hashString } from './rng.js';
-import { WONDERS, ANCIENT_ARTIFACTS, ANCIENT_EVILS } from './data.js';
+import { WONDERS, WONDER_BASE, ANCIENT_ARTIFACTS, ANCIENT_EVILS } from './data.js';
 
 // shortcut: map size per player count is a guess (PD open question), tune after playtests.
 export function mapSize(players) {
@@ -148,8 +148,23 @@ export function generateWorld(seed, players, held = []) {
   place(2 + rng.int(3), isLand, (c, k) => ({ type: 'ruins', artifact: rng.next() < 0.6 ? arts[k] : null, explored: false }));
   const evils = rng.shuffle(ANCIENT_EVILS);
   place(1 + rng.int(3), (c) => isLand(c) && !c.river, (c, k) => ({ type: 'evil', name: evils[k], hidden: true, awake: false, threat: 0 }));
-  const wonders = rng.shuffle(WONDERS);
-  place(5, isLand, (c, k) => ({ type: 'wonder', name: wonders[k], hidden: true }));
+  // Each wonder needs its own kind of site; one with none left on this map is skipped for the next.
+  const site = {
+    'World Tree': (c) => c.biome === 'forest',
+    'Mountain at the Center of the World': (c) => c.relief === 'mountains',
+    'River of the Dead': (c) => c.river,
+    'Hidden Kingdom': (c) => c.relief !== 'mountains' && neighbors(world, c.i).some((n) => cells[n].relief === 'mountains' && isLand(cells[n])),
+    'Navel of the World': (c) => c.biome === 'grassland',
+    'Hall of the Fallen': (c) => c.relief === 'hills',
+    'Fields of the Blessed': (c) => c.biome === 'grassland' || c.biome === 'savanna',
+    'Well of Wisdom': (c) => neighbors(world, c.i).some((n) => cells[n].water === 'lake'),
+  };
+  let wanted = WONDER_BASE + Math.floor(players / 2);
+  for (const name of rng.shuffle(WONDERS)) {
+    if (!wanted) break;
+    const c = free((x) => isLand(x) && (!site[name] || site[name](x)))[0];
+    if (c) { c.feature = { type: 'wonder', name, hidden: true }; wanted--; }
+  }
 
   for (let l = 0; l < 2; l++) {
     const [a, b] = free(isLand);

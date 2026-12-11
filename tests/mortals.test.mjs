@@ -45,10 +45,13 @@ test('a cult takes root near another god\'s temple and rises unless answered', (
   const other = victim === a ? b : a;
   assert.match(out, /a cult of God Bo takes root/);
   assert.equal(victim.settlement.cult.god, 1);
-  // Answered in time, the cult is gone.
+  // Answered in time, the cult is gone (the temple goes too, so no new cult takes root in its place).
+  shrine.settlement.buildings = [];
   assert.equal(G.addOrder(g, 0, 'cult', victim.i), null);
-  assert.match(resolve(g), /stamps out the cult/);
-  assert.equal(victim.settlement.cult, undefined);
+  const stamp = resolve(g);
+  assert.match(stamp, /stamps out the cult/);
+  // A deed (a schism) may plant a fresh cult the same round; the stamped one is gone either way.
+  if (victim.settlement.cult) assert.match(stamp, new RegExp(`cult of .* takes root in God Ana's ${victim.settlement.name}`));
   // Left alone, a cult rises after 2 rounds and the town turns to the god it worships.
   other.settlement.cult = { god: 1, name: 'God Bo', round: g.round };
   victim.settlement.cult = undefined;
@@ -92,7 +95,8 @@ test('warlike peoples march on weak neighbours with no god\'s word, but not acro
   for (let k = 0; k < 8; k++) { b.settlement.fort = 0; delete a.settlement.cult; out += resolve(g); }
   assert.doesNotMatch(out, /With no god's word/);
   G.breakPact(g, 0, 1);
-  for (let k = 0; k < 12 && b.settlement.god === 1; k++) { b.settlement.fort = 0; g.bonds = []; delete a.settlement.cult; out += resolve(g); }
+  // No god orders anything here, so every prayer goes unanswered: hold Devotion steady so apostasy doesn't end the test early.
+  for (let k = 0; k < 20 && b.settlement.god === 1; k++) { b.settlement.fort = 0; g.bonds = []; delete a.settlement.cult; for (const p of g.players) p.devotion = 5; out += resolve(g); }
   assert.match(out, /With no god's word, the .* march .* on God Bo's \w+/);
   // A Peace god's people never start a war.
   const g2 = setup('peace', [['Peace', 'War'], ['Life', 'Nature'], ['Order', 'Forge']]);

@@ -70,7 +70,8 @@ test('two gods on one hex is a clash; the loser\'s order fails', () => {
   assert.equal(g.clashes.length, 1);
   g.clashes[0].winner = 1;
   G.nextPhase(g);
-  assert.equal(g.world.cells[hex].settlement.name, 'Beta');
+  assert.match(g.lastResults.join('\n'), /God of Bo founds Beta/, 'the winner settles (an unclaimed domain may raze it later in the round)');
+  assert.match(g.lastResults.join('\n'), /God of Ana's found a settlement .* fails: lost the clash/);
 });
 
 test('attacks can conquer a settlement', () => {
