@@ -50,12 +50,20 @@ export const DUDS = [
   ['Ruins held only dust', /hold only dust/],
 ];
 
+// Log lines where peoples acted on their own, or gods answered them.
+export const MORTAL = [
+  ['Buildings raised by peoples', /raise a [\w ]+, with no god's word/], ['Buildings inspired by gods', /inspires the people of .* to raise/],
+  ['Legends risen unbidden', /^Unbidden, a /], ['Cults formed', /a cult of .* takes root/], ['Cults that rose', /^The cult of .* rises in/],
+  ['Cults stamped out', /stamps out the cult/], ['Cults called to rise by their god', /calls the faithful of/],
+  ['Wars started by peoples, won', /^With no god's word, .* and take it/], ['Wars started by peoples, lost', /^With no god's word, .* are driven back/],
+];
+
 const count = (obj, k, n = 1) => { obj[k] = (obj[k] || 0) + n; };
 const sorted = (obj) => Object.entries(obj).sort((a, b) => b[1] - a[1]);
 
 // Totals across games: who wins, what gets used, and what fizzles.
 export function summarize(runs) {
-  const s = { games: runs.length, rounds: 0, paths: {}, domains: {}, actions: {}, events: {}, legends: {}, legendDeeds: {}, artifacts: {},
+  const s = { games: runs.length, rounds: 0, paths: {}, domains: {}, actions: {}, events: {}, legends: {}, legendDeeds: {}, artifacts: {}, mortal: {},
     wonders: 0, evilsWoken: 0, evilsSealed: 0, thrones: {}, pretenders: { rose: 0, slain: 0, ascended: 0 }, duds: {}, games_: [] };
   for (const { g, orders, seed } of runs) {
     const sc = G.scores(g);
@@ -76,7 +84,8 @@ export function summarize(runs) {
       const t = e.text;
       if (t.startsWith('Event: ')) count(s.events, t.slice(7).replace(/ at \(.*$/, ''));
       if (/ WAKES at /.test(t)) s.evilsWoken++;
-      if (/^The (hero|builder|prophet|tyrant) /.test(t) && !/dies|is lost/.test(t)) count(s.legendDeeds, t.match(/^The (\w+)/)[1]);
+      for (const [label, re] of MORTAL) if (re.test(t)) count(s.mortal, label);
+      if (/^The (hero|builder|prophet|archmage|tyrant) /.test(t) && !/dies|is lost/.test(t)) count(s.legendDeeds, t.match(/^The (\w+)/)[1]);
       if (/^Hubris!/.test(t)) count(s.legendDeeds, 'tyrant rebelled');
       const th = t.match(/claims the empty throne of (\w+) (at|through|by)/);
       if (th) count(s.thrones, { at: 'found on the map', through: 'ascension rite', by: 'slaying a would-be god' }[th[2]]);
@@ -104,6 +113,7 @@ export function summaryMarkdown(s, opts) {
     `- Legends raised: ${sorted(s.legends).map(([k, n]) => `${k} ${n}`).join(', ') || 'none'}. Legend deeds: ${sorted(s.legendDeeds).map(([k, n]) => `${k} ${n}`).join(', ') || 'none'}.`,
     `- Artifact effects: ${sorted(s.artifacts).map(([k, n]) => `${k} ${n}`).join(', ') || 'none'}.`,
     `- Wonders found: ${s.wonders}. Evils woken: ${s.evilsWoken}, sealed again: ${s.evilsSealed}.`,
+    `- Peoples on their own: ${MORTAL.map(([k]) => `${k.toLowerCase()} ${s.mortal[k] || 0}`).join(', ')}.`,
     `- Thrones claimed: ${sorted(s.thrones).map(([k, n]) => `${k} ${n}`).join(', ') || 'none'}. Would-be gods: ${s.pretenders.rose} rose, ${s.pretenders.slain} slain, ${s.pretenders.ascended} ascended.`, '',
     '## Orders and events that did nothing', '', ...sorted(s.duds).map(([k, n]) => `- ${k}: ${n}`), '',
     '## Games', '', '| Seed | Rounds | Winner | Domains | Power | Path |', '| --- | --- | --- | --- | --- | --- |',
