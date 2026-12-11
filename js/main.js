@@ -485,7 +485,7 @@ function planningPanel() {
     <details><summary>Your powers</summary><ul class="powers">${p.domains.map((d) => `<li><strong>${esc(d)}.</strong> ${esc(DOMAIN_POWERS[d].passive)} <em>${esc(ACTIONS[DOMAIN_POWERS[d].action].name)}:</em> ${esc(ACTIONS[DOMAIN_POWERS[d].action].help)}</li>`).join('')}
       ${p.traits.map((t) => `<li><strong>${esc(PEOPLE_TRAITS[t].name)}.</strong> ${esc(PEOPLE_TRAITS[t].text)}</li>`).join('')}</ul></details>
     ${p.secrets.length ? `<details open><summary>Your secrets</summary><ul>${p.secrets.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></details>` : ''}
-    <p><strong>Actions ${b.actions}/${b.max}</strong>${b.max > G.MAX_ACTIONS ? ' (extra from saved time or an hourglass)' : ''} · Hexes ${b.hexes}/${G.MAX_HEXES}</p>
+    <p><strong>Actions ${b.actions}/${b.max}</strong>${b.max > G.MAX_ACTIONS ? ' (extra from saved time or an hourglass)' : ''} · Hexes ${b.hexes}/${G.maxHexes(g, pid)}</p>
     <ol class="orders">${orders.map((o, k) => `<li>${esc(ACTIONS[o.type].name)} at ${hexLabel(g.world, o.hex)}${o.detail ? `: ${esc(o.type === 'artifact' ? o.detail.replace(/^(\w+)\|/, (m, e) => `${ARTIFACT_EFFECTS[e]?.name || e}, `) : o.detail)}` : ''}${o.cost > 1 ? ` (${o.cost} actions)` : ''}
       <button class="ghost" data-del="${k}" aria-label="Remove order ${k + 1}">✕</button></li>`).join('')}</ol>
     ${sel === null ? '<p>Select a hex on the map to give an order there.</p>' : `
@@ -546,7 +546,7 @@ function bindPhase() {
     document.getElementById('olegend').hidden = t !== 'legend';
     document.getElementById('oeffect').hidden = t !== 'artifact';
     document.getElementById('orite').hidden = t !== 'ascend';
-    document.getElementById('odetail').hidden = !['settle', 'spawn', 'landmark', 'state', 'artifact', 'legend', 'raise', 'custom'].includes(t);
+    document.getElementById('odetail').hidden = !['settle', 'spawn', 'landmark', 'state', 'artifact', 'legend', 'raise', 'waystation', 'inter', 'custom'].includes(t);
   };
   type.onchange = sync; sync();
   form.onsubmit = (e) => {

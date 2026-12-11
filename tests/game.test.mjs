@@ -14,7 +14,7 @@ function setup() {
     p.followers = `${p.name}folk`;
   }
   G.finishDraft(g);
-  assert.equal(g.unclaimed.length, 20 - 6);
+  assert.equal(g.unclaimed.length, 30 - 6);
   G.chooseMap(g, g.mapSeeds[0]);
   return g;
 }

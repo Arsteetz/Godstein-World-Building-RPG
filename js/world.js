@@ -124,7 +124,7 @@ export function generateWorld(seed, players, held = []) {
     const lat = Math.abs(cell._ny - 0.5) * 2;
     let t = 1.05 - lat * 1.1 + (tn.fbm(cell._x / 6, cell._y / 6, 2) - 0.5) * 0.25;
     t -= cell.relief === 'mountains' ? 0.22 : cell.relief === 'hills' ? 0.08 : 0;
-    t += (has('Light') ? 0.08 : 0) - (has('Darkness') ? 0.06 : 0);
+    t += (has('Light') ? 0.08 : 0) - (has('Darkness') ? 0.06 : 0) - (has('Frost') ? 0.1 : 0) + (has('Flame') ? 0.05 : 0);
     let m = (mn.fbm(cell._x / 6, cell._y / 6, 3) - 0.5) * 1.9 + 0.5;
     if (neighbors(world, cell.i).some((n) => cells[n].water) || cell.river) m += 0.15;
     m += (has('Nature') ? 0.1 : 0) + (has('Twilight') ? 0.06 : 0) - (has('Light') ? 0.05 : 0);
@@ -141,7 +141,7 @@ export function generateWorld(seed, players, held = []) {
   // Features. Wonders, ruin contents and sealed evils start hidden.
   const free = (pred) => rng.shuffle(cells.filter((c) => !c.feature && pred(c)));
   const place = (n, pred, make) => free(pred).slice(0, n).forEach((c, k) => { c.feature = make(c, k); });
-  place(1 + rng.int(2), (c) => c.relief === 'mountains', (c) => { c.biome = 'volcanic'; return { type: 'volcano' }; });
+  place(1 + (has('Flame') ? 1 : 0) + rng.int(2), (c) => c.relief === 'mountains', (c) => { c.biome = 'volcanic'; return { type: 'volcano' }; });
   place(1 + (has('Darkness') ? 2 : 0) + rng.int(2), (c) => isLand(c) && c.relief !== 'mountains', () => ({ type: 'chasm' }));
   place(3 + (has('Tempest') ? 3 : 0), (c) => c.biome === 'coast' && c.temp > 0.5, () => ({ type: 'reef' }));
   const arts = rng.shuffle(ANCIENT_ARTIFACTS);
