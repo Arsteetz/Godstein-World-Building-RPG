@@ -37,7 +37,7 @@ input, select, textarea {
   transition: border-color .15s ease-out;
 }
 input:focus, select:focus, textarea:focus { border-color: var(--gilt); }
-input[type=checkbox], input[type=range] { width: auto; accent-color: var(--rubric); }
+input[type=checkbox], input[type=radio], input[type=range] { width: auto; accent-color: var(--rubric); }
 fieldset { border: 1px solid var(--line); border-radius: 3px; margin: .75rem 0; padding: .5rem 1rem 1rem; }
 legend { font-variant: small-caps; letter-spacing: .05em; padding: 0 .4rem; }
 .names { display: grid; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); column-gap: 1rem; }
@@ -150,3 +150,14 @@ span.sw { display: inline-block; width: 20px; flex: none; }
 .keytable th { font-weight: 600; }
 .keytable th .hint { display: block; font-weight: 400; font-size: .8rem; font-style: normal; line-height: 1.3; }
 .maptools .legend { flex: 1 1 100%; }
+
+/* God creation: domain powers on the cards, trait and artifact pickers. */
+.narrow.wide { max-width: 860px; }
+.dpower { font-size: .8rem; line-height: 1.35; text-align: left; color: var(--text); border-top: 1px solid var(--line); padding-top: .4rem; margin-top: .2rem; }
+.picks { display: grid; grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); gap: .4rem .9rem; }
+.pick { display: flex; gap: .5rem; align-items: start; margin: 0; padding: .35rem .5rem; border: 1px solid transparent; border-radius: 4px; cursor: pointer; }
+.pick:has(input:checked) { border-color: var(--gilt); background: #f6e7c1; }
+.pick input { width: auto; margin-top: .3rem; accent-color: var(--rubric); }
+.tag { font: 600 .7rem var(--serif); font-variant: small-caps; letter-spacing: .05em; color: var(--rubric); border: 1px solid var(--rubric); border-radius: 3px; padding: 0 .25rem; }
+.powers { padding-left: 1.1rem; font-size: .9rem; }
+.powers li { margin: .25rem 0; }

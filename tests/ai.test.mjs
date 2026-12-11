@@ -7,16 +7,23 @@ import * as AI from '../js/ai.js';
 function soloGame(ais, seed) {
   const g = G.newGame({ names: ['Me'], ais, rounds: 8, skipTimers: true, seed });
   AI.setupAis(g);
-  for (const p of g.players.filter((x) => x.ai)) {
-    assert.equal(p.domains.length, 2);
-    assert.ok(p.hand.includes(p.domains[0]) && p.hand.includes(p.domains[1]));
-    assert.ok(p.godName && p.followers && p.strong);
-  }
   const me = g.players[0];
-  me.domains = me.hand.slice(0, 2); me.godName = 'Me God';
+  me.godName = 'Me God';
+  G.keepDomains(g, 0, me.hand.slice(0, 2));
+  g.draftIndex = 1;
+  AI.skipAiDraft(g);
+  assert.equal(g.stage, 'swap');
+  assert.equal(g.pool.length, ais + 1, 'every discarded card goes to the pool');
+  g.draftIndex = 1;
+  AI.skipAiDraft(g);
+  assert.equal(g.stage, 'sheet');
   g.draftIndex = 1;
   AI.skipAiDraft(g);
   assert.equal(g.stage, 'maps');
+  for (const p of g.players.filter((x) => x.ai)) {
+    assert.equal(p.domains.length, 2);
+    assert.ok(p.godName && p.followers && p.strong && p.traits.length === 2 && p.artifactEffect);
+  }
   G.chooseMap(g, g.mapSeeds[0]);
   AI.afterPhase(g);
   return g;
@@ -36,7 +43,7 @@ for (const [ais, seed] of [[2, 'solo-a'], [3, 'solo-b'], [5, 'solo-c']]) {
         assert.ok(g.clashes.every((c) => c.winner !== undefined), 'solo clashes are settled automatically');
         for (const p of g.players) {
           const b = G.budget(g, p.id);
-          assert.ok(b.actions <= G.MAX_ACTIONS && b.hexes <= G.MAX_HEXES);
+          assert.ok(b.actions <= b.max && b.max <= G.MAX_ACTIONS + 4 && b.hexes <= G.MAX_HEXES);
         }
         attacks += Object.values(g.orders).flat().filter((o) => o.type === 'attack').length;
         assert.ok(Object.keys(g.orders).length >= 2, 'AI gods gave orders');

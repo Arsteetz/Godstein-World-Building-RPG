@@ -16,22 +16,120 @@ export const DOMAIN_INFO = {
 
 export const NATURAL_DOMAINS = ['Light', 'Darkness', 'Time', 'Tempest', 'Nature', 'Twilight'];
 
+// Every domain no god holds changes the world (PD section 3: absence). Effects live in game.js.
 export const UNCLAIMED_EFFECTS = {
-  Order: 'No law binds the gods: pacts can\'t be enforced, and the monthly god action is chosen at random.',
-  Chaos: 'The world is rigid: events are milder, but taking new territory costs 1 extra action.',
+  Order: 'No law binds the gods: even gods sworn to keep pacts may break them (on a 6).',
+  Chaos: 'The world is rigid: taking new territory costs 1 extra action.',
   Life: 'Peoples grow slowly: spawning a people costs 1 extra action.',
   Death: 'The dead don\'t rest: undead events are added to the event deck.',
-  Light: 'The world starts in shadow: underground and night-dwelling peoples get a head start.',
-  Darkness: 'There is nowhere to hide: hidden settlements and secret orders are revealed sooner.',
-  Nature: 'Terrain is wild: wild monsters roam unclaimed hexes.',
+  Light: 'The world lies in shadow: settlements of Darkness, Death and Infernal gods get +1 defense.',
+  Darkness: 'There is nowhere to hide: every settlement uncovers wonders, ruins and thrones within 1 hex.',
+  Nature: 'Terrain is wild: a beast lair appears on empty land each round, and beasts batter nearby settlements.',
   Time: 'The world\'s age is unknown: the number of rounds was rolled.',
-  Knowledge: 'Secrets stay buried: no action can reveal hidden information.',
-  Commerce: 'There is no trade: peoples can\'t trade until a god claims the domain.',
+  Knowledge: 'Secrets stay buried: prophets fall silent.',
+  Commerce: 'There is no trade: pacts and markets earn no Divine Power.',
   Forge: 'Crafting is hard: making an artifact costs 1 extra action.',
-  Arcana: 'Magic is wild: roll for each artifact\'s effect when it is used.',
-  Peace: 'Every round starts with one border clash.',
+  Arcana: 'Magic is wild: each round, every artifact has a 1 in 3 chance to fall dormant.',
+  Peace: 'Every round starts with a border clash: two gods\' nearest settlements skirmish, and the loser loses a wall.',
   War: 'Conflicts drag on: attacks need 2 actions to take a hex.',
+  Infernal: 'The pit is unguarded: every planar rift spews a demon horde beside it each round.',
+  Spirit: 'Souls wander without a shepherd: landmarks earn no Divine Power.',
+  Twilight: 'No one guards the weak: each round, dusk raiders strike the least-defended settlement.',
+  Prophecy: 'Fate runs unchecked: each round has a 1 in 3 chance of a second event.',
+  Tempest: 'Storms rage unbidden: each round a storm batters a coastal settlement.',
+  Trickery: 'No lies are told: every god\'s domains are known to all.',
 };
+
+// What each held domain does in play (PD section 3): a passive, plus one unique action (its key in ACTIONS). Effects live in game.js.
+export const DOMAIN_POWERS = {
+  Arcana: { passive: 'Artifacts cost you 1 action less. Your settlements on ley lines get +1 defense.', action: 'ley' },
+  Chaos: { passive: 'Wild luck: your attacks roll a d10 instead of a d6.', action: 'upheaval' },
+  Commerce: { passive: '+1 Divine Power for every 2 of your settlements on a coast or river.', action: 'market' },
+  Darkness: { passive: 'Attacks on your settlements roll −1.', action: 'corrupt' },
+  Death: { passive: '+1 to attacks on unwalled settlements. +1 Divine Power whenever a settlement within 3 hexes of yours is razed.', action: 'raise' },
+  Forge: { passive: 'Artifacts cost you 1 action less. Fortifying on hills, mountains or volcanic land adds 2 walls.', action: 'hall' },
+  Infernal: { passive: '+1 Divine Power for each of your settlements on volcanic land or next to a volcano or rift.', action: 'bargain' },
+  Knowledge: { passive: 'Your settlements uncover wonders, ruins and thrones within 1 hex.', action: 'lore' },
+  Life: { passive: 'Your peoples spread every round, and plague never razes your settlements.', action: 'bloom' },
+  Light: { passive: '+2 to attacks on evils, monsters, would-be gods and gods of Darkness, Death or Infernal.', action: 'dawn' },
+  Nature: { passive: 'You pick the world. Your settlements in forest, taiga, jungle and swamp get +1 defense; settling jungle costs no extra.', action: 'beasts' },
+  Order: { passive: 'Each of your states is worth 2 more Divine Power.', action: 'law' },
+  Peace: { passive: 'Your settlements get +1 defense for each pact you hold (up to +2).', action: 'broker' },
+  Prophecy: { passive: 'You learn what next round\'s event is and where it strikes.', action: 'ward' },
+  Spirit: { passive: 'Your landmarks are worth 2 Divine Power each.', action: 'convert' },
+  Tempest: { passive: 'Your coastal settlements get +1 defense, and your attacks on coastal settlements +1.', action: 'storm' },
+  Time: { passive: 'Unspent actions are saved for later rounds (up to 3 saved).', action: 'erode' },
+  Trickery: { passive: '+2 on clash roll-offs.', action: 'steal' },
+  Twilight: { passive: 'Your settlements with no walls still get +1 defense.', action: 'sanctuary' },
+  War: { passive: '+1 to all your attacks.', action: 'warhost' },
+};
+
+// Chosen-people builder: pick 2 traits from the shared ones and those of your domains. Effects live in game.js.
+export const PEOPLE_TRAITS = {
+  seafarers: { name: 'Seafarers', text: 'Coastal settlements get +1 defense.' },
+  hardy: { name: 'Hardy', text: 'Settling desert or jungle costs no extra action.' },
+  warlike: { name: 'Warlike', text: '+1 to all your attacks.' },
+  masons: { name: 'Masons', text: 'New settlements start with 1 wall.' },
+  fertile: { name: 'Fertile', text: 'Your people spread every round.' },
+  devout: { name: 'Devout', text: '+1 Divine Power for every 4 settlements.' },
+  mountainfolk: { name: 'Mountainfolk', text: 'Can settle mountains; +1 defense on hills and mountains.' },
+  stealthy: { name: 'Stealthy', text: 'Attacks on your settlements roll −1.' },
+  spellwrights: { name: 'Spellwrights', domain: 'Arcana', text: 'Settlements on a ley line are worth +1 Divine Power.' },
+  shapechangers: { name: 'Shapechangers', domain: 'Chaos', text: 'Settle any land, mountains too, at the base cost.' },
+  merchants: { name: 'Merchant clans', domain: 'Commerce', text: '+1 Divine Power for each pact you hold.' },
+  underfolk: { name: 'Underfolk', domain: 'Darkness', text: 'Attacks on settlements in hills, mountains or next to a chasm roll −2.' },
+  deathless: { name: 'Deathless', domain: 'Death', text: 'Plague, evils and beasts batter your settlements but never raze them.' },
+  smiths: { name: 'Smiths', domain: 'Forge', text: 'Making an artifact costs 1 action less.' },
+  hellborn: { name: 'Hellborn', domain: 'Infernal', text: '+1 defense in desert and volcanic land; eruptions don\'t harm you.' },
+  loremasters: { name: 'Loremasters', domain: 'Knowledge', text: 'Your settlements uncover wonders, ruins and thrones within 1 hex.' },
+  healers: { name: 'Healers', domain: 'Life', text: 'Plague and the walking dead never harm your settlements.' },
+  sunborn: { name: 'Sunborn', domain: 'Light', text: '+2 to attacks on evils, monsters and would-be gods.' },
+  wildfolk: { name: 'Wildfolk', domain: 'Nature', text: 'Settling jungle costs no extra; +1 defense in forest, taiga, jungle and swamp.' },
+  lawbound: { name: 'Lawbound', domain: 'Order', text: 'Each of your states is worth 2 more Divine Power.' },
+  gentle: { name: 'Gentlefolk', domain: 'Peace', text: 'Founding a settlement next to an independent one wins it over.' },
+  augurs: { name: 'Augurs', domain: 'Prophecy', text: 'You learn what next round\'s event is and where it strikes.' },
+  ancestral: { name: 'Ancestor-callers', domain: 'Spirit', text: 'Each of your landmarks is worth +1 Divine Power.' },
+  stormriders: { name: 'Stormriders', domain: 'Tempest', text: '+1 to attacks on coastal settlements; coastal settlements +1 defense.' },
+  longlived: { name: 'Long-lived', domain: 'Time', text: 'Your legends live 2 rounds longer.' },
+  thieves: { name: 'Thieves', domain: 'Trickery', text: 'Attacking a settlement that holds an artifact steals one, even if the attack fails.' },
+  wardens: { name: 'Wardens', domain: 'Twilight', text: 'Settlements with no walls still get +1 defense.' },
+  berserkers: { name: 'Berserkers', domain: 'War', text: '+2 to all your attacks, but −1 defense.' },
+};
+export const PEOPLE_TRAIT_COUNT = 2;
+export const RACES = ['Humans', 'Elves', 'Dwarves', 'Halflings', 'Gnomes', 'Orcs', 'Goblins', 'Tieflings', 'Aasimar', 'Dragonborn', 'Firbolgs',
+  'Kenku', 'Tritons', 'Satyrs', 'Lizardfolk', 'Goliaths', 'Drow', 'Shadar-kai', 'Giants', 'Merfolk', 'A group (not a race)'];
+
+// Artifact builder: one effect per artifact (PD section 6), shared or from the maker's domains. Effects live in game.js.
+export const ARTIFACT_EFFECTS = {
+  ward: { name: 'Ward', text: 'Its settlement gets +2 defense.' },
+  banner: { name: 'Banner', text: '+1 to your attacks within 2 hexes of it.' },
+  crown: { name: 'Crown', text: 'Worth 1 more Divine Power (3 in all).' },
+  beacon: { name: 'Beacon', text: 'Each round, reveals hidden wonders, ruins and thrones within 3 hexes.' },
+  harvest: { name: 'Harvest', text: 'Each round your people spread into a free hex next to it.' },
+  orb: { name: 'Orb of the ley', domain: 'Arcana', text: 'Its hex and the hexes around it become ley lines; your settlements on ley lines are worth +1 Divine Power.' },
+  dice: { name: 'Fate dice', domain: 'Chaos', text: 'Your attacks roll twice and keep the better roll.' },
+  scales: { name: 'Golden scales', domain: 'Commerce', text: '+1 Divine Power for every pact you hold.' },
+  veil: { name: 'Veil of night', domain: 'Darkness', text: 'Attacks on your settlements within 2 hexes roll −2.' },
+  bonebanner: { name: 'Bone banner', domain: 'Death', text: 'Each round, raises a ruin within 3 hexes into a settlement of yours.' },
+  anvil: { name: 'Anvil', domain: 'Forge', text: 'Its settlement gains a wall every round (up to 5).' },
+  brand: { name: 'Pact-brand', domain: 'Infernal', text: 'Each round, an unwalled settlement of another god next to it may turn to you (5+).' },
+  codex: { name: 'Codex', domain: 'Knowledge', text: 'Each round, you learn where one hidden wonder, throne or evil lies.' },
+  seed: { name: 'World-seed', domain: 'Life', text: 'Each round your people spread into two free hexes near it.' },
+  sunblade: { name: 'Sunblade', domain: 'Light', text: '+3 to your attacks on evils, monsters and would-be gods.' },
+  heartwood: { name: 'Heartwood', domain: 'Nature', text: 'Your settlements in forest, taiga, jungle and swamp get +1 defense.' },
+  lawcode: { name: 'Code of law', domain: 'Order', text: 'Each of your states is worth 1 more Divine Power.' },
+  olive: { name: 'Olive crown', domain: 'Peace', text: 'Each round, an independent settlement within 3 hexes may join you (4+).' },
+  oracle: { name: 'Oracle stone', domain: 'Prophecy', text: 'Events don\'t harm your settlements within 2 hexes of it.' },
+  totem: { name: 'Spirit totem', domain: 'Spirit', text: 'Each round, a tribe of another people within 2 hexes turns to you.' },
+  horn: { name: 'Storm horn', domain: 'Tempest', text: 'Each round, a coastal settlement of another god within 3 hexes loses a wall.' },
+  hourglass: { name: 'Hourglass', domain: 'Time', text: '+1 action each round (one extra action at most, however many you hold).' },
+  mask: { name: 'Thief\'s mask', domain: 'Trickery', text: 'Each round, may steal an artifact from another god\'s settlement within 2 hexes (5+).' },
+  lantern: { name: 'Dusk lantern', domain: 'Twilight', text: 'Your settlements within 2 hexes get +1 defense.' },
+  warbanner: { name: 'War banner', domain: 'War', text: '+2 to your attacks within 3 hexes of it.' },
+};
+
+// Choices for a god's domains: shared entries plus those of the given domains.
+export const choicesFor = (table, domains) => Object.keys(table).filter((k) => !table[k].domain || domains.includes(table[k].domain));
 
 export const ALIGNMENTS = ['Lawful Good', 'Neutral Good', 'Chaotic Good', 'Lawful Neutral', 'True Neutral', 'Chaotic Neutral',
   'Lawful Evil', 'Neutral Evil', 'Chaotic Evil'];
@@ -70,18 +168,44 @@ export const ANCIENT_ARTIFACTS = ['the Shattered Crown', 'the Ninth Key', 'a Sta
 
 export const ANCIENT_EVILS = ['the Hollow King', 'the Worm Beneath', 'the Pale Choir', 'the Hunger in the Ice', 'the Ash Leviathan'];
 
+// target: what the hex must hold (checked in game.js checkOrder). domain: only a god holding it may take the action.
 export const ACTIONS = {
-  settle: { name: 'Found a settlement', help: 'Found a settlement of your people on a land hex. Reveals wonders and ruins there.' },
-  spawn: { name: 'Spawn a people', help: 'Create a new people (race or group) in a land hex. Your first becomes your chosen people.' },
-  fortify: { name: 'Fortify a settlement', help: 'Add +1 defense to one of your settlements.' },
-  attack: { name: 'Attack', help: 'Send armies at another god\'s settlement, a monster or an awakened evil. Stack attacks for strength.' },
+  settle: { name: 'Found a settlement', help: 'Found a settlement of your people on a land hex. Reveals wonders, ruins and thrones there.' },
+  spawn: { name: 'Spawn a people', help: 'Create a new people (race or group) in a land hex.' },
+  fortify: { name: 'Fortify a settlement', help: 'Add +1 wall to one of your settlements.' },
+  attack: { name: 'Attack', help: 'Send armies at another god\'s settlement, a monster, a would-be god or an awakened evil. Stack attacks for strength; other gods\' attacks on the same evil add up.' },
   shape: { name: 'Shape terrain', help: 'Change a land hex\'s biome or relief.' },
-  landmark: { name: 'Create a landmark', help: 'Raise a named landmark in a hex.' },
+  landmark: { name: 'Create a landmark', help: 'Raise a named landmark in a hex (1 Divine Power).' },
   state: { name: 'Found a state', help: 'Unite your nearby settlements into a state with a border; this hex is its capital.' },
-  artifact: { name: 'Make an artifact', help: 'Craft a named artifact in one of your settlements.' },
-  legend: { name: 'Raise a legend', help: 'A hero, builder, prophet or tyrant rises among your people (2 actions).' },
+  artifact: { name: 'Make an artifact', help: 'Craft an artifact with one effect in one of your settlements.' },
+  legend: { name: 'Raise a legend', help: 'A hero (fights evils and monsters), builder (walls and new towns), prophet (wins tribes, +1 power a round) or tyrant (+2 to nearby attacks, conquers, may rebel) rises among your people for 3 rounds.' },
+  claim: { name: 'Claim the throne', help: 'Take the empty throne in this hex: its domain becomes yours. You need a settlement on or next to it.' },
+  ascend: { name: 'Ascension rite', help: 'Spend your whole turn in a settlement holding one of your artifacts or living legends to claim an unclaimed domain.' },
+  ley: { domain: 'Arcana', target: 'land', name: 'Bind the ley', help: 'This hex and its neighbours become ley lines, and hidden things within 2 hexes are revealed.' },
+  upheaval: { domain: 'Chaos', target: 'land', name: 'Upheaval', help: 'This hex and its neighbours change to random land, and settlements there lose a wall.' },
+  market: { domain: 'Commerce', target: 'own', name: 'Open a market', help: 'Worth 1 Divine Power, plus 1 for every other settlement within 2 hexes (up to 4 in all).' },
+  corrupt: { domain: 'Darkness', target: 'rival', near: 2, name: 'Corrupt', help: 'An unwalled settlement of another god within 2 hexes of yours turns to you on a 3+. No war, no broken pact.' },
+  raise: { domain: 'Death', target: 'ruins', name: 'Raise the dead', help: 'Found a settlement with 1 wall on ruins.' },
+  hall: { domain: 'Forge', target: 'own', name: 'Raise a mountain hall', help: 'Add 2 walls to one of your settlements.' },
+  bargain: { domain: 'Infernal', target: 'rival', near: 3, name: 'Strike a dark bargain', help: 'A settlement within 3 hexes of yours (not a capital) turns to you at once. It costs you 2 Divine Power.' },
+  lore: { domain: 'Knowledge', target: 'any', name: 'Seek lore', help: 'Learn in secret where the hidden wonders, thrones and evils nearest this hex lie, and explore ruins here.' },
+  bloom: { domain: 'Life', target: 'own', name: 'Bloom', help: 'Your people fill every free land hex around this settlement, and it gains a wall.' },
+  dawn: { domain: 'Light', target: 'any', name: 'Dawn', help: 'Reveal every hidden wonder, ruin, throne and evil within 3 hexes, to everyone.' },
+  beasts: { domain: 'Nature', target: 'empty', name: 'Loose the beasts', help: 'A beast lair rises here. Each round it batters a settlement next to it that isn\'t yours.' },
+  law: { domain: 'Order', target: 'ownstate', name: 'Proclaim the law', help: 'The state claims all land within 2 hexes of this settlement.' },
+  broker: { domain: 'Peace', target: 'godtown', name: 'Broker a peace', help: 'Swear a pact with this settlement\'s god at once; you both gain 1 Divine Power.' },
+  ward: { domain: 'Prophecy', target: 'own', name: 'Ward against fate', help: 'The next harm from an event, evil, beast or storm to this settlement is turned aside.' },
+  convert: { domain: 'Spirit', target: 'soul', name: 'Win hearts', help: 'A tribe of another people, or an independent settlement, within 2 hexes of yours turns to you.' },
+  storm: { domain: 'Tempest', target: 'any', name: 'Call a storm', help: 'Every settlement within 1 hex that isn\'t yours loses a wall; unwalled ones may be razed (6).' },
+  erode: { domain: 'Time', target: 'rival', near: 3, name: 'Weather the ages', help: 'A settlement within 3 hexes of yours that isn\'t yours loses 2 walls.' },
+  steal: { domain: 'Trickery', target: 'relic', near: 3, name: 'Steal an artifact', help: 'Take an artifact from a settlement within 3 hexes of yours on a 3+. No war, no broken pact.' },
+  sanctuary: { domain: 'Twilight', target: 'town', name: 'Grant sanctuary', help: 'Any settlement gains 2 walls and can\'t be taken this round.' },
+  warhost: { domain: 'War', target: 'attack', name: 'Muster a warhost', help: 'An attack that counts double.' },
   custom: { name: 'Something creative', help: 'Describe anything else. The table (or Arbiter) settles what it does.' },
 };
+
+export const MAX_DOMAINS = 3; // a god holds 2, and may claim one empty throne
+export const LEGEND_ROUNDS = 3;
 
 export const LEGEND_KINDS = ['hero', 'builder', 'prophet', 'tyrant'];
 
@@ -97,7 +221,7 @@ export const EVENTS = {
   plague: { name: 'Plague', text: 'Disease sweeps the region. A settlement here is lost if it has no fortifications.' },
   eruption: { name: 'Eruption', text: 'A volcano erupts, burying the nearest settlement\'s defenses.' },
   civilwar: { name: 'Civil War', text: 'The largest state splits in two; half becomes independent.' },
-  godlike: { name: 'A Godlike Being', text: 'A dragon or kraken claims to be a god. An empty throne beckons.' },
+  godlike: { name: 'A Godlike Being', text: 'A dragon or kraken reaches for an empty throne. Slay it within 2 rounds, or it takes the domain.' },
   evil: { name: 'The Seals Weaken', text: 'A sealed ancient evil wakes.' },
   cataclysm: { name: 'Cataclysm', text: 'The land breaks. A hex sinks beneath the waves.' },
   undead: { name: 'The Dead Walk', text: 'Undead rise here and act like a monster horde.' },
@@ -111,27 +235,28 @@ export const EVENT_DECKS = {
 
 // ---------- AI gods (PD section 8). Tune freely. ----------
 // plan: intents in priority order (see INTENTS in ai.js); terrain: favored MTG land type; people: chosen-people table.
+// 'power' means the domain's own action. legend: the kind of legend it raises.
 export const AI_STRATEGY = {
-  Arcana: { archetype: 'Seeker', terrain: 'island', people: 'Elves', plan: ['settleMagic', 'artifact', 'fortify'] },
-  Chaos: { archetype: 'Disruptor', terrain: 'swamp', people: 'Goblins', plan: ['attackNearest', 'settle', 'shape', 'landmark', 'spawn'] },
-  Commerce: { archetype: 'Trader', terrain: 'island', people: 'Halflings', plan: ['settleCoast', 'state', 'fortify'] },
-  Darkness: { archetype: 'Lurker', terrain: 'swamp', people: 'Drow', plan: ['settleUnder', 'attackPeople', 'spawn'] },
-  Death: { archetype: 'Reaper', terrain: 'swamp', people: 'Shadar-kai', plan: ['attackWeakest', 'settleRuins', 'legend'] },
-  Forge: { archetype: 'Builder', terrain: 'mountain', people: 'Dwarves', plan: ['attackGrudge', 'fortify', 'artifact', 'settle'] },
-  Infernal: { archetype: 'Tempter', terrain: 'mountain', people: 'Tieflings', plan: ['attackPeople', 'settle', 'artifact'] },
-  Knowledge: { archetype: 'Scholar', terrain: 'island', people: 'Gnomes', plan: ['settleRuins', 'settleFar', 'landmark', 'state'] },
-  Life: { archetype: 'Grower', terrain: 'plains', people: 'Halflings', plan: ['spawn', 'settle', 'fortify'] },
-  Light: { archetype: 'Crusader', terrain: 'plains', people: 'Aasimar', plan: ['attackDark', 'attackMonster', 'settle', 'fortify'] },
-  Nature: { archetype: 'Warden', terrain: 'forest', people: 'Wood elves', plan: ['attackSprawl', 'shape', 'settle'] },
-  Order: { archetype: 'Lawgiver', terrain: 'plains', people: 'Humans', plan: ['attackBetrayer', 'state', 'fortify', 'settle'] },
-  Peace: { archetype: 'Mediator', terrain: 'plains', people: 'Firbolgs', plan: ['attackAggressor', 'state', 'fortify', 'settle'] },
-  Prophecy: { archetype: 'Seer', terrain: 'mountain', people: 'Kenku', plan: ['fortifyEvent', 'settle', 'landmark'] },
-  Spirit: { archetype: 'Shepherd', terrain: 'forest', people: 'Firbolgs', plan: ['landmark', 'spawn', 'settle'] },
-  Tempest: { archetype: 'Stormcaller', terrain: 'island', people: 'Tritons', plan: ['settleCoast', 'attackCoast', 'fortify'] },
-  Time: { archetype: 'Patient', terrain: 'mountain', people: 'Elves', plan: ['fortify', 'state', 'settle'], late: ['attackWeakest', 'legend', 'artifact'] },
-  Trickery: { archetype: 'Deceiver', terrain: 'swamp', people: 'Kenku', plan: ['attackArtifact', 'settle', 'landmark'] },
-  Twilight: { archetype: 'Guardian', terrain: 'forest', people: 'Satyrs', plan: ['fortifyBorder', 'attackMonster', 'state', 'settle'] },
-  War: { archetype: 'Conqueror', terrain: 'plains', people: 'Orcs', plan: ['attackNearest', 'attackWeakest', 'settle'] },
+  Arcana: { archetype: 'Seeker', terrain: 'island', people: 'Elves', legend: 'prophet', plan: ['settleMagic', 'artifact', 'power', 'fortify'] },
+  Chaos: { archetype: 'Disruptor', terrain: 'swamp', people: 'Goblins', legend: 'tyrant', plan: ['attackNearest', 'power', 'settle', 'shape', 'landmark', 'spawn'] },
+  Commerce: { archetype: 'Trader', terrain: 'island', people: 'Halflings', legend: 'builder', plan: ['settleCoast', 'power', 'state', 'fortify'] },
+  Darkness: { archetype: 'Lurker', terrain: 'swamp', people: 'Drow', legend: 'tyrant', plan: ['settleUnder', 'power', 'attackPeople', 'spawn'] },
+  Death: { archetype: 'Reaper', terrain: 'swamp', people: 'Shadar-kai', legend: 'tyrant', plan: ['power', 'attackWeakest', 'settleRuins', 'legend'] },
+  Forge: { archetype: 'Builder', terrain: 'mountain', people: 'Dwarves', legend: 'builder', plan: ['attackGrudge', 'artifact', 'power', 'fortify', 'settle'] },
+  Infernal: { archetype: 'Tempter', terrain: 'mountain', people: 'Tieflings', legend: 'tyrant', plan: ['power', 'attackPeople', 'settle', 'artifact'] },
+  Knowledge: { archetype: 'Scholar', terrain: 'island', people: 'Gnomes', legend: 'prophet', plan: ['settleRuins', 'power', 'settleFar', 'landmark', 'state'] },
+  Life: { archetype: 'Grower', terrain: 'plains', people: 'Halflings', legend: 'builder', plan: ['spawn', 'power', 'settle', 'fortify'] },
+  Light: { archetype: 'Crusader', terrain: 'plains', people: 'Aasimar', legend: 'hero', plan: ['attackDark', 'attackMonster', 'power', 'legend', 'settle', 'fortify'] },
+  Nature: { archetype: 'Warden', terrain: 'forest', people: 'Wood elves', legend: 'hero', plan: ['attackSprawl', 'power', 'shape', 'settle'] },
+  Order: { archetype: 'Lawgiver', terrain: 'plains', people: 'Humans', legend: 'builder', plan: ['attackBetrayer', 'state', 'power', 'fortify', 'settle'] },
+  Peace: { archetype: 'Mediator', terrain: 'plains', people: 'Firbolgs', legend: 'prophet', plan: ['attackAggressor', 'power', 'state', 'fortify', 'settle'] },
+  Prophecy: { archetype: 'Seer', terrain: 'mountain', people: 'Kenku', legend: 'prophet', plan: ['fortifyEvent', 'power', 'settle', 'landmark'] },
+  Spirit: { archetype: 'Shepherd', terrain: 'forest', people: 'Firbolgs', legend: 'prophet', plan: ['landmark', 'power', 'legend', 'spawn', 'settle'] },
+  Tempest: { archetype: 'Stormcaller', terrain: 'island', people: 'Tritons', legend: 'hero', plan: ['settleCoast', 'power', 'attackCoast', 'fortify'] },
+  Time: { archetype: 'Patient', terrain: 'mountain', people: 'Elves', legend: 'hero', plan: ['fortify', 'state', 'settle'], late: ['attackWeakest', 'legend', 'artifact', 'power'] },
+  Trickery: { archetype: 'Deceiver', terrain: 'swamp', people: 'Kenku', legend: 'hero', plan: ['power', 'attackArtifact', 'settle', 'landmark'] },
+  Twilight: { archetype: 'Guardian', terrain: 'forest', people: 'Satyrs', legend: 'hero', plan: ['fortifyBorder', 'attackMonster', 'power', 'state', 'settle'] },
+  War: { archetype: 'Conqueror', terrain: 'plains', people: 'Orcs', legend: 'tyrant', plan: ['attackNearest', 'power', 'legend', 'attackWeakest', 'settle'] },
 };
 
 // Domain pairs that make AI gods friendly or rivals (order doesn't matter). Everything else is neutral.
