@@ -161,7 +161,9 @@ test('an endless age runs past 10 rounds and ends by target, dominance or by han
   assert.equal(g.stage, 'play');
   assert.equal(G.era(g), 'late');
   assert.equal(G.checkVictory(g), null);
+  g.players[1].favor++; // nobody acted, so break the dead heat
   G.endAge(g);
   assert.equal(g.stage, 'end');
   assert.match(g.winner.text, /most Divine Power/);
+  assert.equal(g.winner.id, 1);
 });

@@ -732,6 +732,8 @@ function migrate(g) {
   for (const p of g.players) {
     p.traits ||= []; p.known ||= []; p.favor ||= 0; p.tally ||= {}; p.ambitions ||= {}; p.banked ||= 0; p.secrets ||= [];
     p.people ||= { name: p.followers || '', race: '' };
+    // A save file is untrusted, and colours and letters go into HTML and SVG as they are: keep them to what newGame makes.
+    p.color = GOD_COLORS[p.id]; p.letter = String(p.letter || p.id + 1).slice(0, 1);
   }
   g.pool ||= []; g.lost ||= [];
   if (g.stage === 'draft' && g.players.every((p) => p.domains.length === 2 && p.godName)) g.stage = 'maps';
@@ -1371,7 +1373,7 @@ function resolveOrder(g, o, out, rng) {
     }
     case 'madden':
       if (s.capital) { out(`${s.name} keeps its wits.`); break; }
-      if (g.round % 2 === 0) {
+      if (fullMoon(g)) {
         const roll = rng.die(6);
         if (roll >= 3) { const was = s.god; transfer(g, o.hex, null); tally(g, o.pid, 'freed'); out(`Under the full moon ${s.name} goes mad (rolled ${roll}) and breaks free of ${godName(g, was)}.`, 'war'); }
         else out(`${name}'s moon-madness passes over ${s.name} (rolled ${roll}).`);
@@ -2270,7 +2272,7 @@ function unclaimedEffects(g, out, rng) {
 // Psychic gods draw Divine Power from a leader near them.
 function psychicLeech(g, out) {
   const s = scores(g);
-  const top = s.slice().sort((a, b) => b.power - a.power)[0];
+  const top = s.slice().sort(rank)[0];
   for (const p of g.players.filter((q) => has(g, q.id, 'Psychic') && q.id !== top.id)) {
     if (top.power - s[p.id].power < 5) continue;
     g.players[top.id].favor--; p.favor++; tally(g, p.id, 'minds');
@@ -2527,18 +2529,27 @@ function endAge(g) {
   log(g, g.winner.text, 'end');
 }
 
+// Most Divine Power first; a tie goes to more settlements, then thrones, then Ambition steps, never to seat order.
+const TIEBREAKS = [['settlements', 'settlements'], ['thrones', 'thrones'], ['ambition', 'Ambition steps']];
+const rank = (a, b) => b.power - a.power || TIEBREAKS.reduce((d, [k]) => d || b[k] - a[k], 0);
+
 // Dominance ends the game early; faith, legacy and power are compared at the end.
 function checkVictory(g) {
   const s = scores(g);
-  const dom = s.find((x) => x.share >= DOMINANCE);
+  const dom = s.filter((x) => x.share >= DOMINANCE).sort((a, b) => b.share - a.share || rank(a, b))[0];
   if (dom) return { id: dom.id, path: 'dominance', text: `${godName(g, dom.id)} rules a quarter of the land: victory by dominance!` };
-  const best = s.slice().sort((a, b) => b.power - a.power)[0];
+  const [best, next] = s.slice().sort(rank);
   if (!g.rounds && best.power >= ENDLESS_TARGET) return { id: best.id, path: 'legend', text: `${godName(g, best.id)} reaches ${best.power} Divine Power and becomes the god above all gods!` };
   if (!g.ended && (!g.rounds || g.round < g.rounds)) return null;
-  return { id: best.id, path: 'divine power', text: `${godName(g, best.id)} ends the Age of Gods with the most Divine Power (${best.power}).` };
+  if (next && !rank(best, next)) {
+    const tied = s.filter((x) => !rank(best, x)).map((x) => godName(g, x.id));
+    return { id: null, path: 'tie', text: `${tied.join(' and ')} end the Age of Gods tied on Divine Power (${best.power}), settlements, thrones and Ambitions: they share the age.` };
+  }
+  const by = next?.power === best.power ? `, tied on Divine Power but ahead on ${TIEBREAKS.find(([k]) => best[k] !== next[k])[1]}` : '';
+  return { id: best.id, path: 'divine power', text: `${godName(g, best.id)} ends the Age of Gods with the most Divine Power (${best.power}${by}).` };
 }
 
-return { MAX_ACTIONS, MAX_HEXES, YEARS_PER_ROUND, ART_FULL, POWER, DOMINANCE, newGame, migrate, keepDomains, finishKeep, resolveSwap, finishDraft, heldNatural, previewWorld, mapPicker, chooseMap, ENDLESS_TARGET, era, years, godName, has, trait, coastal, isBeast, hasArt, wonderHolder, riteDomains, actionCost, maxHexes, maxActions, ordersFor, budget, actionsFor, checkOrder, addOrder, findClashes, rollOff, hasPact, makePact, breakPact, resolveRound, AMBITION_MEASURE, ambitions, previewOrder, LEGEND_TEXT, defense, hasBuilding, buildingWeights, rollEvent, nextPhase, scores, endAge, checkVictory };
+return { MAX_ACTIONS, MAX_HEXES, YEARS_PER_ROUND, ART_FULL, POWER, DOMINANCE, newGame, migrate, keepDomains, finishKeep, resolveSwap, finishDraft, heldNatural, previewWorld, mapPicker, chooseMap, ENDLESS_TARGET, era, years, godName, has, trait, coastal, isBeast, hasArt, wonderHolder, riteDomains, actionCost, maxHexes, maxActions, ordersFor, budget, actionsFor, checkOrder, addOrder, findClashes, rollOff, hasPact, makePact, breakPact, resolveRound, AMBITION_MEASURE, ambitions, previewOrder, LEGEND_TEXT, defense, fullMoon, hasBuilding, buildingWeights, rollEvent, nextPhase, scores, endAge, checkVictory };
 })();
 M.ai = (() => {
 // AI gods for solo play (PD section 8): hidden domains, a 2+1 action split from the domain priority table,
@@ -2608,7 +2619,7 @@ function skipAiDraft(g) {
 
 // With Nature, an AI god picks the world with the most hexes of its favored terrain.
 function pickMap(g, p) {
-  const fit = (seed) => G.previewWorld(g, seed).cells.filter((c) => isLand(c) && favored(p, c)).length;
+  const fit = (seed) => { const w = G.previewWorld(g, seed); return w.cells.filter((c) => isLand(c) && favored(w, p, c)).length; };
   return g.mapSeeds.reduce((best, s) => (fit(s) > fit(best) ? s : best));
 }
 
@@ -2672,7 +2683,9 @@ function startDiplomacy(g) {
 
 // An AI god favors the terrain its primary domain's archetype calls home (AI_STRATEGY in data.js).
 const home = (p) => AI_STRATEGY[p.domains[0]].terrain;
-const favored = (p, c) => BIOMES[c.biome].terrain === home(p) || (home(p) === 'mountain' && c.relief !== 'lowland') || (home(p) === 'island' && !!c.coastal);
+// On the coast or a river: where island and trader gods like to be (wider than G.coastal, which is ocean only).
+const nearWater = (w, c) => isLand(c) && (c.river || neighbors(w, c.i).some((n) => w.cells[n].water === 'ocean'));
+const favored = (w, p, c) => BIOMES[c.biome].terrain === home(p) || (home(p) === 'mountain' && c.relief !== 'lowland') || (home(p) === 'island' && nearWater(w, c));
 
 function leader(g) {
   const s = G.scores(g).sort((a, b) => b.power - a.power);
@@ -2684,11 +2697,10 @@ function leader(g) {
 function context(g, pid, rng) {
   const w = g.world;
   const p = g.players[pid];
-  for (const c of w.cells) c.coastal = isLand(c) && (c.river || neighbors(w, c.i).some((n) => w.cells[n].water === 'ocean'));
   const own = w.cells.filter((c) => c.settlement?.god === pid);
   if (p.home === undefined) {
     const others = w.cells.filter((c) => c.settlement || g.players.some((q) => q.home === c.i)).map((c) => c.i);
-    const spot = (c) => (favored(p, c) ? 3 : 0) + Math.min(8, ...others.map((o) => distance(w, o, c.i)));
+    const spot = (c) => (favored(w, p, c) ? 3 : 0) + Math.min(8, ...others.map((o) => distance(w, o, c.i)));
     p.home = rng.shuffle(w.cells.filter((c) => isLand(c) && c.relief !== 'mountains')).slice(0, 60).reduce((a, b) => (spot(b) > spot(a) ? b : a)).i;
   }
   const anchors = own.length ? own.map((c) => c.i) : [p.home];
@@ -2714,7 +2726,7 @@ const recent = (g, f) => (g.grudges || []).filter((x) => x.round >= g.round - 2 
 const INTENTS = {
   settle: (x) => settleIntent(x, () => 0),
   settleMagic: (x) => settleIntent(x, (c) => ([c, ...neighbors(x.w, c.i).map((n) => x.w.cells[n])].some((y) => y.ley || ['ruins', 'volcano', 'chasm', 'rift'].includes(y.feature?.type)) ? 3 : 0)),
-  settleCoast: (x) => settleIntent(x, (c) => (c.coastal ? 3 : 0)),
+  settleCoast: (x) => settleIntent(x, (c) => (nearWater(x.w, c) ? 3 : 0)),
   settleUnder: (x) => settleIntent(x, (c) => (c.relief === 'hills' || c.feature?.type === 'chasm' || neighbors(x.w, c.i).some((n) => x.w.cells[n].relief === 'mountains') ? 3 : 0)),
   settleRuins: (x) => settleIntent(x, (c) => (c.feature?.type === 'ruins' && !c.feature.explored ? 5 : neighbors(x.w, c.i).some((n) => x.w.cells[n].feature?.type === 'ruins') ? 2 : 0)),
   settleFar: (x) => settleIntent(x, (c) => Math.min(6, x.dist(c.i))),
@@ -2763,7 +2775,7 @@ const INTENTS = {
     const worst = Object.entries(n).sort((a, b) => b[1] - a[1])[0];
     return attack(x, worst && worst[1] >= 2 ? x.of([+worst[0]]) : []);
   },
-  attackCoast: (x) => attack(x, x.targets.filter((c) => c.coastal)),
+  attackCoast: (x) => attack(x, x.targets.filter((c) => nearWater(x.w, c))),
   attackArtifact: (x) => attack(x, x.targets.filter((c) => x.g.artifacts.some((a) => a.hex === c.i))),
   stampCult: (x) => ({ type: 'cult', cands: x.own.filter((c) => c.settlement.cult), goal: (c) => (c.settlement.state !== null ? 2 : 1) }),
   callCult: (x) => ({ type: 'cult', cands: x.w.cells.filter((c) => c.settlement?.cult?.god === x.pid), goal: () => 1 }),
@@ -2838,7 +2850,7 @@ const POWER_GOAL = {
   wildfire: (x, c) => { const area = [c, ...neighbors(x.w, c.i).map((n) => x.w.cells[n])]; return area.filter((y) => y.settlement && y.settlement.god !== x.pid && y.settlement.fort > 0).length + Math.floor(area.filter((y) => ['forest', 'taiga', 'jungle'].includes(y.biome)).length / 2); },
   glacier: (x, c) => [c, ...neighbors(x.w, c.i).map((n) => x.w.cells[n])].reduce((t, y) => t + (y.settlement?.god === x.pid && !['tundra', 'taiga', 'volcanic'].includes(y.biome) ? 2 : y.settlement && y.settlement.fort > 0 && y.settlement.god !== x.pid ? 1 : 0), 0),
   inter: (x, c) => (c.feature?.type === 'ruins' ? 3 : 1),
-  madden: (x, c) => (x.g.round % 2 === 0 ? 3 : c.settlement.fort > 0 ? 1 : 0),
+  madden: (x, c) => (G.fullMoon(x.g) ? 3 : c.settlement.fort > 0 ? 1 : 0),
   dream: (x, c) => [c, ...neighbors(x.w, c.i).map((n) => x.w.cells[n])].filter((y) => !y.settlement && y.people && x.w.peoples.find((q) => q.id === y.people)?.god === c.settlement.god).length,
   waystation: () => 2,
 };
@@ -2851,12 +2863,16 @@ function powerIntent(x, domain) {
 
 function tryIntent(x, name, domain) {
   const it = INTENTS[name](x, domain);
-  const fav = (c) => (favored(x.p, c) ? 1 : 0);
+  const fav = (c) => (favored(x.w, x.p, c) ? 1 : 0);
   // Target order: the domain's goal, then the god's favored terrain, then the nearest hex.
-  const pick = it.cands.filter((c) => !G.checkOrder(x.g, x.pid, it.type, c.i))
-    .map((c) => ({ c, k: [it.goal(c), fav(c), -x.dist(c.i)] }))
+  // Rank first, then check legality only until one passes: checkOrder scans the map, so checking every hex made AI turns slow.
+  // A goal may read a settlement an illegal hex doesn't have; such a hex ranks last and fails the check anyway.
+  const goal = (c) => { try { return it.goal(c); } catch { return -Infinity; } };
+  const pick = it.cands
+    .map((c) => ({ c, k: [goal(c), fav(c), -x.dist(c.i)] }))
     .filter((e) => it.min === undefined || e.k[0] >= it.min)
-    .sort((a, b) => b.k[0] - a.k[0] || b.k[1] - a.k[1] || b.k[2] - a.k[2])[0];
+    .sort((a, b) => b.k[0] - a.k[0] || b.k[1] - a.k[1] || b.k[2] - a.k[2])
+    .find((e) => !G.checkOrder(x.g, x.pid, it.type, e.c.i));
   if (!pick) return false;
   return G.addOrder(x.g, x.pid, it.type, pick.c.i, it.detail ? it.detail(pick.c) : '') === null;
 }
@@ -2898,7 +2914,6 @@ function planTurn(g, pid) {
     const d = slots[used()] || p.domains[0];
     if (![...plan(x, d), ...FALLBACK].some((name) => tryIntent(x, name, d))) break;
   }
-  for (const c of x.w.cells) delete c.coastal;
   g.rng = rng.state();
 }
 
@@ -3092,7 +3107,7 @@ const MARK = {
 };
 
 const visibleFeature = (f, reveal) => f && !(f.hidden && !reveal) ? f : null;
-const letterOf = (players, god) => (god === null || god === undefined ? '·' : players[god]?.letter || '?');
+const letterOf = (players, god) => (god === null || god === undefined ? '·' : ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[players[god]?.letter] || players[god]?.letter || '?');
 
 // opts: { players, states, artifacts, legends, reveal, selected, cursor, marked:Set, event }
 function renderMap(world, opts = {}) {
@@ -3576,7 +3591,7 @@ function runSims(opts) {
   const step = () => {
     const sim = ui.sim;
     if (!sim || sim.opts !== opts) return;
-    for (let k = 0; k < 2 && sim.runs.length < opts.games; k++) sim.runs.push(SIM.runGame({ ...opts, seed: `${opts.seed}-${sim.runs.length + 1}` }));
+    for (let k = 0; k < 1 && sim.runs.length < opts.games; k++) sim.runs.push(SIM.runGame({ ...opts, seed: `${opts.seed}-${sim.runs.length + 1}` }));
     if (sim.runs.length < opts.games) { renderSim(); setTimeout(step, 0); return; }
     sim.summary = SIM.summarize(sim.runs);
     render();

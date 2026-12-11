@@ -65,7 +65,7 @@ export function skipAiDraft(g) {
 
 // With Nature, an AI god picks the world with the most hexes of its favored terrain.
 export function pickMap(g, p) {
-  const fit = (seed) => G.previewWorld(g, seed).cells.filter((c) => isLand(c) && favored(p, c)).length;
+  const fit = (seed) => { const w = G.previewWorld(g, seed); return w.cells.filter((c) => isLand(c) && favored(w, p, c)).length; };
   return g.mapSeeds.reduce((best, s) => (fit(s) > fit(best) ? s : best));
 }
 
@@ -129,7 +129,9 @@ function startDiplomacy(g) {
 
 // An AI god favors the terrain its primary domain's archetype calls home (AI_STRATEGY in data.js).
 const home = (p) => AI_STRATEGY[p.domains[0]].terrain;
-const favored = (p, c) => BIOMES[c.biome].terrain === home(p) || (home(p) === 'mountain' && c.relief !== 'lowland') || (home(p) === 'island' && !!c.coastal);
+// On the coast or a river: where island and trader gods like to be (wider than G.coastal, which is ocean only).
+const nearWater = (w, c) => isLand(c) && (c.river || neighbors(w, c.i).some((n) => w.cells[n].water === 'ocean'));
+const favored = (w, p, c) => BIOMES[c.biome].terrain === home(p) || (home(p) === 'mountain' && c.relief !== 'lowland') || (home(p) === 'island' && nearWater(w, c));
 
 export function leader(g) {
   const s = G.scores(g).sort((a, b) => b.power - a.power);
@@ -141,11 +143,10 @@ export function leader(g) {
 function context(g, pid, rng) {
   const w = g.world;
   const p = g.players[pid];
-  for (const c of w.cells) c.coastal = isLand(c) && (c.river || neighbors(w, c.i).some((n) => w.cells[n].water === 'ocean'));
   const own = w.cells.filter((c) => c.settlement?.god === pid);
   if (p.home === undefined) {
     const others = w.cells.filter((c) => c.settlement || g.players.some((q) => q.home === c.i)).map((c) => c.i);
-    const spot = (c) => (favored(p, c) ? 3 : 0) + Math.min(8, ...others.map((o) => distance(w, o, c.i)));
+    const spot = (c) => (favored(w, p, c) ? 3 : 0) + Math.min(8, ...others.map((o) => distance(w, o, c.i)));
     p.home = rng.shuffle(w.cells.filter((c) => isLand(c) && c.relief !== 'mountains')).slice(0, 60).reduce((a, b) => (spot(b) > spot(a) ? b : a)).i;
   }
   const anchors = own.length ? own.map((c) => c.i) : [p.home];
@@ -171,7 +172,7 @@ const recent = (g, f) => (g.grudges || []).filter((x) => x.round >= g.round - 2 
 const INTENTS = {
   settle: (x) => settleIntent(x, () => 0),
   settleMagic: (x) => settleIntent(x, (c) => ([c, ...neighbors(x.w, c.i).map((n) => x.w.cells[n])].some((y) => y.ley || ['ruins', 'volcano', 'chasm', 'rift'].includes(y.feature?.type)) ? 3 : 0)),
-  settleCoast: (x) => settleIntent(x, (c) => (c.coastal ? 3 : 0)),
+  settleCoast: (x) => settleIntent(x, (c) => (nearWater(x.w, c) ? 3 : 0)),
   settleUnder: (x) => settleIntent(x, (c) => (c.relief === 'hills' || c.feature?.type === 'chasm' || neighbors(x.w, c.i).some((n) => x.w.cells[n].relief === 'mountains') ? 3 : 0)),
   settleRuins: (x) => settleIntent(x, (c) => (c.feature?.type === 'ruins' && !c.feature.explored ? 5 : neighbors(x.w, c.i).some((n) => x.w.cells[n].feature?.type === 'ruins') ? 2 : 0)),
   settleFar: (x) => settleIntent(x, (c) => Math.min(6, x.dist(c.i))),
@@ -220,7 +221,7 @@ const INTENTS = {
     const worst = Object.entries(n).sort((a, b) => b[1] - a[1])[0];
     return attack(x, worst && worst[1] >= 2 ? x.of([+worst[0]]) : []);
   },
-  attackCoast: (x) => attack(x, x.targets.filter((c) => c.coastal)),
+  attackCoast: (x) => attack(x, x.targets.filter((c) => nearWater(x.w, c))),
   attackArtifact: (x) => attack(x, x.targets.filter((c) => x.g.artifacts.some((a) => a.hex === c.i))),
   stampCult: (x) => ({ type: 'cult', cands: x.own.filter((c) => c.settlement.cult), goal: (c) => (c.settlement.state !== null ? 2 : 1) }),
   callCult: (x) => ({ type: 'cult', cands: x.w.cells.filter((c) => c.settlement?.cult?.god === x.pid), goal: () => 1 }),
@@ -295,7 +296,7 @@ const POWER_GOAL = {
   wildfire: (x, c) => { const area = [c, ...neighbors(x.w, c.i).map((n) => x.w.cells[n])]; return area.filter((y) => y.settlement && y.settlement.god !== x.pid && y.settlement.fort > 0).length + Math.floor(area.filter((y) => ['forest', 'taiga', 'jungle'].includes(y.biome)).length / 2); },
   glacier: (x, c) => [c, ...neighbors(x.w, c.i).map((n) => x.w.cells[n])].reduce((t, y) => t + (y.settlement?.god === x.pid && !['tundra', 'taiga', 'volcanic'].includes(y.biome) ? 2 : y.settlement && y.settlement.fort > 0 && y.settlement.god !== x.pid ? 1 : 0), 0),
   inter: (x, c) => (c.feature?.type === 'ruins' ? 3 : 1),
-  madden: (x, c) => (x.g.round % 2 === 0 ? 3 : c.settlement.fort > 0 ? 1 : 0),
+  madden: (x, c) => (G.fullMoon(x.g) ? 3 : c.settlement.fort > 0 ? 1 : 0),
   dream: (x, c) => [c, ...neighbors(x.w, c.i).map((n) => x.w.cells[n])].filter((y) => !y.settlement && y.people && x.w.peoples.find((q) => q.id === y.people)?.god === c.settlement.god).length,
   waystation: () => 2,
 };
@@ -308,12 +309,16 @@ function powerIntent(x, domain) {
 
 function tryIntent(x, name, domain) {
   const it = INTENTS[name](x, domain);
-  const fav = (c) => (favored(x.p, c) ? 1 : 0);
+  const fav = (c) => (favored(x.w, x.p, c) ? 1 : 0);
   // Target order: the domain's goal, then the god's favored terrain, then the nearest hex.
-  const pick = it.cands.filter((c) => !G.checkOrder(x.g, x.pid, it.type, c.i))
-    .map((c) => ({ c, k: [it.goal(c), fav(c), -x.dist(c.i)] }))
+  // Rank first, then check legality only until one passes: checkOrder scans the map, so checking every hex made AI turns slow.
+  // A goal may read a settlement an illegal hex doesn't have; such a hex ranks last and fails the check anyway.
+  const goal = (c) => { try { return it.goal(c); } catch { return -Infinity; } };
+  const pick = it.cands
+    .map((c) => ({ c, k: [goal(c), fav(c), -x.dist(c.i)] }))
     .filter((e) => it.min === undefined || e.k[0] >= it.min)
-    .sort((a, b) => b.k[0] - a.k[0] || b.k[1] - a.k[1] || b.k[2] - a.k[2])[0];
+    .sort((a, b) => b.k[0] - a.k[0] || b.k[1] - a.k[1] || b.k[2] - a.k[2])
+    .find((e) => !G.checkOrder(x.g, x.pid, it.type, e.c.i));
   if (!pick) return false;
   return G.addOrder(x.g, x.pid, it.type, pick.c.i, it.detail ? it.detail(pick.c) : '') === null;
 }
@@ -355,6 +360,5 @@ export function planTurn(g, pid) {
     const d = slots[used()] || p.domains[0];
     if (![...plan(x, d), ...FALLBACK].some((name) => tryIntent(x, name, d))) break;
   }
-  for (const c of x.w.cells) delete c.coastal;
   g.rng = rng.state();
 }

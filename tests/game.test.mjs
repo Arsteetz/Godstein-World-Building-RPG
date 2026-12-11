@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import * as G from '../js/game.js';
 import { isLand, neighbors } from '../js/world.js';
 import { toMarkdown } from '../js/export.js';
+import { renderMap } from '../js/map.js';
 
 function setup() {
   const g = G.newGame({ names: ['Ana', 'Bo', 'Cy'], rounds: 3, seed: 'test' });
@@ -85,4 +86,31 @@ test('attacks can conquer a settlement', () => {
     won = w.cells[hex].settlement?.god === 0;
   }
   assert.ok(won, 'a triple attack on an open settlement wins within 20 tries');
+});
+
+test('a loaded save can\'t put markup into colours or letters', () => {
+  const g = setup();
+  g.players[0].color = 'red"><img src=x onerror=alert(1)>';
+  g.players[0].letter = '<script>';
+  G.migrate(g);
+  assert.match(g.players[0].color, /^#[0-9A-F]{6}$/i);
+  assert.equal(g.players[0].letter, '<');
+  assert.doesNotMatch(renderMap(g.world, { players: g.players, states: g.states }), /<</);
+});
+
+test('a tie on Divine Power goes to more settlements, and a full tie is shared, never won by seat order', () => {
+  const g = setup();
+  const land = g.world.cells.filter((c) => isLand(c) && !c.settlement);
+  for (const [k, god] of [0, 1, 1].entries()) land[k * 9].settlement = { name: `T${k}`, god, people: 'humans-north', fort: 0, state: null, capital: false, founded: 1 };
+  g.players[0].favor = 1;
+  let s = G.scores(g);
+  assert.equal(s[0].power, s[1].power);
+  g.round = g.rounds;
+  assert.equal(G.checkVictory(g).id, 1);
+  assert.match(G.checkVictory(g).text, /ahead on settlements/);
+  land[0].settlement.god = 1; land[9].settlement.god = 0; land[18].settlement = null; g.players[0].favor = 0; // 1 settlement each
+  s = G.scores(g);
+  assert.ok(s[2].power < s[0].power);
+  assert.equal(G.checkVictory(g).path, 'tie');
+  assert.equal(G.checkVictory(g).id, null);
 });
