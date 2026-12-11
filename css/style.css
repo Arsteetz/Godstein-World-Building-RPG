@@ -125,3 +125,20 @@ summary { cursor: pointer; }
 @media (max-width: 900px) { .game { grid-template-columns: 1fr; } .mapwrap { max-height: 70vh; } h1 { font-size: 2.4rem; } }
 .check { display: flex; gap: .4rem; align-items: center; }
 .pacts li { margin: .3rem 0; }
+
+/* Hex card (hover and sidebar) and map key: each row leads with the marker the map draws. */
+.map.sw { flex: none; width: 20px; height: 20px; }
+span.sw { display: inline-block; width: 20px; flex: none; }
+.hextip { position: fixed; z-index: 10; width: 19rem; margin: 0; pointer-events: none; font-size: .9rem; line-height: 1.35; box-shadow: 0 8px 24px rgba(60, 40, 15, .28); }
+.hexhead { display: flex; gap: .6rem; align-items: center; }
+.hexhead .map.sw { width: 28px; height: 28px; }
+.hexhead strong { font-size: 1.05rem; }
+.hexhead .hint { font-size: .82rem; }
+.hexnote { margin: .4rem 0 0; font-size: .85rem; color: var(--muted); }
+.hexrows { list-style: none; margin: .55rem 0 0; padding: .5rem 0 0; border-top: 1px solid var(--line); display: grid; gap: .35rem; }
+.hexrows li { display: flex; gap: .5rem; align-items: flex-start; }
+.hexrows .hint { font-size: .85rem; }
+#hexinfo .hint:only-child { margin: 0; }
+.keygrid { list-style: none; margin: .3rem 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr)); gap: .2rem 1rem; }
+.keygrid li { display: flex; gap: .4rem; align-items: center; }
+.maptools .legend { flex: 1 1 30rem; }

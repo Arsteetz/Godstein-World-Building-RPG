@@ -2,7 +2,7 @@
 import * as G from './game.js';
 import * as AI from './ai.js';
 import { ALIGNMENTS, GOD_TERRAINS, ACTIONS, BIOMES, RELIEF, UNCLAIMED_EFFECTS, LEGEND_KINDS, DOMAIN_INFO } from './data.js';
-import { renderMap, describeHex } from './map.js';
+import { renderMap, describeHex, hexFacts, MAP_KEY } from './map.js';
 import { hexLabel } from './world.js';
 import { toMarkdown, download } from './export.js';
 import { randomSeed } from './rng.js';
@@ -186,7 +186,18 @@ function mapPanel(opts = {}) {
   return `<div class="mapwrap" tabindex="0" id="map" role="application" aria-label="World map. Arrow keys move, Enter selects a hex." aria-describedby="hexinfo">
     <div style="width:${ui.zoom}%">${renderMap(g.world, { players: g.players, states: g.states, selected: ui.selected, cursor: ui.cursor, event: g.phase === 'event' ? g.event?.hex : null, ...opts })}</div></div>
     <div class="maptools"><label>Zoom <input type="range" id="zoom" min="100" max="300" step="25" value="${ui.zoom}"></label>
-    <details class="legend"><summary>Map key</summary>● settlement · ■ capital · ▲ mountains · ∩ hills · ★ wonder · Ω ruins · ☠ evil · ⚔ monsters · ♜ landmark · ◎ rift · ❋ reef · purple dot = ley line · outline = state border</details></div>`;
+    <details class="legend" id="mapkey" ${ui.keyClosed ? '' : 'open'}><summary>Map key</summary><ul class="keygrid">${MAP_KEY.map((k) => `<li>${k.svg}${esc(k.label)}</li>`).join('')}</ul></details></div>
+    <div class="hextip card tight" id="hextip" hidden></div>`;
+}
+
+const hexOpts = () => ({ players: g.players, states: g.states, artifacts: g.artifacts, reveal: g.stage === 'end' });
+
+// What is on a hex, as a card: title, terrain line, then one row per thing with the same marker the map draws.
+function hexCard(i) {
+  const f = hexFacts(g.world, i, hexOpts());
+  return `<div class="hexhead">${f.biome}<div><strong>${esc(f.title)}</strong><div class="hint">${esc(f.sub)}</div></div></div>
+    ${f.note ? `<p class="hexnote">${esc(f.note)}</p>` : ''}
+    ${f.rows.length ? `<ul class="hexrows">${f.rows.map((r) => `<li>${r.svg || '<span class="sw"></span>'}<span><strong>${esc(r.head)}</strong>${r.text ? ` <span class="hint">${esc(r.text)}</span>` : ''}</span></li>`).join('')}</ul>` : '<p class="hint">Nothing has been built or found here yet.</p>'}`;
 }
 
 function bindMap(onSelect) {
@@ -204,10 +215,24 @@ function bindMap(onSelect) {
       e.preventDefault();
       const nc = Math.min(w.w - 1, Math.max(0, c + mv[0])), nr = Math.min(w.h - 1, Math.max(0, r + mv[1]));
       ui.cursor = nr * w.w + nc;
-      live.textContent = describeHex(w, ui.cursor, { players: g.players, states: g.states });
+      live.textContent = describeHex(w, ui.cursor, hexOpts());
       onSelect(true);
     } else if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); ui.selected = i; onSelect(); }
   };
+  // Hover card: shows what is on the hex under the pointer, so nobody has to decode the symbols.
+  const tip = document.getElementById('hextip');
+  let tipAt = null;
+  m.onpointermove = (e) => {
+    if (e.pointerType === 'touch') return;
+    const el = e.target.closest('[data-i]');
+    if (!el) { tip.hidden = true; tipAt = null; return; }
+    if (+el.dataset.i !== tipAt) { tipAt = +el.dataset.i; tip.innerHTML = hexCard(tipAt); tip.hidden = false; }
+    const right = e.clientX + 16 + tip.offsetWidth > window.innerWidth, below = e.clientY + 16 + tip.offsetHeight > window.innerHeight;
+    tip.style.left = `${right ? e.clientX - 12 - tip.offsetWidth : e.clientX + 16}px`;
+    tip.style.top = `${below ? Math.max(8, e.clientY - 12 - tip.offsetHeight) : e.clientY + 16}px`;
+  };
+  m.onpointerleave = () => { tip.hidden = true; tipAt = null; };
+  document.getElementById('mapkey').ontoggle = (e) => { ui.keyClosed = !e.target.open; };
   document.getElementById('zoom').oninput = (e) => { ui.zoom = +e.target.value; m.firstElementChild.style.width = `${ui.zoom}%`; };
 }
 
@@ -224,7 +249,7 @@ function renderPlay() {
       <header class="card tight roundbar"><h1 class="sr-only">Godstein, round ${g.round}</h1><div><strong>Round ${g.round} of ${g.rounds}</strong> · Years ${G.years(g.round)} · ${era[0].toUpperCase() + era.slice(1)} era
         <span id="timer" class="timer" aria-live="off"></span></div>${phaseTracker()}</header>
       <section class="card phase" id="phase">${phasePanel()}</section>
-      <section class="card tight" id="hexinfo" aria-live="polite">${ui.selected === null ? '<p class="hint">Select a hex to see what is there.</p>' : `<p>${esc(describeHex(g.world, ui.selected, { players: g.players, states: g.states }))}</p>`}</section>
+      <section class="card tight" id="hexinfo" aria-live="polite">${ui.selected === null ? '<p class="hint">Point at a hex to see what is there; click to select it.</p>' : hexCard(ui.selected)}</section>
       ${menu(`<button id="newgame" class="ghost">${ui.confirmNew ? 'Really abandon this game?' : 'New game'}</button>`)}
     </aside></div>`;
   bindMap((cursorOnly) => {
