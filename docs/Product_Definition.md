@@ -7,7 +7,7 @@ Dec 11, 2026 · @Andrew
 - **Peoples act on their own (section 5):** at the end of every round, with no god's order, peoples raise buildings (castles, temples, magic schools and war camps, each with a game effect), legends rise unbidden from those buildings, cults take root near rival temples, landmarks, prophets and awakened evils, and warlike peoples march on weak neighbours. All of it is written into the chronicle, the map, the hover cards, the map key and the setting export.
 - **Archmage**, a fifth kind of legend: wards its home, reveals what is hidden nearby, founds a magic school, and leaves a staff behind.
 - **Two new actions for every god:** **Inspire your people** raises the building you pick, and **Answer a cult** stamps out a cult in your own town or calls one that worships you to rise in a rival's. AI gods use both.
-- **More legends in AI games:** AI gods of every domain now raise legends now and then, so prophets and builders show up as often as heroes. In 300 AI test games on the 30-domain deck (6 gods, 10 rounds), legends raised went from 179 (3 builders, 3 prophets) to about 2,630 (703 builders, 682 prophets, 346 archmagi), and domain win rates run from 8% to 32% (8% to 30% before). Time gains the most (18% to 32%), because it banks actions for legends and its legends open the ascension rite; watch it in playtests.
+- **More legends in AI games:** AI gods of every domain now raise legends now and then, so prophets and builders show up as often as heroes. In 300 AI test games on the 30-domain deck (6 gods, 10 rounds), legends raised went from 132 (no builders, 5 prophets) to about 2,530 (685 builders, 636 prophets, 371 archmagi), and domain win rates run from 8% to 27% (9% to 27% before).
 
 ## What changed with the 30-domain deck
 
