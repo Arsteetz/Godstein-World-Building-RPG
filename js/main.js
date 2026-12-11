@@ -1,7 +1,8 @@
 // The web player UI: lobby, domain draft, map vote, round loop and export. Hot-seat: one device is passed around.
 import * as G from './game.js';
 import * as AI from './ai.js';
-import { ALIGNMENTS, GOD_TERRAINS, ACTIONS, BIOMES, RELIEF, UNCLAIMED_EFFECTS, LEGEND_KINDS, DOMAIN_INFO } from './data.js';
+import { ALIGNMENTS, GOD_TERRAINS, ACTIONS, BIOMES, RELIEF, UNCLAIMED_EFFECTS, LEGEND_KINDS, DOMAIN_INFO, DOMAIN_POWERS, PEOPLE_TRAITS, PEOPLE_TRAIT_COUNT,
+  ARTIFACT_EFFECTS, RACES, choicesFor } from './data.js';
 import { renderMap, describeHex, hexFacts, MAP_KEY } from './map.js';
 import { hexLabel } from './world.js';
 import { toMarkdown, download } from './export.js';
@@ -28,12 +29,12 @@ function loadSaved() {
 const validSave = (x) => x && x.version === 1 && Array.isArray(x.players) && typeof x.stage === 'string';
 
 const say = (t) => { live.textContent = t; };
-const TITLES = { draft: 'Domain draft', maps: 'Choose a world', play: 'Age of Gods', end: 'The Age of Gods is over' };
+const TITLES = { draft: 'Domain draft', swap: 'Swap a domain', sheet: 'God sheet', maps: 'Choose a world', play: 'Age of Gods', end: 'The Age of Gods is over' };
 
 function render() {
   const was = document.activeElement?.id;
   if (!g) renderLobby();
-  else ({ draft: renderDraft, maps: renderMaps, play: renderPlay, end: renderEnd })[g.stage]();
+  else ({ draft: renderDraft, swap: renderSwap, sheet: renderSheet, maps: renderMaps, play: renderPlay, end: renderEnd })[g.stage]();
   document.title = g ? `${TITLES[g.stage]}${g.round && g.stage === 'play' ? `, round ${g.round}` : ''} · Godstein` : 'Godstein';
   // innerHTML drops focus to <body>: put it back on the same control, or on the new screen's heading so it is announced.
   if (!document.activeElement || document.activeElement === document.body) {
@@ -84,12 +85,12 @@ function renderLobby() {
   };
   document.getElementById('mode').onchange = keep('mode');
   for (const [id, key] of [['count', 'players'], ['ais', 'ais']]) { const el = document.getElementById(id); if (el) el.onchange = keep(key); }
-  document.getElementById('resume')?.addEventListener('click', () => { g = saved; ui.curtain = true; render(); });
+  document.getElementById('resume')?.addEventListener('click', () => { g = G.migrate(saved); ui.curtain = true; render(); });
   document.getElementById('loadfile').onchange = async (e) => {
     try {
       const data = JSON.parse(await e.target.files[0].text());
       if (!validSave(data)) throw new Error();
-      g = data; ui.msg = ''; render();
+      g = G.migrate(data); ui.msg = ''; render();
     } catch { ui.msg = 'That file is not a Godstein save.'; render(); }
   };
   document.getElementById('lobby').onsubmit = (e) => {
@@ -115,40 +116,109 @@ function curtain(name, what, onGo) {
 
 // ---------- Domain draft and god sheet ----------
 
+const domainCard = (d, input) => `<label class="domain">${input}<span class="sigil" aria-hidden="true">${DOMAIN_INFO[d]?.[0] || '✦'}</span><span class="dname">${esc(d)}</span><span class="dline">${esc(DOMAIN_INFO[d]?.[1] || '')}</span>
+  <span class="dpower"><strong>Passive:</strong> ${esc(DOMAIN_POWERS[d].passive)}<br><strong>${esc(ACTIONS[DOMAIN_POWERS[d].action].name)}:</strong> ${esc(ACTIONS[DOMAIN_POWERS[d].action].help)}</span></label>`;
+
+// Step 1: keep 2 of 3 cards. The discards form a shared pool.
 function renderDraft() {
   const p = g.players[g.draftIndex];
   if (ui.curtain) return curtain(p.name, 'You will draw 3 domain cards in secret and keep 2.', render);
-  const opt = (list, v) => list.map((x) => `<option ${x === v ? 'selected' : ''}>${esc(x)}</option>`).join('');
-  app.innerHTML = `<section class="card narrow">
-    <h1 class="screen">${esc(p.name)}: your god</h1>
+  app.innerHTML = `<section class="card narrow wide">
+    <h1 class="screen">${esc(p.name)}: your domains</h1>
     <form id="sheet">
       <fieldset><legend>Your cards: keep 2, discard 1</legend>
-        <div class="cards">${p.hand.map((d) => `<label class="domain"><input type="checkbox" name="d" value="${esc(d)}" ${p.domains.includes(d) ? 'checked' : ''}><span class="sigil" aria-hidden="true">${DOMAIN_INFO[d]?.[0] || '✦'}</span><span class="dname">${esc(d)}</span><span class="dline">${esc(DOMAIN_INFO[d]?.[1] || '')}</span></label>`).join('')}</div>
-        <p class="hint">You may tell others your domains, but never show your cards. You may lie.</p>
+        <div class="cards">${p.hand.map((d) => domainCard(d, `<input type="checkbox" name="d" value="${esc(d)}" ${p.domains.includes(d) ? 'checked' : ''}>`)).join('')}</div>
+        <p class="hint">Your discarded card goes into a shared pool. Next, every god may swap one domain for one in the pool. You may tell others your domains, but never show your cards. You may lie.</p>
       </fieldset>
+      <p class="error" id="err" role="alert"></p>
+      <button class="primary">Keep these two</button>
+    </form></section>`;
+  document.getElementById('sheet').onsubmit = (e) => {
+    e.preventDefault();
+    const picks = new FormData(e.target).getAll('d');
+    if (picks.length !== 2) { document.getElementById('err').textContent = 'Keep exactly 2 domains.'; return; }
+    G.keepDomains(g, p.id, picks);
+    nextDrafter();
+  };
+}
+
+function nextDrafter() {
+  g.draftIndex++;
+  ui.curtain = true;
+  AI.skipAiDraft(g);
+  render();
+}
+
+// Step 2: swap one domain for one in the pool, in secret. Two gods picking the same card both lose it to the world.
+function renderSwap() {
+  const p = g.players[g.draftIndex];
+  if (ui.curtain) return curtain(p.name, 'You may swap one of your domains for one from the pool of discarded cards.', render);
+  const pool = g.pool.filter((d) => !p.domains.includes(d));
+  app.innerHTML = `<section class="card narrow wide">
+    <h1 class="screen">${esc(p.name)}: swap a domain?</h1>
+    <p>You hold <strong>${p.domains.map(esc).join(' and ')}</strong>. These cards were discarded by the gods. Take one in place of one of yours, or keep what you have.</p>
+    <p class="hint"><strong>Beware:</strong> picks are secret. If another god reaches for the same card, you both lose it <em>to the world</em>: it is hidden somewhere on the map as an empty throne, and you keep your own domains.</p>
+    <form id="swap">
+      <fieldset><legend>Take from the pool</legend>
+        <div class="cards">${['', ...pool].map((d) => d ? domainCard(d, `<input type="radio" name="take" value="${esc(d)}">`)
+          : '<label class="domain"><input type="radio" name="take" value="" checked><span class="sigil" aria-hidden="true">✋</span><span class="dname">Keep mine</span><span class="dline">No swap</span></label>').join('')}</div>
+      </fieldset>
+      <fieldset id="givewrap"><legend>Give up</legend>${p.domains.map((d, k) => `<label class="check"><input type="radio" name="give" value="${esc(d)}" ${k === 1 ? 'checked' : ''}> ${esc(d)}</label>`).join('')}</fieldset>
+      <button class="primary">Done: hide my choice</button>
+    </form></section>`;
+  document.getElementById('swap').onsubmit = (e) => {
+    e.preventDefault();
+    const f = new FormData(e.target);
+    p.swap = f.get('take') ? { take: f.get('take'), give: f.get('give') } : null;
+    nextDrafter();
+  };
+}
+
+// Step 3: the god sheet, with the chosen-people and artifact builders.
+function renderSheet() {
+  const p = g.players[g.draftIndex];
+  if (ui.curtain) return curtain(p.name, 'Fill in your god sheet.', render);
+  const opt = (list, v) => list.map((x) => `<option ${x === v ? 'selected' : ''}>${esc(x)}</option>`).join('');
+  const traits = choicesFor(PEOPLE_TRAITS, p.domains);
+  const effects = choicesFor(ARTIFACT_EFFECTS, p.domains);
+  const tag = (x) => (x.domain ? ` <span class="tag">${esc(x.domain)}</span>` : '');
+  app.innerHTML = `<section class="card narrow wide">
+    <h1 class="screen">${esc(p.name)}: your god</h1>
+    ${p.swapNote ? `<p role="status"><strong>${esc(p.swapNote)}</strong></p>` : ''}
+    <p>Your domains: <strong>${p.domains.map(esc).join(' and ')}</strong>.</p>
+    <form id="sheet">
       <label>God's name <input name="godName" required maxlength="40" value="${esc(p.godName)}"></label>
       <label>Alignment <select name="alignment">${opt(ALIGNMENTS, p.alignment || 'True Neutral')}</select></label>
-      <label>Followers (a race like dwarves, or a group like blacksmiths) <input name="followers" maxlength="40" value="${esc(p.followers)}"></label>
-      <label>Signature artifact <input name="artifact" maxlength="60" value="${esc(p.artifact)}" placeholder="e.g. the Scythe of Dusk"></label>
+      <fieldset><legend>Your chosen people</legend>
+        <div class="row"><label>Their name <input name="pname" required maxlength="40" value="${esc(p.people?.name || '')}" placeholder="e.g. the Duskens"></label>
+        <label>They are <select name="race">${opt(RACES, p.people?.race || 'Humans')}</select></label></div>
+        <p class="hint">Pick ${PEOPLE_TRAIT_COUNT} traits. Shared traits suit any god; tagged ones come from your domains. They appear where you first settle or spawn a people.</p>
+        <div class="picks">${traits.map((t) => `<label class="pick"><input type="checkbox" name="trait" value="${t}" ${p.traits.includes(t) ? 'checked' : ''}><span><strong>${esc(PEOPLE_TRAITS[t].name)}</strong>${tag(PEOPLE_TRAITS[t])}<br><span class="hint">${esc(PEOPLE_TRAITS[t].text)}</span></span></label>`).join('')}</div>
+      </fieldset>
+      <fieldset><legend>Your signature artifact</legend>
+        <label>Its name <input name="artifact" maxlength="60" value="${esc(p.artifact)}" placeholder="e.g. the Scythe of Dusk"></label>
+        <p class="hint">Pick its one effect. It is enshrined in your first settlement; whoever holds it gets the effect.</p>
+        <div class="picks">${effects.map((k, n) => `<label class="pick"><input type="radio" name="effect" value="${k}" ${(p.artifactEffect || (n === 0 ? k : '')) === k ? 'checked' : ''}><span><strong>${esc(ARTIFACT_EFFECTS[k].name)}</strong>${tag(ARTIFACT_EFFECTS[k])}<br><span class="hint">${esc(ARTIFACT_EFFECTS[k].text)}</span></span></label>`).join('')}</div>
+      </fieldset>
       <div class="row">
         <label>Strongest terrain <select name="strong">${opt(GOD_TERRAINS, p.strong)}</select></label>
         <label>Weakest terrain <select name="weak">${opt(GOD_TERRAINS, p.weak || 'island')}</select></label>
       </div>
-      <label>Lore (optional, any length) <textarea name="lore" rows="4">${esc(p.lore)}</textarea></label>
+      <label>Lore (optional, any length) <textarea name="lore" rows="3">${esc(p.lore)}</textarea></label>
       <p class="error" id="err" role="alert"></p>
       <button class="primary">Done: hide my sheet</button>
     </form></section>`;
   document.getElementById('sheet').onsubmit = (e) => {
     e.preventDefault();
     const f = new FormData(e.target);
-    const picks = f.getAll('d');
-    if (picks.length !== 2) { document.getElementById('err').textContent = 'Keep exactly 2 domains.'; return; }
-    Object.assign(p, { domains: picks, discarded: p.hand.find((d) => !picks.includes(d)) });
-    for (const k of ['godName', 'alignment', 'followers', 'artifact', 'strong', 'weak', 'lore']) p[k] = String(f.get(k)).trim();
-    g.draftIndex++;
-    ui.curtain = true;
-    AI.skipAiDraft(g);
-    render();
+    const picked = f.getAll('trait');
+    if (picked.length !== PEOPLE_TRAIT_COUNT) { document.getElementById('err').textContent = `Pick exactly ${PEOPLE_TRAIT_COUNT} traits for your people.`; return; }
+    for (const k of ['godName', 'alignment', 'artifact', 'strong', 'weak', 'lore']) p[k] = String(f.get(k)).trim();
+    p.people = { name: String(f.get('pname')).trim(), race: f.get('race') };
+    p.followers = p.people.name;
+    p.traits = picked;
+    p.artifactEffect = f.get('effect') || 'crown';
+    nextDrafter();
   };
 }
 
@@ -162,7 +232,8 @@ function renderMaps() {
     <h1 class="screen">The pantheon is formed</h1>
     <p>${g.players.map((p) => `${chip(p)} <strong>${esc(p.godName)}</strong> (${esc(p.name)})`).join(' · ')}</p>
     <h3>Unclaimed domains shape the world</h3>
-    <ul class="unclaimed">${g.unclaimed.map((d) => `<li><strong>${esc(d)}</strong>${UNCLAIMED_EFFECTS[d] ? `: ${esc(UNCLAIMED_EFFECTS[d])}` : ': an empty throne any god may claim.'}</li>`).join('')}</ul>
+    <ul class="unclaimed">${g.unclaimed.map((d) => `<li><strong>${esc(d)}</strong>: ${esc(UNCLAIMED_EFFECTS[d] || '')}${g.lost.includes(d) ? ' <em>Lost to the world: its throne is hidden on the map.</em>' : ''}</li>`).join('')}</ul>
+    <p class="hint">Every unclaimed domain is an empty throne. A god can claim one (up to 3 domains) by finding a hidden throne and settling beside it, by slaying a would-be god that reaches for one, or by an Ascension rite in a settlement holding an artifact or a living legend.</p>
     ${g.unclaimed.includes('Time') ? `<p><strong>Time is unclaimed:</strong> this Age of Gods lasts ${g.rounds} rounds.</p>` : ''}
     <h3>Choose a world</h3>
     <p>${picker?.ai ? `${esc(picker.godName)} holds Nature and has chosen a world. <button class="primary" id="aipick">See the chosen world</button>`
@@ -184,13 +255,13 @@ function renderMaps() {
 
 function mapPanel(opts = {}) {
   return `<div class="mapwrap" tabindex="0" id="map" role="application" aria-label="World map. Arrow keys move, Enter selects a hex." aria-describedby="hexinfo">
-    <div style="width:${ui.zoom}%">${renderMap(g.world, { players: g.players, states: g.states, selected: ui.selected, cursor: ui.cursor, event: g.phase === 'event' ? g.event?.hex : null, ...opts })}</div></div>
+    <div style="width:${ui.zoom}%">${renderMap(g.world, { ...hexOpts(), selected: ui.selected, cursor: ui.cursor, event: g.phase === 'event' ? g.event?.hex : null, ...opts })}</div></div>
     <div class="maptools"><label>Zoom <input type="range" id="zoom" min="100" max="300" step="25" value="${ui.zoom}"></label>
     <details class="legend" id="mapkey" ${ui.keyClosed ? '' : 'open'}><summary>Map key</summary><div class="keygrid">${MAP_KEY.map((g) => `<table class="keytable"><caption>${esc(g.group)}</caption><thead><tr><th scope="col">Symbol</th><th scope="col">Meaning</th></tr></thead><tbody>${g.items.map((k) => `<tr><td>${k.svg}</td><th scope="row">${esc(k.label)}${k.note ? `<span class="hint">${esc(k.note)}</span>` : ''}</th></tr>`).join('')}</tbody></table>`).join('')}</div></details></div>
     <div class="hextip card tight" id="hextip" hidden></div>`;
 }
 
-const hexOpts = () => ({ players: g.players, states: g.states, artifacts: g.artifacts, reveal: g.stage === 'end' });
+const hexOpts = () => ({ players: g.players, states: g.states, artifacts: g.artifacts, legends: g.legends, reveal: g.stage === 'end' });
 
 // What is on a hex, as a card: title, terrain line, then one row per thing with the same marker the map draws.
 function hexCard(i) {
@@ -253,7 +324,7 @@ function renderPlay() {
       ${menu(`<button id="newgame" class="ghost">${ui.confirmNew ? 'Really abandon this game?' : 'New game'}</button>`)}
     </aside></div>`;
   bindMap((cursorOnly) => {
-    if (cursorOnly) { document.getElementById('map').firstElementChild.innerHTML = renderMap(g.world, { players: g.players, states: g.states, selected: ui.selected, cursor: ui.cursor, marked, event: g.phase === 'event' ? g.event?.hex : null }); return; }
+    if (cursorOnly) { document.getElementById('map').firstElementChild.innerHTML = renderMap(g.world, { ...hexOpts(), selected: ui.selected, cursor: ui.cursor, marked, event: g.phase === 'event' ? g.event?.hex : null }); return; }
     render();
     document.getElementById('map').focus();
   });
@@ -311,9 +382,9 @@ function soloDiplomacy() {
       : offer ? `<button data-accept="${a.id}">Accept their pact offer</button>`
       : (g.asked || []).includes(a.id) ? '<span class="hint">refused this round</span>'
       : `<button data-pact="${a.id}">Propose a pact</button>`;
-    return `<li>${chip(a)} <strong>${god(a.id)}</strong> ${mood[AI.stance(g, a.id, me)]}. ${act}</li>`;
+    return `<li>${chip(a)} <strong>${god(a.id)}</strong>${g.unclaimed.includes('Trickery') ? ` (${a.domains.map(esc).join(' & ')})` : ''} ${mood[AI.stance(g, a.id, me)]}. ${act}</li>`;
   };
-  return `<h2>Diplomacy</h2><p>The AI gods' domains are hidden. Their mood toward you is the only clue.</p>
+  return `<h2>Diplomacy</h2><p>${g.unclaimed.includes('Trickery') ? 'Trickery is unclaimed, so no god can hide its domains.' : 'The AI gods\' domains are hidden. Their mood toward you is the only clue.'}</p>
     <ul class="pacts">${g.players.filter((p) => p.ai).map(row).join('')}</ul>
     ${ui.dip ? `<p role="status">${esc(ui.dip)}</p>` : ''}
     <p class="hint">In a pact, neither god attacks the other. Some gods always keep their word; some break it when it suits them. Breaking one yourself makes enemies.</p>
@@ -327,20 +398,27 @@ function planningPanel() {
   const orders = G.ordersFor(g, pid);
   const sel = ui.selected;
   const shapeOpts = [...Object.entries(RELIEF), ...Object.entries(BIOMES).filter(([, v]) => !v.water)].map(([k, v]) => `<option value="${k}">${esc(v.name)}</option>`).join('');
+  const effects = choicesFor(ARTIFACT_EFFECTS, p.domains).map((k) => `<option value="${k}">${esc(ARTIFACT_EFFECTS[k].name)}${ARTIFACT_EFFECTS[k].domain ? ` (${esc(ARTIFACT_EFFECTS[k].domain)})` : ''}: ${esc(ARTIFACT_EFFECTS[k].text)}</option>`).join('');
+  const rites = G.riteDomains(g).map((d) => `<option>${esc(d)}</option>`).join('');
+  const traits = p.traits.map((t) => PEOPLE_TRAITS[t]?.name).filter(Boolean);
   return `<h2>${chip(p)} ${esc(p.godName)}: plan in secret</h2>
-    <p class="hint">${esc(p.name)} · Domains: <strong>${p.domains.map(esc).join(' & ')}</strong> · Strongest ${esc(p.strong)}, weakest ${esc(p.weak)}${p.chosen ? ` · Chosen people: ${esc(g.world.peoples.find((x) => x.id === p.chosen)?.name)}` : ''}</p>
-    ${p.secrets.length ? `<details open><summary>Your secrets</summary><ul>${p.secrets.map((s) => `<li>${esc(s)}</li>`).join('')}</ul></details>` : ''}
-    <p><strong>Actions ${b.actions}/${G.MAX_ACTIONS}</strong> · Hexes ${b.hexes}/${G.MAX_HEXES}</p>
-    <ol class="orders">${orders.map((o, k) => `<li>${esc(ACTIONS[o.type].name)} at ${hexLabel(g.world, o.hex)}${o.detail ? `: ${esc(o.detail)}` : ''}${o.cost > 1 ? ` (${o.cost} actions)` : ''}
+    <p class="hint">${esc(p.name)} · Domains: <strong>${p.domains.map(esc).join(' & ')}</strong> · Strongest ${esc(p.strong)}, weakest ${esc(p.weak)}${p.chosen ? ` · Chosen people: ${esc(g.world.peoples.find((x) => x.id === p.chosen)?.name)}` : ''}${traits.length ? ` (${traits.map(esc).join(', ')})` : ''}</p>
+    <details><summary>Your powers</summary><ul class="powers">${p.domains.map((d) => `<li><strong>${esc(d)}.</strong> ${esc(DOMAIN_POWERS[d].passive)} <em>${esc(ACTIONS[DOMAIN_POWERS[d].action].name)}:</em> ${esc(ACTIONS[DOMAIN_POWERS[d].action].help)}</li>`).join('')}
+      ${p.traits.map((t) => `<li><strong>${esc(PEOPLE_TRAITS[t].name)}.</strong> ${esc(PEOPLE_TRAITS[t].text)}</li>`).join('')}</ul></details>
+    ${p.secrets.length ? `<details open><summary>Your secrets</summary><ul>${p.secrets.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></details>` : ''}
+    <p><strong>Actions ${b.actions}/${b.max}</strong>${b.max > G.MAX_ACTIONS ? ' (extra from saved time or an hourglass)' : ''} · Hexes ${b.hexes}/${G.MAX_HEXES}</p>
+    <ol class="orders">${orders.map((o, k) => `<li>${esc(ACTIONS[o.type].name)} at ${hexLabel(g.world, o.hex)}${o.detail ? `: ${esc(o.type === 'artifact' ? o.detail.replace(/^(\w+)\|/, (m, e) => `${ARTIFACT_EFFECTS[e]?.name || e}, `) : o.detail)}` : ''}${o.cost > 1 ? ` (${o.cost} actions)` : ''}
       <button class="ghost" data-del="${k}" aria-label="Remove order ${k + 1}">✕</button></li>`).join('')}</ol>
     ${sel === null ? '<p>Select a hex on the map to give an order there.</p>' : `
     <form id="order">
       <p>Order at <strong>${hexLabel(g.world, sel)}</strong></p>
-      <label>Action <select name="type" id="otype">${Object.entries(ACTIONS).map(([k, a]) => { const err = G.checkOrder(g, pid, k, sel); return `<option value="${k}" ${err ? 'disabled' : ''} title="${esc(err || a.help)}">${esc(a.name)} (${G.actionCost(g, pid, k, sel)})${err ? ' — not here' : ''}</option>`; }).join('')}</select></label>
+      <label>Action <select name="type" id="otype">${G.actionsFor(g, pid).map((k) => { const a = ACTIONS[k]; const err = G.checkOrder(g, pid, k, sel); return `<option value="${k}" ${err ? 'disabled' : ''} title="${esc(err || a.help)}">${esc(a.name)}${a.domain ? ` [${esc(a.domain)}]` : ''} (${G.actionCost(g, pid, k, sel)})${err ? ' — not here' : ''}</option>`; }).join('')}</select></label>
       <p class="hint" id="ohelp"></p>
       <label id="odetail">Name or details <input name="detail" maxlength="200"></label>
       <label id="oshape" hidden>Shape into <select name="shape">${shapeOpts}</select></label>
       <label id="olegend" hidden>Kind <select name="kind">${LEGEND_KINDS.map((k) => `<option>${k}</option>`).join('')}</select></label>
+      <label id="oeffect" hidden>Effect <select name="effect">${effects}</select></label>
+      <label id="orite" hidden>Domain to claim <select name="rite">${rites}</select></label>
       <p class="error" id="err" role="alert"></p>
       <button>Add order</button>
     </form>`}
@@ -384,7 +462,9 @@ function bindPhase() {
     document.getElementById('ohelp').textContent = ACTIONS[t]?.help || 'You have no actions left for this hex.';
     document.getElementById('oshape').hidden = t !== 'shape';
     document.getElementById('olegend').hidden = t !== 'legend';
-    document.getElementById('odetail').hidden = ['shape', 'fortify', 'attack'].includes(t);
+    document.getElementById('oeffect').hidden = t !== 'artifact';
+    document.getElementById('orite').hidden = t !== 'ascend';
+    document.getElementById('odetail').hidden = !['settle', 'spawn', 'landmark', 'state', 'artifact', 'legend', 'raise', 'custom'].includes(t);
   };
   type.onchange = sync; sync();
   form.onsubmit = (e) => {
@@ -392,7 +472,7 @@ function bindPhase() {
     const f = new FormData(form);
     const t = f.get('type');
     if (!t) return;
-    const detail = t === 'shape' ? f.get('shape') : t === 'legend' ? `${f.get('kind')}: ${f.get('detail')}` : f.get('detail');
+    const detail = t === 'shape' ? f.get('shape') : t === 'legend' ? `${f.get('kind')}: ${f.get('detail')}` : t === 'artifact' ? `${f.get('effect')}|${f.get('detail')}` : t === 'ascend' ? f.get('rite') : f.get('detail');
     const err = G.addOrder(g, g.planIndex, t, ui.selected, detail);
     if (err) { document.getElementById('err').textContent = err; return; }
     render();
@@ -403,9 +483,10 @@ function bindPhase() {
 function scoreboard() {
   const s = G.scores(g);
   const top = Math.max(1, ...g.players.map((p) => s[p.id].power));
-  return `<section class="card tight"><h3>Divine Power</h3><table class="scores"><thead><tr><th scope="col">God</th><th scope="col">Power</th><th scope="col">Settl.</th><th scope="col">States</th><th scope="col">Land</th></tr></thead><tbody>
-    ${g.players.map((p) => `<tr><th scope="row">${chip(p)} ${esc(p.godName)}</th><td><span class="bar" style="--c:${p.color};--w:${(s[p.id].power / top) * 100}%">${s[p.id].power}</span></td><td>${s[p.id].settlements}</td><td>${s[p.id].states}</td><td>${Math.round(s[p.id].share * 100)}%</td></tr>`).join('')}
-    </tbody></table><p class="hint">A god whose states hold 25% of the land wins by dominance.</p></section>`;
+  return `<section class="card tight"><h3>Divine Power</h3><table class="scores"><thead><tr><th scope="col">God</th><th scope="col">Power</th><th scope="col">Settl.</th><th scope="col">States</th><th scope="col">Legacy</th><th scope="col">Land</th></tr></thead><tbody>
+    ${g.players.map((p) => { const x = s[p.id]; const legacy = `${x.artifacts} artifacts, ${x.legends} legends, ${x.wonders} wonders, ${x.evils} evils fought down, ${x.thrones} thrones claimed; bonus power: trade ${x.trade}, domains ${x.domain}, faith ${x.faith}, favor ${x.favor}`;
+      return `<tr><th scope="row">${chip(p)} ${esc(p.godName)}</th><td><span class="bar" style="--c:${p.color};--w:${(x.power / top) * 100}%">${x.power}</span></td><td>${x.settlements}</td><td>${x.states}</td><td title="${esc(legacy)}">${x.artifacts + x.legends + x.wonders + x.evils + x.thrones}</td><td>${Math.round(x.share * 100)}%</td></tr>`; }).join('')}
+    </tbody></table><p class="hint">A god whose states hold 25% of the land wins by dominance. Legacy counts artifacts, legends, wonders, evils fought down and thrones claimed (point at it for the full breakdown).</p></section>`;
 }
 
 function chronicle() {
@@ -425,7 +506,7 @@ function bindExports() {
   for (const b of app.querySelectorAll('[data-exp]')) b.onclick = () => {
     if (b.dataset.exp === 'md') download(`${name}.md`, toMarkdown(g), 'text/markdown');
     if (b.dataset.exp === 'json') download(`${name}.json`, JSON.stringify(g, null, 1), 'application/json');
-    if (b.dataset.exp === 'svg') download(`${name}.svg`, renderMap(g.world, { players: g.players, states: g.states, reveal: g.stage === 'end' }), 'image/svg+xml');
+    if (b.dataset.exp === 'svg') download(`${name}.svg`, renderMap(g.world, hexOpts()), 'image/svg+xml');
   };
 }
 

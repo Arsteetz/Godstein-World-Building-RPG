@@ -1,5 +1,5 @@
 // Turns a game into a TTRPG setting a GM can build on (PD section 9, "Setting export").
-import { BIOMES, RELIEF, UNCLAIMED_EFFECTS } from './data.js';
+import { BIOMES, RELIEF, UNCLAIMED_EFFECTS, DOMAIN_POWERS, PEOPLE_TRAITS, ARTIFACT_EFFECTS } from './data.js';
 import { hexLabel } from './world.js';
 import { godName, scores, years } from './game.js';
 
@@ -20,16 +20,17 @@ export function toMarkdown(g) {
       `- **Played by:** ${p.name}`,
       `- **Domains:** ${p.domains.join(' and ')}`,
       `- **Alignment:** ${p.alignment || 'unknown'}`,
-      `- **Followers:** ${p.followers || 'unknown'}${p.chosen ? ` (chosen people: ${people(p.chosen)})` : ''}`,
-      `- **Signature artifact:** ${p.artifact || 'none'}`,
+      `- **Domain powers:** ${p.domains.map((d) => `${d}: ${DOMAIN_POWERS[d].passive}`).join(' ')}`,
+      `- **Chosen people:** ${p.people?.name || p.followers || 'unknown'}${p.people?.race ? ` (${p.people.race})` : ''}${p.traits?.length ? `. Traits: ${p.traits.map((t) => `${PEOPLE_TRAITS[t].name} (${PEOPLE_TRAITS[t].text})`).join('; ')}` : ''}`,
+      `- **Signature artifact:** ${p.artifact || 'none'}${ARTIFACT_EFFECTS[p.artifactEffect] ? ` (${ARTIFACT_EFFECTS[p.artifactEffect].name}: ${ARTIFACT_EFFECTS[p.artifactEffect].text})` : ''}`,
       `- **Strongest terrain:** ${p.strong || '?'} · **Weakest:** ${p.weak || '?'}`,
-      `- **Divine Power:** ${s.power} (${s.settlements} settlements, ${s.states} states, ${s.artifacts} artifacts, ${s.wonders} wonders, ${s.legends} legends)`);
+      `- **Divine Power:** ${s.power} (${s.settlements} settlements, ${s.states} states, ${s.artifacts} artifacts, ${s.wonders} wonders, ${s.legends} legends, ${s.evils} evils fought down, ${s.thrones} thrones claimed, ${s.trade + s.domain + s.faith + s.favor} from trade, domains, faith and favor)`);
     if (p.lore) L.push('', p.lore);
     L.push('');
   }
   if (g.unclaimed.length) {
     L.push('### Unclaimed domains (empty thrones)', '');
-    for (const d of g.unclaimed) L.push(`- **${d}**${UNCLAIMED_EFFECTS[d] ? `: ${UNCLAIMED_EFFECTS[d]}` : ''}`);
+    for (const d of g.unclaimed) L.push(`- **${d}**${UNCLAIMED_EFFECTS[d] ? `: ${UNCLAIMED_EFFECTS[d]}` : ''}${g.lost?.includes(d) ? ' Lost to the world when two gods reached for it.' : ''}`);
     L.push('');
   }
 
@@ -42,7 +43,7 @@ export function toMarkdown(g) {
   }
 
   L.push('## Peoples and states', '');
-  for (const p of w.peoples) L.push(`- **${p.name}**: ${p.god === null ? 'belong to no god' : `made by ${godName(g, p.god)}`}, first seen at ${at(p.origin)}${p.round ? ` in round ${p.round}` : ' at the dawn of the world'}.`);
+  for (const p of w.peoples) L.push(`- **${p.name}**: ${p.god === null ? 'belong to no god' : `made by ${godName(g, p.god)}`}, first seen at ${at(p.origin)}${p.round ? ` in round ${p.round}` : ' at the dawn of the world'}.${p.traits?.length ? ` Traits: ${p.traits.map((t) => PEOPLE_TRAITS[t]?.name).join(', ')}.` : ''}`);
   L.push('');
   for (const s of g.states) L.push(`- **${s.name}** (state of the ${people(s.people)}): founded round ${s.founded} ${s.god === null ? 'as an independent state' : `under ${godName(g, s.god)}`}, capital at ${at(s.capital)}${s.fallen ? `; fell in round ${s.fallen}` : ''}.`);
   L.push('');
@@ -58,7 +59,7 @@ export function toMarkdown(g) {
   L.push('');
 
   L.push('## Artifacts and legends', '');
-  for (const a of g.artifacts) L.push(`- **${a.name}**: ${a.origin}. ${a.lost ? 'Lost when its home fell.' : a.hex === null ? 'Never brought into the world.' : `Now held by ${godName(g, a.god)} at ${at(a.hex)}.`}`);
+  for (const a of g.artifacts) L.push(`- **${a.name}**: ${a.origin}.${ARTIFACT_EFFECTS[a.effect] ? ` ${ARTIFACT_EFFECTS[a.effect].name}: ${ARTIFACT_EFFECTS[a.effect].text}` : ''} ${a.lost ? 'Lost when its home fell.' : a.hex === null ? 'Never brought into the world.' : `Now held by ${godName(g, a.god)} at ${at(a.hex)}.`}`);
   for (const l of g.legends) L.push(`- **${l.name}**, a ${l.kind} of ${godName(g, l.god)}'s people, rose in round ${l.born} at ${at(l.hex)}${l.alive ? ' and still lives' : ' and is now a myth'}.`);
   L.push('');
 
@@ -69,7 +70,9 @@ export function toMarkdown(g) {
   }
   for (const c of w.cells.filter((x) => x.feature?.type === 'wonder' && x.feature.hidden)) L.push(`- **The ${c.feature.name}** lies undiscovered at ${at(c.i)}.`);
   for (const c of w.cells.filter((x) => x.feature?.type === 'ruins' && !x.feature.explored)) L.push(`- Unexplored ruins at ${at(c.i)}${c.feature.artifact ? ` hide ${c.feature.artifact}` : ''}.`);
-  for (const c of w.cells.filter((x) => ['monster', 'pretender', 'rift'].includes(x.feature?.type))) L.push(`- A ${c.feature.name} at ${at(c.i)}.`);
+  for (const c of w.cells.filter((x) => ['monster', 'rift'].includes(x.feature?.type))) L.push(`- A ${c.feature.name} at ${at(c.i)}.`);
+  for (const c of w.cells.filter((x) => x.feature?.type === 'pretender')) L.push(`- **${c.feature.name}** ${at(c.i)}: a would-be god${c.feature.domain ? (c.feature.ascended ? ` that seized the throne of ${c.feature.domain}` : ` reaching for the throne of ${c.feature.domain}`) : ''}.`);
+  for (const c of w.cells.filter((x) => x.feature?.type === 'throne')) L.push(`- The empty throne of **${c.feature.domain}** ${c.feature.hidden ? 'lies hidden' : 'stands unclaimed'} at ${at(c.i)}.`);
   L.push('');
   return L.join('\n');
 }
