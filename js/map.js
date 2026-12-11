@@ -42,11 +42,13 @@ export function renderMap(world, opts = {}) {
     }
     if (marked.has(c.i)) marks.push(`<polygon points="${poly(p, 0.92)}" fill="none" stroke="#8b2e1f" stroke-width="1.5" stroke-dasharray="2 1.5" />`);
   }
-  const ring = (i, cls) => (i === null || i === undefined ? '' : `<polygon class="${cls}" points="${poly(center(world.cells[i]), 1)}" />`);
+  // Black halo under each ring so one of the two colours reaches 3:1 on every biome.
+  const ring = (i, cls) => { if (i === null || i === undefined) return ''; const pts = poly(center(world.cells[i]), 1); return `<polygon class="halo" points="${pts}" /><polygon class="${cls}" points="${pts}" />`; };
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${vw.toFixed(1)} ${vh.toFixed(1)}" class="map" aria-hidden="true">
 <style>.map polygon[data-i]{stroke:rgba(60,40,20,.22);stroke-width:.5}.map .g{font:7px serif;text-anchor:middle}.map .relief{fill:rgba(60,35,15,.6)}.map .small{font-size:5px}
 .map .letter{font:bold 6.5px serif;text-anchor:middle;fill:#111;pointer-events:none}.map .riv line{stroke:#4d7590;stroke-width:1.8;stroke-linecap:round}
-.map .sel{fill:none;stroke:#2b1d0e;stroke-width:2.2}.map .cur{fill:none;stroke:#2b1d0e;stroke-width:1.2;stroke-dasharray:2 2}.map .evt{fill:none;stroke:#a3261b;stroke-width:1.6}
+.map .sel{fill:none;stroke:#fff;stroke-width:2}.map .cur{fill:none;stroke:#fff;stroke-width:1.2;stroke-dasharray:2 2}.map .evt{fill:none;stroke:#a3261b;stroke-width:1.6}
+.map .halo{fill:none;stroke:#000;stroke-width:3.2}
 .map text,.map circle,.map rect,.map line{pointer-events:none}</style>
 <g>${base.join('')}</g><g class="riv">${rivers.join('')}</g><g>${marks.join('')}</g><g>${tops.join('')}</g>
 ${ring(event, 'evt')}${ring(cursor, 'cur')}${ring(selected, 'sel')}

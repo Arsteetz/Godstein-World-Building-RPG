@@ -26,9 +26,19 @@ function loadSaved() {
 
 const validSave = (x) => x && x.version === 1 && Array.isArray(x.players) && typeof x.stage === 'string';
 
+const say = (t) => { live.textContent = t; };
+const TITLES = { draft: 'Domain draft', maps: 'Choose a world', play: 'Age of Gods', end: 'The Age of Gods is over' };
+
 function render() {
+  const was = document.activeElement?.id;
   if (!g) renderLobby();
   else ({ draft: renderDraft, maps: renderMaps, play: renderPlay, end: renderEnd })[g.stage]();
+  document.title = g ? `${TITLES[g.stage]}${g.round && g.stage === 'play' ? `, round ${g.round}` : ''} · Godstein` : 'Godstein';
+  // innerHTML drops focus to <body>: put it back on the same control, or on the new screen's heading so it is announced.
+  if (!document.activeElement || document.activeElement === document.body) {
+    const el = (was && document.getElementById(was)) || app.querySelector('#phase h2') || app.querySelector('h1, h2');
+    if (el) { if (!el.matches('button, input, select, textarea, a[href], [tabindex]')) el.tabIndex = -1; el.focus(); }
+  }
   save();
 }
 
@@ -62,7 +72,7 @@ function renderLobby() {
   document.getElementById('count').onchange = (e) => {
     for (const inp of app.querySelectorAll('input[name^=p]')) app.dataset[inp.name] = inp.value;
     app.dataset.players = e.target.value;
-    renderLobby();
+    render();
   };
   document.getElementById('resume')?.addEventListener('click', () => { g = saved; ui.curtain = true; render(); });
   document.getElementById('loadfile').onchange = async (e) => {
@@ -70,7 +80,7 @@ function renderLobby() {
       const data = JSON.parse(await e.target.files[0].text());
       if (!validSave(data)) throw new Error();
       g = data; ui.msg = ''; render();
-    } catch { ui.msg = 'That file is not a Godstein save.'; renderLobby(); }
+    } catch { ui.msg = 'That file is not a Godstein save.'; render(); }
   };
   document.getElementById('lobby').onsubmit = (e) => {
     e.preventDefault();
@@ -84,7 +94,7 @@ function renderLobby() {
 
 function curtain(name, what, onGo) {
   app.innerHTML = `<section class="card narrow curtain">
-    <h2>Pass the device to ${esc(name)}</h2><p>Everyone else, look away. ${what}</p>
+    <h1 class="screen">Pass the device to ${esc(name)}</h1><p>Everyone else, look away. ${what}</p>
     <button class="primary" id="go">I'm ${esc(name)}: show me</button></section>`;
   const b = document.getElementById('go');
   b.focus();
@@ -98,7 +108,7 @@ function renderDraft() {
   if (ui.curtain) return curtain(p.name, 'You will draw 3 domain cards in secret and keep 2.', render);
   const opt = (list, v) => list.map((x) => `<option ${x === v ? 'selected' : ''}>${esc(x)}</option>`).join('');
   app.innerHTML = `<section class="card narrow">
-    <h2>${esc(p.name)}: your god</h2>
+    <h1 class="screen">${esc(p.name)}: your god</h1>
     <form id="sheet">
       <fieldset><legend>Your cards: keep 2, discard 1</legend>
         <div class="cards">${p.hand.map((d) => `<label class="domain"><input type="checkbox" name="d" value="${esc(d)}" ${p.domains.includes(d) ? 'checked' : ''}><span class="sigil" aria-hidden="true">${DOMAIN_INFO[d]?.[0] || '✦'}</span><span class="dname">${esc(d)}</span><span class="dline">${esc(DOMAIN_INFO[d]?.[1] || '')}</span></label>`).join('')}</div>
@@ -137,7 +147,7 @@ function renderMaps() {
   const nat = G.heldNatural(g);
   const prev = (seed) => (ui.previews[seed] ||= G.previewWorld(g, seed));
   app.innerHTML = `<section class="card">
-    <h2>The pantheon is formed</h2>
+    <h1 class="screen">The pantheon is formed</h1>
     <p>${g.players.map((p) => `${chip(p)} <strong>${esc(p.godName)}</strong> (${esc(p.name)})`).join(' · ')}</p>
     <h3>Unclaimed domains shape the world</h3>
     <ul class="unclaimed">${g.unclaimed.map((d) => `<li><strong>${esc(d)}</strong>${UNCLAIMED_EFFECTS[d] ? `: ${esc(UNCLAIMED_EFFECTS[d])}` : ': an empty throne any god may claim.'}</li>`).join('')}</ul>
@@ -145,8 +155,8 @@ function renderMaps() {
     <h3>Choose a world</h3>
     <p>${picker ? `${esc(picker.name)} holds Nature and picks the map.` : 'No one holds Nature: vote, then click the winner.'}
       ${nat.length ? ` Held natural domains (${nat.map(esc).join(', ')}) have pushed the terrain.` : ''}</p>
-    <div class="maps">${g.mapSeeds.map((s, k) => `<figure><button class="mapbtn" data-seed="${esc(s)}" aria-label="Choose world ${k + 1}, seed ${esc(s)}">${renderMap(prev(s))}</button>
-      <figcaption>World ${k + 1} · seed ${esc(s)}</figcaption></figure>`).join('')}</div>
+    <div class="maps">${g.mapSeeds.map((s, k) => `<figure><button class="mapbtn" data-seed="${esc(s)}" aria-labelledby="cap${k}">${renderMap(prev(s))}</button>
+      <figcaption id="cap${k}">Choose world ${k + 1} · seed ${esc(s)}</figcaption></figure>`).join('')}</div>
     <p class="row"><button id="reroll">Roll 3 new worlds</button>
       <label>Or replay a seed <input id="seed" maxlength="40"></label><button id="useseed">Use seed</button></p>
   </section>`;
@@ -193,10 +203,10 @@ function renderPlay() {
   const marked = planning ? new Set(G.ordersFor(g, pid).map((o) => o.hex)) : new Set();
   const era = G.era(g);
   app.innerHTML = `<div class="game">
-    <main class="mapcol">${mapPanel({ marked })}
-      ${planning ? '' : `<div class="below">${scoreboard()}${chronicle()}</div>`}</main>
+    <section class="mapcol" aria-label="World map">${mapPanel({ marked })}
+      ${planning ? '' : `<div class="below">${scoreboard()}${chronicle()}</div>`}</section>
     <aside class="side">
-      <header class="card tight roundbar"><div><strong>Round ${g.round} of ${g.rounds}</strong> · Years ${G.years(g.round)} · ${era[0].toUpperCase() + era.slice(1)} era
+      <header class="card tight roundbar"><h1 class="sr-only">Godstein, round ${g.round}</h1><div><strong>Round ${g.round} of ${g.rounds}</strong> · Years ${G.years(g.round)} · ${era[0].toUpperCase() + era.slice(1)} era
         <span id="timer" class="timer" aria-live="off"></span></div>${phaseTracker()}</header>
       <section class="card phase" id="phase">${phasePanel()}</section>
       <section class="card tight" id="hexinfo" aria-live="polite">${ui.selected === null ? '<p class="hint">Select a hex to see what is there.</p>' : `<p>${esc(describeHex(g.world, ui.selected, { players: g.players, states: g.states }))}</p>`}</section>
@@ -287,8 +297,9 @@ function bindPhase() {
     render();
   };
   document.getElementById('starttimer')?.addEventListener('click', () => startTimer(g.diplomacyMin));
-  for (const b of app.querySelectorAll('[data-roll]')) b.onclick = () => { G.rollOff(g, g.clashes[+b.dataset.roll]); render(); };
-  for (const b of app.querySelectorAll('[data-win]')) b.onclick = () => { const [k, w] = b.dataset.win.split(':'); g.clashes[+k].winner = w === 'all' ? 'all' : +w; render(); };
+  const settled = (c) => say(`${hexLabel(g.world, c.hex)}: ${c.rolls ? `rolls ${c.rolls.map((r) => `${G.godName(g, r.p)} ${r.roll}`).join(', ')}. ` : ''}${c.winner === 'all' ? 'All orders stand' : `${G.godName(g, c.winner)} prevails`}.`);
+  for (const b of app.querySelectorAll('[data-roll]')) b.onclick = () => { const c = g.clashes[+b.dataset.roll]; G.rollOff(g, c); render(); settled(c); };
+  for (const b of app.querySelectorAll('[data-win]')) b.onclick = () => { const [k, w] = b.dataset.win.split(':'); g.clashes[+k].winner = w === 'all' ? 'all' : +w; render(); settled(g.clashes[+k]); };
   for (const b of app.querySelectorAll('[data-del]')) b.onclick = () => { G.ordersFor(g, g.planIndex).splice(+b.dataset.del, 1); render(); };
   const form = document.getElementById('order');
   if (!form) return;
@@ -311,6 +322,7 @@ function bindPhase() {
     const err = G.addOrder(g, g.planIndex, t, ui.selected, detail);
     if (err) { document.getElementById('err').textContent = err; return; }
     render();
+    say(`Order added: ${ACTIONS[t].name} at ${hexLabel(g.world, ui.selected)}.`);
   };
 }
 
@@ -349,9 +361,9 @@ function renderEnd() {
   stopTimer();
   const s = G.scores(g).sort((a, b) => b.power - a.power);
   app.innerHTML = `<div class="game">
-    <main class="mapcol">${mapPanel({ reveal: true })}</main>
+    <section class="mapcol" aria-label="World map">${mapPanel({ reveal: true })}</section>
     <aside class="side">
-      <section class="card"><h2>The Age of Gods is over</h2><p class="lead">${esc(g.winner?.text || '')}</p>
+      <section class="card"><h1 class="screen">The Age of Gods is over</h1><p class="lead">${esc(g.winner?.text || '')}</p>
       <table class="scores"><thead><tr><th scope="col">God</th><th scope="col">Power</th><th scope="col">Followers</th><th scope="col">Legacy</th><th scope="col">Domains</th></tr></thead><tbody>
       ${s.map((x) => { const p = g.players[x.id]; return `<tr><th scope="row">${chip(p)} ${esc(p.godName)}<br><span class="hint">${esc(p.name)}</span></th><td>${x.power}</td><td>${x.followers}</td><td>${x.artifacts + x.wonders + x.legends}</td><td>${p.domains.map(esc).join(' & ')}</td></tr>`; }).join('')}
       </tbody></table>
@@ -375,7 +387,7 @@ function startTimer(min) {
     const left = Math.max(0, Math.round((end - Date.now()) / 1000));
     el.textContent = left ? `⏱ ${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}` : '⏱ Time!';
     el.classList.toggle('out', !left);
-    if (!left) stopTimer();
+    if (!left) { stopTimer(); say('Time is up.'); }
   };
   ui.timer = setInterval(tick, 1000);
   setTimeout(tick, 0);

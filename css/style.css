@@ -1,7 +1,7 @@
 /* Illuminated codex: parchment pages, iron-gall ink, rubric red for actions, gilt for ornament.
    Fonts are system serifs (Palatino where present) so the game still works offline from disk. */
 :root {
-  --bg: #e4d5b4; --card: #f5ecd7; --card-2: #efe3c8; --line: #c8b183; --text: #2b1d0e; --muted: #67553d;
+  --bg: #e4d5b4; --card: #f5ecd7; --card-2: #efe3c8; --line: #c8b183; --text: #2b1d0e; --muted: #5c4a33; --ctrl: #7d6a48;
   --rubric: #8b2e1f; --rubric-dark: #6e2216; --gilt: #a8761a; --err: #a3261b; --sea: #5f8aa6;
   --serif: "Palatino Linotype", "Book Antiqua", Palatino, "URW Palladio L", "P052", Georgia, serif;
   --display: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
@@ -14,6 +14,8 @@ body {
   background: radial-gradient(ellipse at center, #efe3c6 0%, var(--bg) 60%, #d3bf96 100%) fixed;
 }
 h1, h2, h3 { font-family: var(--display); font-weight: 600; letter-spacing: .01em; }
+h1.screen { font-size: 1.35rem; text-align: left; font-variant: normal; letter-spacing: .01em; color: var(--rubric); margin: .1rem 0 .6rem; }
+h1.screen::first-letter { color: inherit; font-size: 1em; }
 h1 { font-size: 3rem; line-height: 1.1; margin: 0 0 .5rem; color: var(--text); text-align: center; font-variant: small-caps; letter-spacing: .06em; }
 h1::first-letter { color: var(--rubric); font-size: 1.25em; }
 h2 { font-size: 1.35rem; margin: .1rem 0 .6rem; color: var(--rubric); }
@@ -31,7 +33,7 @@ h3 { font-size: 1.05rem; margin: .1rem 0 .5rem; font-variant: small-caps; letter
 .error { color: var(--err); min-height: 1em; }
 label { display: block; margin: .5rem 0; }
 input, select, textarea {
-  font: inherit; color: inherit; background: #fbf6ea; border: 1px solid var(--line); border-radius: 3px; padding: .4rem .55rem; width: 100%;
+  font: inherit; color: inherit; background: #fbf6ea; border: 1px solid var(--ctrl); border-radius: 3px; padding: .4rem .55rem; width: 100%;
   transition: border-color .15s ease-out;
 }
 input:focus, select:focus, textarea:focus { border-color: var(--gilt); }
@@ -42,7 +44,7 @@ legend { font-variant: small-caps; letter-spacing: .05em; padding: 0 .4rem; }
 .row { display: flex; flex-wrap: wrap; gap: .5rem; align-items: end; }
 .row label { flex: 1 1 8rem; }
 button, .filebtn {
-  font: inherit; color: var(--text); background: var(--card-2); border: 1px solid var(--line); border-radius: 3px;
+  font: inherit; color: var(--text); background: var(--card-2); border: 1px solid var(--ctrl); border-radius: 3px;
   padding: .45rem .9rem; cursor: pointer; transition: background-color .15s ease-out, border-color .15s ease-out;
 }
 button:hover:not(:disabled), .filebtn:hover { border-color: var(--gilt); background: #f3e6c6; }
@@ -60,17 +62,17 @@ summary { cursor: pointer; }
 
 /* Pass-the-device curtain */
 .curtain { text-align: center; padding: 3.5rem 2rem; }
-.curtain h2 { font-size: 1.8rem; }
+.curtain h1.screen { text-align: center; } .curtain h1 { font-size: 1.8rem; }
 
 /* Domain draft: each card reads like a tarot plate. */
 .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); gap: .75rem; }
 .domain {
   display: grid; justify-items: center; gap: .25rem; margin: 0; padding: 1rem .75rem 1.1rem; text-align: center; cursor: pointer;
-  background: linear-gradient(#fbf5e6, #efe2c3); border: 1px solid var(--line); border-radius: 6px; box-shadow: 0 0 0 3px var(--card), 0 0 0 4px var(--line);
+  background: linear-gradient(#fbf5e6, #efe2c3); border: 1px solid var(--ctrl); border-radius: 6px; box-shadow: 0 0 0 3px var(--card), 0 0 0 4px var(--line);
   transition: box-shadow .15s ease-out, transform .15s ease-out;
 }
 .domain:hover { transform: translateY(-2px); }
-.domain:has(input:checked) { box-shadow: 0 0 0 3px var(--card), 0 0 0 5px var(--gilt), 0 6px 14px rgba(120, 80, 10, .25); background: linear-gradient(#fdf6df, #f0dca6); }
+.domain:has(input:checked) { border-color: var(--rubric); box-shadow: 0 0 0 3px var(--card), 0 0 0 5px var(--gilt), 0 6px 14px rgba(120, 80, 10, .25); background: linear-gradient(#fdf6df, #f0dca6); }
 .domain:has(input:focus-visible) { outline: 3px solid #1d5fa8; outline-offset: 6px; }
 .domain input { margin: 0; }
 .sigil { font-size: 2rem; line-height: 1.2; color: var(--rubric); }
