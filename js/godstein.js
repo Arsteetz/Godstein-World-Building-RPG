@@ -86,7 +86,7 @@ const UNCLAIMED_EFFECTS = {
   Commerce: 'There is no trade: pacts and markets earn no Divine Power.',
   Forge: 'Crafting is hard: making an artifact costs 1 extra action.',
   Arcana: 'Magic is wild: from round 2, each artifact has a 1 in 6 chance to fall dormant each round (at most one per god).',
-  Peace: 'Every other round (even rounds) starts with a border clash: two gods\' nearest settlements skirmish, and the loser loses a wall.',
+  Peace: 'Every other round (even rounds) starts with a border clash: two gods\' nearest settlements skirmish, and the loser loses a wall (or 1 Divine Power to the winner, if it has none).',
   War: 'Conflicts drag on: attacks need 2 actions to take a hex.',
   Infernal: 'The pit is unguarded: every planar rift spews a demon horde beside it each round.',
   Spirit: 'Souls wander without a shepherd: landmarks earn no Divine Power.',
