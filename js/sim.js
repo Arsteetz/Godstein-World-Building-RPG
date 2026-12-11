@@ -17,17 +17,43 @@ export function setupGame({ gods, rounds, seed }) {
   return g;
 }
 
-// Plays one game to the end. Returns the finished game and the orders the gods gave, by action.
-export function runGame(opts) {
+// Watchdog limits. A round takes about 4 steps (event, diplomacy, planning, execution, results), so 40 steps
+// without a new round means the game is going in circles. Wall time is a backstop for a game that is only crawling.
+export const STALL_STEPS = 40;
+export const MAX_MS = 120000;
+
+// Starts a game to be played a step at a time with stepGame, so a page can show progress between steps.
+export function startGame(opts) {
   const t0 = performance.now();
   const g = setupGame(opts);
-  const orders = {};
-  while (g.stage === 'play') {
-    if (g.phase === 'execution') for (const o of Object.values(g.orders).flat()) orders[o.type] = (orders[o.type] || 0) + 1;
-    if (!g.rounds && g.round >= ENDLESS_CAP && g.phase === 'results') { G.endAge(g); break; }
-    AI.advance(g);
-  }
-  return { g, orders, seed: opts.seed, ms: performance.now() - t0 };
+  return { g, orders: {}, seed: opts.seed, ms: performance.now() - t0, steps: 0, roundAt: 0, stuck: null };
+}
+
+// Where a game is, in one line: round, phase, and the god planning if any.
+export const where = (g) => `round ${g.round}, ${g.phase}${g.phase === 'planning' && g.players[g.planIndex] ? ` (${g.players[g.planIndex].godName})` : ''}`;
+
+// Plays one phase. Returns true while the game goes on. The watchdog stops a game that stalls or runs too long and
+// keeps its seed, where it was and its last log lines in run.stuck, so it can be replayed with Watch.
+export function stepGame(run) {
+  const { g } = run, t0 = performance.now();
+  if (g.phase === 'execution') for (const o of Object.values(g.orders).flat()) run.orders[o.type] = (run.orders[o.type] || 0) + 1;
+  const round = g.round;
+  if (!g.rounds && g.round >= ENDLESS_CAP && g.phase === 'results') G.endAge(g);
+  else AI.advance(g);
+  run.ms += performance.now() - t0;
+  run.steps++;
+  if (g.round !== round) run.roundAt = run.steps;
+  if (g.stage !== 'play') return false;
+  const why = run.steps - run.roundAt > STALL_STEPS ? `no new round in ${STALL_STEPS} steps` : run.ms > MAX_MS ? `ran over ${secs(MAX_MS)}` : '';
+  if (why) run.stuck = { why, where: where(g), last: g.log.slice(-12).map((e) => e.text) };
+  return !why;
+}
+
+// Plays one game to the end. Returns the finished game and the orders the gods gave, by action.
+export function runGame(opts) {
+  const run = startGame(opts);
+  while (stepGame(run));
+  return run;
 }
 
 // Log lines where an order or event did nothing, grouped so the same kind of dud is counted together.
@@ -65,8 +91,9 @@ const sorted = (obj) => Object.entries(obj).sort((a, b) => b[1] - a[1]);
 // Totals across games: who wins, what gets used, and what fizzles.
 export function summarize(runs) {
   const s = { games: runs.length, rounds: 0, paths: {}, domains: {}, actions: {}, events: {}, legends: {}, legendDeeds: {}, artifacts: {}, mortal: {}, races: {}, ms: 0,
-    wonders: 0, evilsWoken: 0, evilsSealed: 0, thrones: {}, pretenders: { rose: 0, slain: 0, ascended: 0 }, duds: {}, games_: [] };
-  for (const { g, orders, seed, ms = 0 } of runs) {
+    wonders: 0, evilsWoken: 0, evilsSealed: 0, thrones: {}, pretenders: { rose: 0, slain: 0, ascended: 0 }, duds: {}, games_: [], stuck: [] };
+  for (const { g, orders, seed, ms = 0, stuck } of runs) {
+    if (stuck) s.stuck.push({ seed, ...stuck });
     const sc = G.scores(g);
     s.rounds += g.round;
     s.ms += ms;
@@ -106,7 +133,7 @@ export function summarize(runs) {
       for (const [label, re] of DUDS) if (re.test(t)) count(s.duds, label);
     }
     const w = g.winner && g.players[g.winner.id];
-    s.games_.push({ seed, rounds: g.round, ms, winner: w ? w.godName : 'nobody', domains: w ? w.domains : [], power: w ? sc[w.id].power : 0, path: g.winner?.path || '' });
+    s.games_.push({ seed, rounds: g.round, ms, winner: stuck ? 'stopped' : w ? w.godName : 'nobody', domains: w ? w.domains : [], power: w ? sc[w.id].power : 0, path: g.winner?.path || '', stuck: stuck?.why || '' });
   }
   return s;
 }
@@ -136,6 +163,8 @@ export function summaryMarkdown(s, opts) {
     `- Peoples on their own: ${MORTAL.map(([k]) => `${k.toLowerCase()} ${s.mortal[k] || 0}`).join(', ')}.`,
     `- Thrones claimed: ${sorted(s.thrones).map(([k, n]) => `${k} ${n}`).join(', ') || 'none'}. Would-be gods: ${s.pretenders.rose} rose, ${s.pretenders.slain} slain, ${s.pretenders.ascended} ascended.`, '',
     '## Orders and events that did nothing', '', ...sorted(s.duds).map(([k, n]) => `- ${k}: ${n}`), '',
+    ...(s.stuck.length ? ['## Stopped by the watchdog', '', 'Replay one with its seed (Watch in the report) to see where it goes wrong.', '',
+      ...s.stuck.flatMap((x) => [`### Seed ${x.seed}: ${x.why}, at ${x.where}`, '', ...x.last.map((t) => `- ${t}`), '']), ''] : []),
     '## Games', '', '| Seed | Rounds | Run time | Winner | Domains | Power | Path |', '| --- | --- | --- | --- | --- | --- | --- |',
     ...s.games_.map((x) => `| ${x.seed} | ${x.rounds} | ${secs(x.ms)} | ${x.winner} | ${x.domains.join(', ')} | ${x.power} | ${x.path} |`), ''];
   return L.join('\n');
