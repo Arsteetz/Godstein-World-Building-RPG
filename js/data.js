@@ -241,6 +241,25 @@ export const PRAYERS = {
   sign: { name: 'A sign', when: 'Nothing else troubles them', answer: 'Raise a landmark or a legend anywhere' },
 };
 
+// Lesser powers (PD section 7): neutral beings that every god can court. 1 for every 3 gods; the patron (most favour, 3+) gets the boon.
+export const POWER_FAVOR = { max: 5, patron: 3, power: 2 };
+export const LESSER_POWERS = {
+  river: { name: 'River spirit', title: 'the River Mother', site: 'A river source or lake shore', domains: ['Moon', 'Life', 'Nature'],
+    boon: 'Its patron\'s river settlements within 4 hexes get +1 defense.' },
+  titan: { name: 'Mountain titan', title: 'the Old Titan', site: 'Mountains', domains: ['Earth', 'Forge', 'Frost'],
+    boon: 'Its patron\'s Fortify orders within 3 hexes add 1 more wall.' },
+  fey: { name: 'Forest court', title: 'the Court of Thorns', site: 'Deep forest', domains: ['Nature', 'Trickery', 'Twilight'],
+    boon: 'Each round, on a 4+, it wins an independent settlement within 3 hexes over to its patron, or else a free tribe there.' },
+  sea: { name: 'Sea king', title: 'the Sea King', site: 'A coast', domains: ['Tempest', 'Travel', 'Commerce'],
+    boon: 'Storms spare its patron\'s settlements, and its patron gets +1 to attacks on coastal settlements.' },
+  dragon: { name: 'Dragon lord', title: 'the Ember Wyrm', site: 'Beside a volcano, or a peak', domains: ['Draconic', 'Flame', 'Arcana'],
+    boon: 'Its patron\'s settlements within 3 hexes that hold an artifact get +1 defense.' },
+  trickster: { name: 'Trickster spirit', title: 'the Crossroads Trickster', site: 'A river crossing', domains: ['Trickery', 'Chaos', 'Psychic'],
+    boon: 'Its patron gets +2 on clash roll-offs.' },
+  ancestors: { name: 'Ancestor host', title: 'the Ancestor Host', site: 'Beside ruins', domains: ['Grave', 'Death', 'Spirit'],
+    boon: 'Its patron\'s dead legends are worth 1 more Divine Power each.' },
+};
+
 // Ways to win. Every path but Divine Power is an early win: claimed at the end of one round, won if it still holds at
 // the end of the next (game.js claimPaths). Faith, Wonders of the world and Apotheosis come with their systems.
 export const VICTORIES = {
@@ -397,6 +416,7 @@ export const ACTIONS = {
   attack: { name: 'Attack', help: 'Send armies at another god\'s settlement, a monster, a planar rift, a would-be god or an awakened evil. Stack attacks for strength; other gods\' attacks on the same evil add up.' },
   shape: { name: 'Shape terrain', help: 'Change a land hex\'s biome or relief.' },
   landmark: { name: 'Create a landmark', help: 'Raise a named landmark in a hex (1 Divine Power).' },
+  court: { target: 'power', near: 3, name: 'Court a power', help: 'Win the favour of a lesser power within 3 hexes of your settlements (+1 favour, up to 5). The god with the most favour, 3 or more, is its patron: 2 Divine Power and its boon every round.' },
   state: { name: 'Found a state', help: 'Unite 3 or more of your settlements within reach of each other into a state with a border; this hex is its capital.' },
   artifact: { name: 'Make an artifact', help: 'Craft an artifact with one effect in one of your settlements.' },
   legend: { name: 'Raise a legend', help: 'A hero (fights evils and monsters), builder (walls and new towns), prophet (wins tribes, +1 power a round), archmage (wards its home, reveals secrets, founds a magic school) or tyrant (+2 to nearby attacks, conquers, may rebel), sage (wards its home, reveals secrets, +1 power a round), merchant prince (+1 power a round, +2 with a pact) or explorer (reveals far, founds a far town) rises among your people for 3 rounds.' },

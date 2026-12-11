@@ -2,7 +2,7 @@
 // target order (goal, favored terrain, nearest), diplomacy stances, honesty rolls and the anti-runaway rule. No DOM here.
 import { makeRng } from './rng.js';
 import * as G from './game.js';
-import { RELIC_TYPES, AI_STRATEGY, FRIENDLY_PAIRS, RIVAL_PAIRS, PACT_KEEPERS, PACT_BREAKERS, AI_GOD_NAMES, AI_EPITHETS, ALIGNMENTS, BIOMES, ACTIONS,
+import { RELIC_TYPES, LESSER_POWERS, AI_STRATEGY, FRIENDLY_PAIRS, RIVAL_PAIRS, PACT_KEEPERS, PACT_BREAKERS, AI_GOD_NAMES, AI_EPITHETS, ALIGNMENTS, BIOMES, ACTIONS,
   DOMAIN_POWERS, RACES, PEOPLE_TRAITS, ARTIFACT_EFFECTS, PEOPLE_TRAIT_COUNT, MAX_DOMAINS, maxBuildings, choicesFor } from './data.js';
 import { neighbors, distance, isLand } from './world.js';
 
@@ -251,6 +251,9 @@ const INTENTS = {
       goal: (c) => best(c)[1] - (c.settlement.buildings || []).length * 2, detail: (c) => best(c)[0] };
   },
   attackMonster: (x) => attack(x, x.own.length ? x.w.cells.filter((c) => G.isBeast(c) && x.dist(c.i) <= 6) : []),
+  // Courts the nearest lesser power, most of all one whose kind suits its domains or that it is close to winning.
+  court: (x) => ({ type: 'court', cands: G.powers(x.g).filter((c) => x.own.some((o) => distance(x.w, o.i, c.i) <= 3)),
+    goal: (c) => (LESSER_POWERS[c.feature.kind].domains.some((d) => x.p.domains.includes(d)) ? 3 : 0) + (c.feature.favor[x.pid] || 0) - (c.feature.favor[x.pid] >= 5 ? 9 : 0) }),
   // Answers its peoples' prayer (peace is answered in diplomacy instead).
   prayer: (x) => {
     const pr = x.p.prayer?.round === x.g.round ? x.p.prayer : null;
@@ -412,6 +415,8 @@ export function planTurn(g, pid) {
   tryIntent(x, 'stampCult');
   // Two times in three, it answers its peoples' prayer.
   if (rng.die(3) > 1) tryIntent(x, 'prayer');
+  // Peace, Spirit and Order gods court lesser powers every round; the rest now and then.
+  if (p.domains.some((d) => ['Peace', 'Spirit', 'Order'].includes(d)) || rng.die(3) === 1) tryIntent(x, 'court');
   if (rng.die(2) === 1) tryIntent(x, 'callCult');
   if (g.round >= 2 && rng.die(4) === 1) tryIntent(x, 'inspire');
   if (g.round >= 2 && x.own.length >= 2 && !g.legends.some((l) => l.alive && l.god === pid && !l.unbidden) && rng.die(6) <= 2) tryIntent(x, 'legend');

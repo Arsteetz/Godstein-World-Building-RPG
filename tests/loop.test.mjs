@@ -43,6 +43,7 @@ test('a razed home carries the signature artifact to the god\'s nearest settleme
   const relic = g.artifacts.find((x) => x.god === 0);
   assert.equal(relic.hex, a.i);
   a.feature = null;
+  a.settlement.fort = 0; // a deed may have walled it
   ring(g, a).find((c) => isLand(c) && !c.settlement).feature = { type: 'evil', name: 'the Worm', awake: true, threat: 3 };
   resolve(g);
   assert.equal(a.settlement, null, 'the home falls');
