@@ -28,42 +28,6 @@ This is the **first playable version**. It runs in one browser: play **solo** ag
 
 ---
 
-## How to play it (no command line needed)
-
-The repository stays private, and the game runs straight from your own computer. No website or internet connection is needed.
-
-### 1. Download the game
-
-1. Open the repository on github.com, signed in.
-2. Click the green **Code** button, then **Download ZIP**.
-3. Find the ZIP in your Downloads folder and unzip it. On Windows, right-click it and pick **Extract All**. On a Mac, double-click it.
-
-### 2. Start it
-
-1. Open the unzipped folder (it's called something like `Godstein-World-Building-RPG-main`).
-2. Double-click **index.html**. It opens in your web browser and shows the Godstein start screen.
-3. If it opens in another program instead, right-click **index.html**, choose **Open with**, and pick Chrome, Edge, Firefox or Safari.
-
-The game saves itself in that browser as you play. If you move or rename the folder, that browser may not find the save. Click **Save game file** at a break to keep a copy, and use **Load a saved game file** on the start screen to pick it up again on any computer.
-
-### 3. Playing solo
-
-On the start screen, keep **Mode** on "Solo", type your name, pick how many AI gods you face, and click **Start the domain draft**.
-
-### 4. Playing with your group
-
-Pick **Group** as the mode. Everyone plays on **one** device and passes it when the game says "Pass the device to …". A laptop or tablet on the table works well. To play on another computer, copy the folder over (a USB stick or a shared drive works).
-
-### 5. Getting updates
-
-When a new pull request is merged, download the ZIP again (step 1) and use the new folder. Save your game to a file first if one is in progress, then load it in the new version.
-
-### If you later want a private link
-
-GitHub Pages can't make a private link: on personal accounts, Pages sites are public even with GitHub Pro. If you want a link only your group can open, a host with a sign-in gate (for example Cloudflare Pages with Cloudflare Access) can serve this same folder. Ask when you want it.
-
----
-
 ## For developers
 
 Plain HTML, CSS and JavaScript modules. No build step and no dependencies.
