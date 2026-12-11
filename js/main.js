@@ -64,8 +64,8 @@ function renderLobby() {
       <label>Mode <select id="mode"><option value="solo" ${solo ? 'selected' : ''}>Solo: you against AI gods</option><option value="group" ${mode === 'group' ? 'selected' : ''}>Group: pass one device around</option><option value="ai" ${aiOnly ? 'selected' : ''}>AI Player Mode: run test games</option></select></label>
       ${aiOnly ? `<p class="hint">Only AI gods play. Run many games at once, then see who wins, what gets used and what does nothing, so you can spot rules to change.</p>
         <div class="row"><label>AI gods <select name="gods">${[3, 4, 5, 6].map((k) => `<option ${k === 4 ? 'selected' : ''}>${k}</option>`).join('')}</select></label>
-        <label>Games <select name="games">${[1, 5, 10, 20, 50, 100].map((k) => `<option ${k === 20 ? 'selected' : ''}>${k}</option>`).join('')}</select></label>
-        <label>Rounds <select name="rounds">${[8, 9, 10].map((k) => `<option>${k}</option>`).join('')}<option value="0">No limit (endless)</option></select></label></div>
+        <label>Games <input name="games" type="number" min="1" max="500" value="20" required></label>
+        <label>Rounds (0 = endless) <input name="rounds" type="number" min="0" max="60" value="8" required></label></div>
         <label>Seed (optional: the same seed replays the same games) <input name="seed" maxlength="40" autocomplete="off"></label>
         <button class="primary">Run the games</button>`
       : solo ? `<div class="row"><label>Your name <input name="p0" required maxlength="24" value="${esc(app.dataset.p0 || '')}" autocomplete="off"></label>
