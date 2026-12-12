@@ -4575,12 +4575,12 @@ const letterOf = (players, god) => (god === null || god === undefined ? '·' : (
 
 // opts: { players, states, artifacts, legends, reveal, selected, cursor, marked:Set, event }
 function renderMap(world, opts = {}) {
-  const { players = [], reveal = false, selected = null, cursor = null, marked = new Set(), event = null, states = [], artifacts = [], legends = [] } = opts;
+  const { players = [], reveal = false, selected = null, cursor = null, marked = new Set(), dim = null, event = null, states = [], artifacts = [], legends = [] } = opts;
   const relicAt = new Set(artifacts.filter((a) => a.hex !== null && !a.lost).map((a) => a.hex));
   const legendAt = new Map(legends.filter((l) => l.alive).map((l) => [l.hex, l.god]));
   const vw = HW * (world.w + 0.5), vh = 1.5 * S * (world.h - 1) + 2 * S;
   const godColor = (id) => (id === null || id === undefined ? NOGOD : players[id]?.color || NOGOD);
-  const base = [], wash = [], lines = [], borders = [], relief = [], tops = [], marks = [];
+  const base = [], wash = [], lines = [], borders = [], relief = [], tops = [], marks = [], shade = [];
   for (const c of world.cells) {
     const p = center(c), [x, y] = p;
     const owner = c.state !== null && c.state !== undefined ? states[c.state]?.god : undefined;
@@ -4610,13 +4610,14 @@ function renderMap(world, opts = {}) {
     if (c.landmark) tops.push(MARK.landmark(x - 5, y + 4.5));
     if (relicAt.has(c.i)) tops.push(MARK.relic(x + 5, y + 4.5));
     if (legendAt.has(c.i)) tops.push(MARK.legend(x - 5, y - 4.5, godColor(legendAt.get(c.i))));
+    if (dim?.has(c.i)) shade.push(`<polygon points="${poly(p)}" />`);
     if (marked.has(c.i)) marks.push(`<polygon points="${poly(p, 0.92)}" fill="none" stroke="#8b2e1f" stroke-width="1.5" stroke-dasharray="2 1.5" />`);
   }
   // Black halo under each ring so one of the two colours reaches 3:1 on every biome.
   const ring = (i, cls) => { if (i === null || i === undefined) return ''; const pts = poly(center(world.cells[i]), 1); return `<polygon class="halo" points="${pts}" /><polygon class="${cls}" points="${pts}" />`; };
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${vw.toFixed(1)} ${vh.toFixed(1)}" class="map" aria-hidden="true">
 <style>${MAP_CSS}</style>
-<g>${base.join('')}</g><g class="wash">${wash.join('')}</g><g>${lines.join('')}</g><g class="borders">${borders.join('')}</g><g>${relief.join('')}</g><g>${marks.join('')}</g><g>${tops.join('')}</g>
+<g>${base.join('')}</g><g class="wash">${wash.join('')}</g><g>${lines.join('')}</g><g class="borders">${borders.join('')}</g><g>${relief.join('')}</g><g class="shade">${shade.join('')}</g><g>${marks.join('')}</g><g>${tops.join('')}</g>
 ${ring(event, 'evt')}${ring(cursor, 'cur')}${ring(selected, 'sel')}
 </svg>`;
 }
@@ -4627,7 +4628,7 @@ const MAP_CSS = `.map polygon[data-i]{stroke:rgba(60,40,20,.22);stroke-width:.5}
 .map .ley{stroke:#7d4ab0;stroke-width:.9;stroke-dasharray:1.2 1.6;stroke-linecap:round;opacity:.85}
 .map .wash{opacity:.32}.map .borders path{stroke-width:1.4;stroke-linecap:round;fill:none}
 .map .sel{fill:none;stroke:#fff;stroke-width:2}.map .cur{fill:none;stroke:#fff;stroke-width:1.2;stroke-dasharray:2 2}.map .evt{fill:none;stroke:#a3261b;stroke-width:1.6}
-.map .halo{fill:none;stroke:#000;stroke-width:3.2}
+.map .halo{fill:none;stroke:#000;stroke-width:3.2}.map .shade{fill:#1b1208;opacity:.45}
 .map g+g *,.map .halo,.map .sel,.map .cur,.map .evt{pointer-events:none}`;
 
 // A small SVG of one marker, for the map key and the hex card. It borrows the map's <style>, so use it on a page that shows the map.
@@ -5529,10 +5530,21 @@ function renderMaps() {
 
 function mapPanel(opts = {}) {
   return `<div class="mapwrap" tabindex="0" id="map" role="application" aria-label="World map. Arrow keys move, Enter selects a hex." aria-describedby="hexinfo">
-    <div style="width:${ui.zoom}%">${renderMap(g.world, { ...hexOpts(), selected: ui.selected, cursor: ui.cursor, event: g.phase === 'event' ? g.event?.hex : null, ...opts })}</div></div>
+    <div style="width:${ui.zoom}%">${renderMap(g.world, { ...hexOpts(), selected: ui.selected, cursor: ui.cursor, event: g.phase === 'event' ? g.event?.hex : null, dim: aimDim(), ...opts })}</div></div>
     <div class="maptools"><label>Zoom <input type="range" id="zoom" min="100" max="300" step="25" value="${ui.zoom}"></label>
     <details class="legend" id="mapkey" ${ui.keyClosed ? '' : 'open'}><summary>Map key</summary><div class="keygrid">${MAP_KEY.map((g) => `<table class="keytable"><caption>${esc(g.group)}</caption><thead><tr><th scope="col">Symbol</th><th scope="col">Meaning</th></tr></thead><tbody>${g.items.map((k) => `<tr><td>${k.svg}</td><th scope="row">${esc(k.label)}${k.note ? `<span class="hint">${esc(k.note)}</span>` : ''}</th></tr>`).join('')}</tbody></table>`).join('')}</div></details></div>
     <div class="hextip card tight" id="hextip" hidden></div>`;
+}
+
+// Planning: the action the player is aiming (picked in "Show where I can" or the order form). The map shades every
+// hex it can't target, and the hex card says why, so the rules show before a click.
+const aiming = () => g.phase === 'planning' && ACTIONS[ui.action] ? ui.action : null;
+const aimWhy = (i) => (aiming() ? G.checkOrder(g, g.planIndex, ui.action, i) || (locked(g, ui.action, !!ACTIONS[ui.action].domain) ? LOCKED : null) : null);
+const aimText = (i) => { if (!aiming() || i === null) return ''; const why = aimWhy(i); return `${ACTIONS[ui.action].name}: ${why ? `not here. ${why}` : 'you can do it here.'}`; };
+const aimDim = () => (aiming() ? new Set(g.world.cells.filter((c) => aimWhy(c.i)).map((c) => c.i)) : null);
+const planMarks = () => new Set(g.phase === 'planning' ? G.ordersFor(g, g.planIndex).map((o) => o.hex) : []);
+function drawMap() {
+  document.getElementById('map').firstElementChild.innerHTML = renderMap(g.world, { ...hexOpts(), selected: ui.selected, cursor: ui.cursor, marked: planMarks(), event: g.phase === 'event' ? g.event?.hex : null, dim: aimDim() });
 }
 
 const hexOpts = () => ({ players: g.players, states: g.states, artifacts: g.artifacts, legends: g.legends, reveal: g.stage === 'end' });
@@ -5540,7 +5552,8 @@ const hexOpts = () => ({ players: g.players, states: g.states, artifacts: g.arti
 // What is on a hex, as a card: title, terrain line, then one row per thing with the same marker the map draws.
 function hexCard(i) {
   const f = hexFacts(g.world, i, hexOpts());
-  return `<div class="hexhead">${f.biome}<div><strong>${esc(f.title)}</strong><div class="hint">${esc(f.sub)}</div></div></div>
+  const aim = aimText(i);
+  return `${aim ? `<p class="aimline${aimWhy(i) ? ' no' : ''}">${esc(aim)}</p>` : ''}<div class="hexhead">${f.biome}<div><strong>${esc(f.title)}</strong><div class="hint">${esc(f.sub)}</div></div></div>
     ${f.note ? `<p class="hexnote">${esc(f.note)}</p>` : ''}
     ${f.rows.length ? `<ul class="hexrows">${f.rows.map((r) => `<li>${r.svg || '<span class="sw"></span>'}<span><strong>${esc(r.head)}</strong>${r.text ? ` <span class="hint">${esc(r.text)}</span>` : ''}</span></li>`).join('')}</ul>` : '<p class="hint">Nothing has been built or found here yet.</p>'}`;
 }
@@ -5560,7 +5573,7 @@ function bindMap(onSelect) {
       e.preventDefault();
       const nc = Math.min(w.w - 1, Math.max(0, c + mv[0])), nr = Math.min(w.h - 1, Math.max(0, r + mv[1]));
       ui.cursor = nr * w.w + nc;
-      live.textContent = describeHex(w, ui.cursor, hexOpts());
+      live.textContent = `${describeHex(w, ui.cursor, hexOpts())} ${aimText(ui.cursor)}`;
       onSelect(true);
     } else if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); ui.selected = i; onSelect(); }
   };
@@ -5618,10 +5631,9 @@ function renderPlay() {
   const planning = g.phase === 'planning';
   const pid = g.planIndex;
   if (planning && ui.curtain) return curtain(g.players[pid].name, 'Plan your orders in secret.', () => { if (!g.skipTimers) startTimer(g.planningMin); render(); });
-  const marked = planning ? new Set(G.ordersFor(g, pid).map((o) => o.hex)) : new Set();
   const era = G.era(g);
   app.innerHTML = `<div class="game">
-    <section class="mapcol" aria-label="World map">${mapPanel({ marked })}
+    <section class="mapcol" aria-label="World map">${mapPanel({ marked: planMarks() })}
       ${planning ? '' : `<div class="below">${scoreboard()}${chronicle()}</div>`}</section>
     <aside class="side">
       <header class="card tight roundbar"><h1 class="sr-only">Godstein, round ${g.round}</h1><div><strong>Round ${g.round}${g.rounds ? ` of ${g.rounds}` : ' (endless)'}</strong> · Years ${G.years(g.round)} · ${era[0].toUpperCase() + era.slice(1)} era · ${G.fullMoon(g) ? '<span aria-hidden="true">●</span> Full moon' : '<span aria-hidden="true">○</span> New moon'}
@@ -5631,7 +5643,7 @@ function renderPlay() {
       ${menu(`<button id="newgame" class="ghost">${g.watch ? watchBack() : ui.confirmNew ? 'Really abandon this game?' : 'New game'}</button>`)}
     </aside></div>`;
   bindMap((cursorOnly) => {
-    if (cursorOnly) { document.getElementById('map').firstElementChild.innerHTML = renderMap(g.world, { ...hexOpts(), selected: ui.selected, cursor: ui.cursor, marked, event: g.phase === 'event' ? g.event?.hex : null }); document.getElementById('hexinfo').innerHTML = hexCard(ui.cursor); return; }
+    if (cursorOnly) { drawMap(); document.getElementById('hexinfo').innerHTML = hexCard(ui.cursor); return; }
     render();
     document.getElementById('map').focus();
   });
@@ -5712,6 +5724,7 @@ function picker(name, legend, items, id, want) {
 
 function planningPanel() {
   const pid = g.planIndex;
+  if (!G.actionsFor(g, pid).includes(ui.action)) ui.action = 'settle';
   const p = g.players[pid];
   const b = G.budget(g, pid);
   const orders = G.ordersFor(g, pid);
@@ -5731,6 +5744,8 @@ function planningPanel() {
     <p><strong>Actions ${b.actions}/${b.max}</strong>${b.max > G.MAX_ACTIONS ? ' (extra from saved time or an hourglass)' : ''} · Hexes ${b.hexes}/${G.maxHexes(g, pid)}</p>
     <ol class="orders">${orders.map((o, k) => `<li>${esc(ACTIONS[o.type].name)} at ${hexLabel(g.world, o.hex)}${o.detail ? `: ${esc(o.type === 'artifact' ? o.detail.replace(/^(\w+)\|/, (m, e) => `${ARTIFACT_EFFECTS[e]?.name || e}, `).replace(/\|(\w+)$/, (m, t) => ` (${RELIC_TYPES[t]?.name || t})`) : o.detail)}` : ''}${o.cost > 1 ? ` (${o.cost} actions)` : ''}${G.answers(g, pid, p.prayer?.round === g.round ? p.prayer : null, o) ? ' · <em>answers the prayer</em>' : ''}
       <button class="ghost" data-del="${k}" aria-label="Remove order ${k + 1}">✕</button></li>`).join('')}</ol>
+    <label class="aim">Show where I can <select id="aim">${G.actionsFor(g, pid).map((k) => `<option value="${k}" ${k === ui.action ? 'selected' : ''}>${esc(ACTIONS[k].name)}</option>`).join('')}</select></label>
+    <p class="hint">Shaded hexes can't take it. Point at one to see why.</p>
     ${sel === null ? '<p>Select a hex on the map to give an order there.</p>' : `
     <form id="order">
       <p>Order at <strong>${hexLabel(g.world, sel)}</strong></p>
@@ -5783,11 +5798,13 @@ function bindPhase() {
   for (const b of app.querySelectorAll('[data-win]')) b.onclick = () => { const [k, w] = b.dataset.win.split(':'); g.clashes[+k].winner = w === 'all' ? 'all' : +w; render(); settled(g.clashes[+k]); };
   for (const b of app.querySelectorAll('[data-show]')) b.onclick = () => { ui.selected = ui.cursor = +b.dataset.show; render(); centerOn(ui.selected); document.getElementById('map').focus(); };
   for (const b of app.querySelectorAll('[data-del]')) b.onclick = () => { G.ordersFor(g, g.planIndex).splice(+b.dataset.del, 1); render(); };
+  const aim = (t) => { ui.action = t; const a = document.getElementById('aim'); if (a) a.value = t; drawMap(); if (ui.selected !== null) document.getElementById('hexinfo').innerHTML = hexCard(ui.selected); };
+  const aimSel = document.getElementById('aim');
+  if (aimSel) aimSel.onchange = () => { aim(aimSel.value); say(`Showing where you can ${ACTIONS[aimSel.value].name.toLowerCase()}.`); };
   const form = document.getElementById('order');
   if (!form) return;
   const sync = () => {
     const t = new FormData(form).get('type') || '';
-    ui.action = t;
     document.getElementById('ohelp').textContent = ACTIONS[t]?.help || 'You have no actions left for this hex.';
     const pr = g.players[g.planIndex].prayer;
     const prays = t && pr?.round === g.round && G.answers(g, g.planIndex, pr, { type: t, hex: ui.selected, detail: t === 'inspire' ? new FormData(form).get('build') : '' });
@@ -5800,7 +5817,8 @@ function bindPhase() {
     document.getElementById('orite').hidden = t !== 'ascend';
     document.getElementById('odetail').hidden = !['settle', 'spawn', 'landmark', 'state', 'artifact', 'legend', 'raise', 'waystation', 'inter', 'custom'].includes(t);
   };
-  form.onchange = sync; sync();
+  form.onchange = (e) => { if (e.target.name === 'type') aim(e.target.value); sync(); };
+  sync();
   form.onsubmit = (e) => {
     e.preventDefault();
     const f = new FormData(form);
