@@ -8,7 +8,7 @@ import { hexLabel } from './world.js';
 import { toMarkdown, download } from './export.js';
 import { randomSeed } from './rng.js';
 import * as SIM from './sim.js';
-import { wikiHtml } from './wiki.js';
+import { wikiHtml, keywords, keywordParts } from './wiki.js';
 
 const KEY = 'godstein-save-v1';
 const app = document.getElementById('app');
@@ -43,7 +43,54 @@ function render() {
     const el = (was && document.getElementById(was)) || app.querySelector('#phase h2') || app.querySelector('h1, h2');
     if (el) { if (!el.matches('button, input, select, textarea, a[href], [tabindex]')) el.tabIndex = -1; el.focus(); }
   }
+  markKeywords(app);
   save();
+}
+
+// ---------- Keywords: game terms explain themselves on hover or focus; a click opens the wiki at them. ----------
+
+const NO_KW = 'a, button, select, option, input, textarea, label, svg, script, style, .kw, .map, .hextip, dialog, #mapkey';
+function markKeywords(root) {
+  const walk = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, { acceptNode: (n) => (n.nodeValue.trim().length > 3 && !n.parentElement.closest(NO_KW) ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT) });
+  const nodes = [];
+  const names = (g?.players || []).map((p) => p.godName).filter(Boolean);
+  while (walk.nextNode()) nodes.push(walk.currentNode);
+  for (const n of nodes) {
+    const parts = keywordParts(n.nodeValue, names);
+    if (parts.length === 1 && typeof parts[0] === 'string') continue;
+    const frag = document.createDocumentFragment();
+    for (const x of parts) {
+      if (typeof x === 'string') { frag.append(x); continue; }
+      const k = document.createElement('span');
+      k.className = 'kw'; k.tabIndex = 0; k.dataset.kw = x.kw; k.setAttribute('aria-describedby', 'kwtip'); k.textContent = x.kw;
+      frag.append(k);
+    }
+    n.replaceWith(frag);
+  }
+}
+
+function bindKeywords() {
+  const tip = document.createElement('div');
+  tip.id = 'kwtip'; tip.className = 'kwtip card tight'; tip.setAttribute('role', 'tooltip'); tip.hidden = true;
+  document.body.append(tip);
+  const show = (el) => {
+    const k = keywords().map.get(el.dataset.kw);
+    if (!k) return;
+    tip.innerHTML = `<strong>${esc(k.title)}</strong><br>${esc(k.text)} <span class="hint">Click for the wiki.</span>`;
+    tip.hidden = false;
+    const r = el.getBoundingClientRect();
+    const below = r.bottom + 8 + tip.offsetHeight <= window.innerHeight;
+    tip.style.left = `${Math.max(8, Math.min(r.left, window.innerWidth - tip.offsetWidth - 8))}px`;
+    tip.style.top = `${below ? r.bottom + 6 : Math.max(8, r.top - 6 - tip.offsetHeight)}px`;
+  };
+  const hide = () => { tip.hidden = true; };
+  // Any pointer move off a term hides the tip, even when a re-render removed the term under it.
+  for (const ev of ['mouseover', 'focusin']) document.addEventListener(ev, (e) => { const el = e.target.closest?.('.kw'); if (el) show(el); else if (ev === 'mouseover') hide(); });
+  for (const ev of ['mouseout', 'focusout']) document.addEventListener(ev, (e) => { if (e.target.closest?.('.kw')) hide(); });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') hide(); });
+  const open = (el) => { hide(); const q = document.getElementById('wikiq'); document.getElementById('wikiopen').click(); q.value = el.dataset.kw; q.dispatchEvent(new Event('input')); };
+  document.addEventListener('click', (e) => { const el = e.target.closest?.('.kw'); if (el) open(el); });
+  document.addEventListener('keydown', (e) => { const el = e.target.closest?.('.kw'); if (el && e.key === 'Enter') open(el); });
 }
 
 // ---------- Lobby ----------
@@ -740,4 +787,5 @@ function bindWiki() {
 }
 
 bindWiki();
+bindKeywords();
 render();

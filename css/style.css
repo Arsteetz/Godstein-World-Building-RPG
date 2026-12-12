@@ -195,3 +195,9 @@ body { padding-bottom: 3.5rem; }
 .wikientry dt { font-variant: small-caps; letter-spacing: .04em; color: var(--muted); font-weight: 600; }
 .wikientry dd { margin: 0; }
 @media (max-width: 700px) { .wikicontent { grid-template-columns: 1fr; grid-template-rows: auto minmax(0, 1fr); } .wikitoc { display: flex; flex-wrap: wrap; gap: 0 1rem; border: 0; border-bottom: 1px solid var(--line); max-height: 7.5rem; padding: .5rem 1rem; } .wikientry dl { grid-template-columns: 1fr; } }
+
+/* Keywords: game terms in the text explain themselves on hover or focus. */
+.kw { text-decoration: underline dotted var(--gilt); text-underline-offset: .18em; cursor: help; }
+.kw:hover, .kw:focus-visible { color: var(--rubric); outline: none; text-decoration-style: solid; }
+.kwtip { position: fixed; z-index: 20; max-width: 22rem; margin: 0; pointer-events: none; font-size: .88rem; line-height: 1.35; box-shadow: 0 8px 24px rgba(60, 40, 15, .28); }
+.kwtip .hint { display: block; margin-top: .3rem; }
