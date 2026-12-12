@@ -213,3 +213,4 @@ body { padding-bottom: 3.5rem; }
 .pick.no { cursor: not-allowed; background: transparent; border-style: dashed; }
 .pick.no > span:first-of-type { color: var(--muted); }
 .pick .why { color: var(--err); font-size: .82rem; }
+.results .show { padding: 0 .45rem; font-size: .8rem; }

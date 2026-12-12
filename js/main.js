@@ -14,7 +14,7 @@ const KEY = 'godstein-save-v1';
 const app = document.getElementById('app');
 const live = document.getElementById('live');
 let g = null;
-const ui = { selected: null, cursor: null, curtain: true, timer: null, zoom: 100, previews: {}, msg: '', dip: '', confirmNew: false };
+const ui = { selected: null, cursor: null, curtain: true, timer: null, zoom: 200, previews: {}, msg: '', dip: '', confirmNew: false };
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch]);
 const god = (id) => esc(G.godName(g, id));
@@ -472,7 +472,40 @@ function bindMap(onSelect) {
   };
   m.onpointerleave = () => { tip.hidden = true; tipAt = null; };
   document.getElementById('mapkey').ontoggle = (e) => { ui.keyClosed = !e.target.open; };
-  document.getElementById('zoom').oninput = (e) => { ui.zoom = +e.target.value; m.firstElementChild.style.width = `${ui.zoom}%`; };
+  document.getElementById('zoom').oninput = (e) => {
+    const fx = (m.scrollLeft + m.clientWidth / 2) / m.scrollWidth, fy = (m.scrollTop + m.clientHeight / 2) / m.scrollHeight;
+    ui.zoom = +e.target.value; m.firstElementChild.style.width = `${ui.zoom}%`;
+    m.scrollLeft = fx * m.scrollWidth - m.clientWidth / 2; m.scrollTop = fy * m.scrollHeight - m.clientHeight / 2;
+  };
+  // Every render rebuilds the map: keep where the player had scrolled, or start on their lands.
+  if (ui.scroll?.g === g) [m.scrollLeft, m.scrollTop] = ui.scroll.at;
+  else centerOn(homeHex());
+  m.onscroll = () => { ui.scroll = { g, at: [m.scrollLeft, m.scrollTop] }; };
+}
+
+// The hex to open the map on: the viewing god's capital or first settlement, else the middle of the world.
+function homeHex() {
+  const me = g.phase === 'planning' ? g.planIndex : g.players.find((p) => !p.ai)?.id ?? 0;
+  const mine = g.world.cells.map((c, i) => [c.settlement, i]).filter(([s]) => s?.god === me);
+  const w = g.world;
+  return (mine.find(([s]) => s.capital) || mine[0])?.[1] ?? Math.floor(w.h / 2) * w.w + Math.floor(w.w / 2);
+}
+
+function centerOn(i) {
+  const m = document.getElementById('map'), el = m?.querySelector(`[data-i="${i}"]`);
+  if (!el) return;
+  const r = el.getBoundingClientRect(), mr = m.getBoundingClientRect();
+  m.scrollLeft += r.left + r.width / 2 - mr.left - m.clientWidth / 2;
+  m.scrollTop += r.top + r.height / 2 - mr.top - m.clientHeight / 2;
+}
+
+// The hex a result line is about: its coordinates if it gives them, else the longest settlement name it mentions.
+function resultHex(text) {
+  const w = g.world, at = text.match(/\((\d+), (\d+)\)/);
+  if (at && +at[1] <= w.w && +at[2] <= w.h) return (+at[2] - 1) * w.w + (+at[1] - 1);
+  let best = null;
+  w.cells.forEach((c, i) => { const n = c.settlement?.name; if (n && text.includes(n) && (best === null || n.length > w.cells[best].settlement.name.length)) best = i; });
+  return best;
 }
 
 function renderPlay() {
@@ -488,11 +521,11 @@ function renderPlay() {
       <header class="card tight roundbar"><h1 class="sr-only">Godstein, round ${g.round}</h1><div><strong>Round ${g.round}${g.rounds ? ` of ${g.rounds}` : ' (endless)'}</strong> · Years ${G.years(g.round)} · ${era[0].toUpperCase() + era.slice(1)} era · ${G.fullMoon(g) ? '<span aria-hidden="true">●</span> Full moon' : '<span aria-hidden="true">○</span> New moon'}
         <span id="timer" class="timer" aria-live="off"></span>${g.watch ? ` <button id="autoplay" class="ghost">${ui.autoplay ? 'Pause' : 'Play'}</button>` : ''}</div>${(g.claims || []).map((c) => `<p class="claim"><strong>${esc(g.players[c.id].godName)} claims ${esc(VICTORIES[c.path].name)}</strong>: ${esc(VICTORIES[c.path].claim)}. ${c.round === g.round ? 'Unless it is broken by the end of next round' : 'Unless it is broken by the end of this round'}, ${esc(g.players[c.id].godName)} wins.</p>`).join('')}${phaseTracker()}</header>
       <section class="card phase" id="phase">${phasePanel()}</section>
-      <section class="card tight" id="hexinfo" aria-live="polite">${ui.selected === null ? '<p class="hint">Point at a hex to see what is there; click to select it.</p>' : hexCard(ui.selected)}</section>
+      <section class="card tight" id="hexinfo">${ui.selected === null ? '<p class="hint">Point at a hex to see what is there; click to select it.</p>' : hexCard(ui.selected)}</section>
       ${menu(`<button id="newgame" class="ghost">${g.watch ? watchBack() : ui.confirmNew ? 'Really abandon this game?' : 'New game'}</button>`)}
     </aside></div>`;
   bindMap((cursorOnly) => {
-    if (cursorOnly) { document.getElementById('map').firstElementChild.innerHTML = renderMap(g.world, { ...hexOpts(), selected: ui.selected, cursor: ui.cursor, marked, event: g.phase === 'event' ? g.event?.hex : null }); return; }
+    if (cursorOnly) { document.getElementById('map').firstElementChild.innerHTML = renderMap(g.world, { ...hexOpts(), selected: ui.selected, cursor: ui.cursor, marked, event: g.phase === 'event' ? g.event?.hex : null }); document.getElementById('hexinfo').innerHTML = hexCard(ui.cursor); return; }
     render();
     document.getElementById('map').focus();
   });
@@ -538,7 +571,7 @@ function phasePanel() {
         <button class="primary" data-next ${open.length ? 'disabled' : ''}>Resolve all orders</button>`;
     }
     case 'results':
-      return `<h2>What happened</h2><ul class="results">${(g.lastResults || []).map((t) => `<li>${esc(t)}</li>`).join('') || '<li>The gods rested.</li>'}</ul>
+      return `<h2>What happened</h2><ul class="results">${(g.lastResults || []).map((t) => { const i = resultHex(t); return `<li>${esc(t)}${i === null ? '' : ` <button class="ghost show" data-show="${i}" aria-label="Show ${esc(hexLabel(g.world, i))} on the map">Show</button>`}</li>`; }).join('') || '<li>The gods rested.</li>'}</ul>
         <p class="row"><button class="primary" data-next>${g.rounds && g.round >= g.rounds ? 'End the Age of Gods' : `Begin round ${g.round + 1}`}</button>
         ${g.rounds ? '' : `<button id="endage">${ui.confirmEnd ? 'Really end it? The most Divine Power wins' : 'End the Age of Gods now'}</button>`}</p>
         ${g.rounds ? '' : `<p class="hint">Endless age: it goes on until a god wins early, holds ${G.ENDLESS_TARGET} Divine Power for a round, or you end it.</p>`}`;
@@ -595,7 +628,8 @@ function planningPanel() {
     ${sel === null ? '<p>Select a hex on the map to give an order there.</p>' : `
     <form id="order">
       <p>Order at <strong>${hexLabel(g.world, sel)}</strong></p>
-      ${picker('type', 'Action', actions, '', ui.action)}
+      ${picker('type', 'Action', actions.filter(([, , why]) => !why), '', ui.action)}
+      ${actions.some(([, , why]) => why) ? `<details class="hint"><summary>${actions.filter(([, , why]) => why).length} more actions can't be used here</summary><ul>${actions.filter(([, , why]) => why).map(([, label, why]) => `<li>${label}: ${esc(why)}</li>`).join('')}</ul></details>` : ''}
       <p class="hint" id="ohelp"></p>
       <p class="hint" id="opreview" aria-live="polite"></p>
       <label id="odetail">Name or details <input name="detail" maxlength="200"></label>
@@ -641,6 +675,7 @@ function bindPhase() {
   const settled = (c) => say(`${hexLabel(g.world, c.hex)}: ${c.rolls ? `rolls ${c.rolls.map((r) => `${G.godName(g, r.p)} ${r.roll}`).join(', ')}. ` : ''}${c.winner === 'all' ? 'All orders stand' : `${G.godName(g, c.winner)} prevails`}.`);
   for (const b of app.querySelectorAll('[data-roll]')) b.onclick = () => { const c = g.clashes[+b.dataset.roll]; G.rollOff(g, c); render(); settled(c); };
   for (const b of app.querySelectorAll('[data-win]')) b.onclick = () => { const [k, w] = b.dataset.win.split(':'); g.clashes[+k].winner = w === 'all' ? 'all' : +w; render(); settled(g.clashes[+k]); };
+  for (const b of app.querySelectorAll('[data-show]')) b.onclick = () => { ui.selected = ui.cursor = +b.dataset.show; render(); centerOn(ui.selected); document.getElementById('map').focus(); };
   for (const b of app.querySelectorAll('[data-del]')) b.onclick = () => { G.ordersFor(g, g.planIndex).splice(+b.dataset.del, 1); render(); };
   const form = document.getElementById('order');
   if (!form) return;
