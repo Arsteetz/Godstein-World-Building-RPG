@@ -4860,7 +4860,46 @@ function wikiHtml(sections = wikiSections()) {
     </section>`).join('')}</div>`;
 }
 
-return { wikiSections, wikiHtml };
+// ---------- Keywords: game terms in the UI explain themselves on hover, from the wiki entry of the same name. ----------
+
+// Titles too common or too vague to mark wherever they appear in prose.
+const KEYWORD_SKIP = new Set(['A round', 'Claims', 'Lowland', 'Hills', 'Mountains', 'Attack', 'Peace', 'Order', 'Light', 'Time', 'Death', 'Life', 'War', 'Festival', 'Feud', 'Bandits']);
+const plain = (html) => html.replace(/<[^>]+>/g, ' ').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/\s+/g, ' ').trim();
+const clip = (t, n = 280) => (t.length > n ? `${t.slice(0, t.lastIndexOf(' ', n))}…` : t);
+let kwCache = null;
+
+// term -> { title, text }. Built once from the wiki: the rules tables never change during a game.
+function keywords() {
+  if (kwCache) return kwCache;
+  const map = new Map();
+  for (const s of wikiSections()) for (const e of s.entries) {
+    if (e.title.length < 4 || KEYWORD_SKIP.has(e.title) || map.has(e.title)) continue;
+    const text = clip(plain(e.body));
+    if (text) map.set(e.title, { title: e.title, text });
+  }
+  const terms = [...map.keys()].sort((a, b) => b.length - a.length).map((t) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+  kwCache = { map, re: new RegExp(`(?<![\\w'’-])(${terms.join('|')})(?![\\w’-])`, 'g') };
+  return kwCache;
+}
+
+// Splits plain text into strings and { kw } parts for each game term in it. Terms inside a name in `names`
+// (a god called "the Sundered Crown") stay plain text.
+function keywordParts(text, names = []) {
+  const { re } = keywords();
+  const shield = names.flatMap((n) => [...text.matchAll(new RegExp(n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'g'))].map((m) => [m.index, m.index + n.length]));
+  const parts = [];
+  let at = 0;
+  for (const m of text.matchAll(re)) {
+    if (shield.some(([x, y]) => m.index < y && m.index + m[1].length > x)) continue;
+    if (m.index > at) parts.push(text.slice(at, m.index));
+    parts.push({ kw: m[1] });
+    at = m.index + m[1].length;
+  }
+  if (at < text.length) parts.push(text.slice(at));
+  return parts;
+}
+
+return { wikiSections, wikiHtml, keywords, keywordParts };
 })();
 M.export = (() => {
 // Turns a game into a TTRPG setting a GM can build on (PD section 9, "Setting export").
@@ -4966,7 +5005,7 @@ const { hexLabel } = M.world;
 const { toMarkdown, download } = M.export;
 const { randomSeed } = M.rng;
 const SIM = M.sim;
-const { wikiHtml } = M.wiki;
+const { wikiHtml, keywords, keywordParts } = M.wiki;
 
 const KEY = 'godstein-save-v1';
 const app = document.getElementById('app');
@@ -5001,7 +5040,54 @@ function render() {
     const el = (was && document.getElementById(was)) || app.querySelector('#phase h2') || app.querySelector('h1, h2');
     if (el) { if (!el.matches('button, input, select, textarea, a[href], [tabindex]')) el.tabIndex = -1; el.focus(); }
   }
+  markKeywords(app);
   save();
+}
+
+// ---------- Keywords: game terms explain themselves on hover or focus; a click opens the wiki at them. ----------
+
+const NO_KW = 'a, button, select, option, input, textarea, label, svg, script, style, .kw, .map, .hextip, dialog, #mapkey';
+function markKeywords(root) {
+  const walk = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, { acceptNode: (n) => (n.nodeValue.trim().length > 3 && !n.parentElement.closest(NO_KW) ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT) });
+  const nodes = [];
+  const names = (g?.players || []).map((p) => p.godName).filter(Boolean);
+  while (walk.nextNode()) nodes.push(walk.currentNode);
+  for (const n of nodes) {
+    const parts = keywordParts(n.nodeValue, names);
+    if (parts.length === 1 && typeof parts[0] === 'string') continue;
+    const frag = document.createDocumentFragment();
+    for (const x of parts) {
+      if (typeof x === 'string') { frag.append(x); continue; }
+      const k = document.createElement('span');
+      k.className = 'kw'; k.tabIndex = 0; k.dataset.kw = x.kw; k.setAttribute('aria-describedby', 'kwtip'); k.textContent = x.kw;
+      frag.append(k);
+    }
+    n.replaceWith(frag);
+  }
+}
+
+function bindKeywords() {
+  const tip = document.createElement('div');
+  tip.id = 'kwtip'; tip.className = 'kwtip card tight'; tip.setAttribute('role', 'tooltip'); tip.hidden = true;
+  document.body.append(tip);
+  const show = (el) => {
+    const k = keywords().map.get(el.dataset.kw);
+    if (!k) return;
+    tip.innerHTML = `<strong>${esc(k.title)}</strong><br>${esc(k.text)} <span class="hint">Click for the wiki.</span>`;
+    tip.hidden = false;
+    const r = el.getBoundingClientRect();
+    const below = r.bottom + 8 + tip.offsetHeight <= window.innerHeight;
+    tip.style.left = `${Math.max(8, Math.min(r.left, window.innerWidth - tip.offsetWidth - 8))}px`;
+    tip.style.top = `${below ? r.bottom + 6 : Math.max(8, r.top - 6 - tip.offsetHeight)}px`;
+  };
+  const hide = () => { tip.hidden = true; };
+  // Any pointer move off a term hides the tip, even when a re-render removed the term under it.
+  for (const ev of ['mouseover', 'focusin']) document.addEventListener(ev, (e) => { const el = e.target.closest?.('.kw'); if (el) show(el); else if (ev === 'mouseover') hide(); });
+  for (const ev of ['mouseout', 'focusout']) document.addEventListener(ev, (e) => { if (e.target.closest?.('.kw')) hide(); });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') hide(); });
+  const open = (el) => { hide(); const q = document.getElementById('wikiq'); document.getElementById('wikiopen').click(); q.value = el.dataset.kw; q.dispatchEvent(new Event('input')); };
+  document.addEventListener('click', (e) => { const el = e.target.closest?.('.kw'); if (el) open(el); });
+  document.addEventListener('keydown', (e) => { const el = e.target.closest?.('.kw'); if (el && e.key === 'Enter') open(el); });
 }
 
 // ---------- Lobby ----------
@@ -5698,6 +5784,7 @@ function bindWiki() {
 }
 
 bindWiki();
+bindKeywords();
 render();
 
 return {  };

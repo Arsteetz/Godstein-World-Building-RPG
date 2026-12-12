@@ -135,3 +135,42 @@ export function wikiHtml(sections = wikiSections()) {
       ${s.entries.map((e) => `<article class="wikientry"><h3>${e.svg ? `<span class="sw" aria-hidden="true">${e.svg}</span> ` : ''}${e.sigil ? `<span class="sigil" aria-hidden="true">${e.sigil}</span> ` : ''}${esc(e.title)}${tag(e.tag)}</h3>${e.body}</article>`).join('')}
     </section>`).join('')}</div>`;
 }
+
+// ---------- Keywords: game terms in the UI explain themselves on hover, from the wiki entry of the same name. ----------
+
+// Titles too common or too vague to mark wherever they appear in prose.
+const KEYWORD_SKIP = new Set(['A round', 'Claims', 'Lowland', 'Hills', 'Mountains', 'Attack', 'Peace', 'Order', 'Light', 'Time', 'Death', 'Life', 'War', 'Festival', 'Feud', 'Bandits']);
+const plain = (html) => html.replace(/<[^>]+>/g, ' ').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/\s+/g, ' ').trim();
+const clip = (t, n = 280) => (t.length > n ? `${t.slice(0, t.lastIndexOf(' ', n))}…` : t);
+let kwCache = null;
+
+// term -> { title, text }. Built once from the wiki: the rules tables never change during a game.
+export function keywords() {
+  if (kwCache) return kwCache;
+  const map = new Map();
+  for (const s of wikiSections()) for (const e of s.entries) {
+    if (e.title.length < 4 || KEYWORD_SKIP.has(e.title) || map.has(e.title)) continue;
+    const text = clip(plain(e.body));
+    if (text) map.set(e.title, { title: e.title, text });
+  }
+  const terms = [...map.keys()].sort((a, b) => b.length - a.length).map((t) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+  kwCache = { map, re: new RegExp(`(?<![\\w'’-])(${terms.join('|')})(?![\\w’-])`, 'g') };
+  return kwCache;
+}
+
+// Splits plain text into strings and { kw } parts for each game term in it. Terms inside a name in `names`
+// (a god called "the Sundered Crown") stay plain text.
+export function keywordParts(text, names = []) {
+  const { re } = keywords();
+  const shield = names.flatMap((n) => [...text.matchAll(new RegExp(n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'g'))].map((m) => [m.index, m.index + n.length]));
+  const parts = [];
+  let at = 0;
+  for (const m of text.matchAll(re)) {
+    if (shield.some(([x, y]) => m.index < y && m.index + m[1].length > x)) continue;
+    if (m.index > at) parts.push(text.slice(at, m.index));
+    parts.push({ kw: m[1] });
+    at = m.index + m[1].length;
+  }
+  if (at < text.length) parts.push(text.slice(at));
+  return parts;
+}
