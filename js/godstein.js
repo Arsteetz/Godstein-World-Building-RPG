@@ -5562,15 +5562,21 @@ function soloDiplomacy() {
     <button class="primary" data-next>End diplomacy: start planning</button>`;
 }
 
+// One-tap choices: radio buttons drawn as buttons (arrow keys move within a group). items: [value, label HTML, reason it can't be picked].
+function picker(name, legend, items, id, want) {
+  const pick = items.find(([v, , why]) => v === want && !why) || items.find(([, , why]) => !why);
+  return `<fieldset class="picks"${id ? ` id="${id}" hidden` : ''}><legend>${legend}</legend>${items.map(([v, label, why]) => `<label class="pick${why ? ' no' : ''}"><input type="radio" name="${name}" value="${esc(v)}"${why ? ' disabled' : ''}${v === pick?.[0] ? ' checked' : ''}><span>${label}</span>${why ? `<span class="why">${esc(why)}</span>` : ''}</label>`).join('')}</fieldset>`;
+}
+
 function planningPanel() {
   const pid = g.planIndex;
   const p = g.players[pid];
   const b = G.budget(g, pid);
   const orders = G.ordersFor(g, pid);
   const sel = ui.selected;
-  const shapeOpts = [...Object.entries(RELIEF), ...Object.entries(BIOMES).filter(([, v]) => !v.water)].map(([k, v]) => `<option value="${k}">${esc(v.name)}</option>`).join('');
-  const effects = choicesFor(ARTIFACT_EFFECTS, p.domains).map((k) => `<option value="${k}">${esc(ARTIFACT_EFFECTS[k].name)}${ARTIFACT_EFFECTS[k].domain ? ` (${esc(ARTIFACT_EFFECTS[k].domain)})` : ''}: ${esc(ARTIFACT_EFFECTS[k].text)}</option>`).join('');
-  const rites = G.riteDomains(g).map((d) => `<option>${esc(d)}</option>`).join('');
+  const shapes = [...Object.entries(RELIEF), ...Object.entries(BIOMES).filter(([, v]) => !v.water)].map(([k, v]) => [k, esc(v.name)]);
+  const effects = choicesFor(ARTIFACT_EFFECTS, p.domains).map((k) => { const e = ARTIFACT_EFFECTS[k]; return [k, `${esc(e.name)}${e.domain ? ` (${esc(e.domain)})` : ''}<span class="hint">${esc(e.text)}</span>`]; });
+  const actions = sel === null ? [] : G.actionsFor(g, pid).map((k) => { const a = ACTIONS[k]; return [k, `${esc(a.name)}${a.domain ? ` [${esc(a.domain)}]` : ''} (${G.actionCost(g, pid, k, sel)})`, G.checkOrder(g, pid, k, sel)]; });
   const allTraits = [...p.traits, raceTrait(p.people?.race)].filter(Boolean);
   const traits = allTraits.map((t) => ALL_TRAITS[t]?.name).filter(Boolean);
   return `<h2>${chip(p)} ${esc(p.godName)}: plan in secret</h2>
@@ -5586,16 +5592,16 @@ function planningPanel() {
     ${sel === null ? '<p>Select a hex on the map to give an order there.</p>' : `
     <form id="order">
       <p>Order at <strong>${hexLabel(g.world, sel)}</strong></p>
-      <label>Action <select name="type" id="otype">${G.actionsFor(g, pid).map((k) => { const a = ACTIONS[k]; const err = G.checkOrder(g, pid, k, sel); return `<option value="${k}" ${err ? 'disabled' : ''} title="${esc(err || a.help)}">${esc(a.name)}${a.domain ? ` [${esc(a.domain)}]` : ''} (${G.actionCost(g, pid, k, sel)})${err ? ' — not here' : ''}</option>`; }).join('')}</select></label>
+      ${picker('type', 'Action', actions, '', ui.action)}
       <p class="hint" id="ohelp"></p>
       <p class="hint" id="opreview" aria-live="polite"></p>
       <label id="odetail">Name or details <input name="detail" maxlength="200"></label>
-      <label id="oshape" hidden>Shape into <select name="shape">${shapeOpts}</select></label>
-      <label id="olegend" hidden>Kind <select name="kind">${LEGEND_KINDS.map((k) => `<option>${k}</option>`).join('')}</select></label>
-      <label id="obuild" hidden>Building <select name="build">${Object.entries(BUILDINGS).map(([k, b]) => `<option value="${k}" title="${esc(b.text)}">${esc(b.name)}: ${esc(b.text)}</option>`).join('')}</select></label>
-      <label id="oeffect" hidden>Effect <select name="effect">${effects}</select></label>
-      <label id="orelic" hidden>Type <select name="rtype">${Object.entries(RELIC_TYPES).map(([k, t]) => `<option value="${k}">${esc(t.name)}</option>`).join('')}</select></label>
-      <label id="orite" hidden>Domain to claim <select name="rite">${rites}</select></label>
+      ${picker('shape', 'Shape into', shapes, 'oshape')}
+      ${picker('kind', 'Kind', LEGEND_KINDS.map((k) => [k, esc(k)]), 'olegend')}
+      ${picker('build', 'Building', Object.entries(BUILDINGS).map(([k, x]) => [k, `${esc(x.name)}<span class="hint">${esc(x.text)}</span>`]), 'obuild')}
+      ${picker('effect', 'Effect', effects, 'oeffect')}
+      ${picker('rtype', 'Type', Object.entries(RELIC_TYPES).map(([k, t]) => [k, esc(t.name)]), 'orelic')}
+      ${picker('rite', 'Domain to claim', G.riteDomains(g).map((d) => [d, esc(d)]), 'orite')}
       <p class="error" id="err" role="alert"></p>
       <button>Add order</button>
     </form>`}
@@ -5635,13 +5641,12 @@ function bindPhase() {
   for (const b of app.querySelectorAll('[data-del]')) b.onclick = () => { G.ordersFor(g, g.planIndex).splice(+b.dataset.del, 1); render(); };
   const form = document.getElementById('order');
   if (!form) return;
-  const type = document.getElementById('otype');
-  if (type.selectedOptions[0]?.disabled) type.value = [...type.options].find((o) => !o.disabled)?.value || '';
   const sync = () => {
-    const t = type.value;
+    const t = new FormData(form).get('type') || '';
+    ui.action = t;
     document.getElementById('ohelp').textContent = ACTIONS[t]?.help || 'You have no actions left for this hex.';
     const pr = g.players[g.planIndex].prayer;
-    const prays = t && pr?.round === g.round && G.answers(g, g.planIndex, pr, { type: t, hex: ui.selected, detail: t === 'inspire' ? form.elements.build.value : '' });
+    const prays = t && pr?.round === g.round && G.answers(g, g.planIndex, pr, { type: t, hex: ui.selected, detail: t === 'inspire' ? new FormData(form).get('build') : '' });
     document.getElementById('opreview').textContent = t ? `${previewText(G.previewOrder(g, g.planIndex, t, ui.selected))}${prays ? ` Answers your peoples' prayer: +${PRAYER.power} Divine Power, +${PRAYER.devotion} Devotion.` : ''}` : '';
     document.getElementById('oshape').hidden = t !== 'shape';
     document.getElementById('olegend').hidden = t !== 'legend';
@@ -5651,7 +5656,7 @@ function bindPhase() {
     document.getElementById('orite').hidden = t !== 'ascend';
     document.getElementById('odetail').hidden = !['settle', 'spawn', 'landmark', 'state', 'artifact', 'legend', 'raise', 'waystation', 'inter', 'custom'].includes(t);
   };
-  type.onchange = sync; form.elements.build.onchange = sync; sync();
+  form.onchange = sync; sync();
   form.onsubmit = (e) => {
     e.preventDefault();
     const f = new FormData(form);
