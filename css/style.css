@@ -214,3 +214,9 @@ body { padding-bottom: 3.5rem; }
 .pick.no > span:first-of-type { color: var(--muted); }
 .pick .why { color: var(--err); font-size: .82rem; }
 .results .show { padding: 0 .45rem; font-size: .8rem; }
+/* Game Guide: the step card, and an outline around whatever it points at (a shape, not only a colour). */
+.guide { border-left: 4px solid var(--gilt); }
+.guide h2 { font-size: 1.05rem; margin: 0 0 .3rem; }
+.guide p { margin: .3rem 0; }
+.guide.hidden { margin: 0 0 1rem; }
+.guide-target { outline: 3px dashed var(--gilt); outline-offset: 4px; }
