@@ -43,12 +43,12 @@ const letterOf = (players, god) => (god === null || god === undefined ? '·' : (
 
 // opts: { players, states, artifacts, legends, reveal, selected, cursor, marked:Set, event }
 export function renderMap(world, opts = {}) {
-  const { players = [], reveal = false, selected = null, cursor = null, marked = new Set(), event = null, states = [], artifacts = [], legends = [] } = opts;
+  const { players = [], reveal = false, selected = null, cursor = null, marked = new Set(), dim = null, event = null, states = [], artifacts = [], legends = [] } = opts;
   const relicAt = new Set(artifacts.filter((a) => a.hex !== null && !a.lost).map((a) => a.hex));
   const legendAt = new Map(legends.filter((l) => l.alive).map((l) => [l.hex, l.god]));
   const vw = HW * (world.w + 0.5), vh = 1.5 * S * (world.h - 1) + 2 * S;
   const godColor = (id) => (id === null || id === undefined ? NOGOD : players[id]?.color || NOGOD);
-  const base = [], wash = [], lines = [], borders = [], relief = [], tops = [], marks = [];
+  const base = [], wash = [], lines = [], borders = [], relief = [], tops = [], marks = [], shade = [];
   for (const c of world.cells) {
     const p = center(c), [x, y] = p;
     const owner = c.state !== null && c.state !== undefined ? states[c.state]?.god : undefined;
@@ -78,13 +78,14 @@ export function renderMap(world, opts = {}) {
     if (c.landmark) tops.push(MARK.landmark(x - 5, y + 4.5));
     if (relicAt.has(c.i)) tops.push(MARK.relic(x + 5, y + 4.5));
     if (legendAt.has(c.i)) tops.push(MARK.legend(x - 5, y - 4.5, godColor(legendAt.get(c.i))));
+    if (dim?.has(c.i)) shade.push(`<polygon points="${poly(p)}" />`);
     if (marked.has(c.i)) marks.push(`<polygon points="${poly(p, 0.92)}" fill="none" stroke="#8b2e1f" stroke-width="1.5" stroke-dasharray="2 1.5" />`);
   }
   // Black halo under each ring so one of the two colours reaches 3:1 on every biome.
   const ring = (i, cls) => { if (i === null || i === undefined) return ''; const pts = poly(center(world.cells[i]), 1); return `<polygon class="halo" points="${pts}" /><polygon class="${cls}" points="${pts}" />`; };
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${vw.toFixed(1)} ${vh.toFixed(1)}" class="map" aria-hidden="true">
 <style>${MAP_CSS}</style>
-<g>${base.join('')}</g><g class="wash">${wash.join('')}</g><g>${lines.join('')}</g><g class="borders">${borders.join('')}</g><g>${relief.join('')}</g><g>${marks.join('')}</g><g>${tops.join('')}</g>
+<g>${base.join('')}</g><g class="wash">${wash.join('')}</g><g>${lines.join('')}</g><g class="borders">${borders.join('')}</g><g>${relief.join('')}</g><g class="shade">${shade.join('')}</g><g>${marks.join('')}</g><g>${tops.join('')}</g>
 ${ring(event, 'evt')}${ring(cursor, 'cur')}${ring(selected, 'sel')}
 </svg>`;
 }
@@ -95,7 +96,7 @@ const MAP_CSS = `.map polygon[data-i]{stroke:rgba(60,40,20,.22);stroke-width:.5}
 .map .ley{stroke:#7d4ab0;stroke-width:.9;stroke-dasharray:1.2 1.6;stroke-linecap:round;opacity:.85}
 .map .wash{opacity:.32}.map .borders path{stroke-width:1.4;stroke-linecap:round;fill:none}
 .map .sel{fill:none;stroke:#fff;stroke-width:2}.map .cur{fill:none;stroke:#fff;stroke-width:1.2;stroke-dasharray:2 2}.map .evt{fill:none;stroke:#a3261b;stroke-width:1.6}
-.map .halo{fill:none;stroke:#000;stroke-width:3.2}
+.map .halo{fill:none;stroke:#000;stroke-width:3.2}.map .shade{fill:#1b1208;opacity:.45}
 .map g+g *,.map .halo,.map .sel,.map .cur,.map .evt{pointer-events:none}`;
 
 // A small SVG of one marker, for the map key and the hex card. It borrows the map's <style>, so use it on a page that shows the map.

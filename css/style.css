@@ -220,3 +220,8 @@ body { padding-bottom: 3.5rem; }
 .guide p { margin: .3rem 0; }
 .guide.hidden { margin: 0 0 1rem; }
 .guide-target { outline: 3px dashed var(--gilt); outline-offset: 4px; }
+/* Planning: what the aimed action can target. */
+.aim { display: flex; gap: .5rem; align-items: center; margin: .6rem 0 0; }
+.aim select { width: auto; flex: 1; }
+.aimline { margin: 0 0 .4rem; padding: .25rem .5rem; border-left: 3px solid var(--gilt); background: var(--card-2); font-size: .88rem; }
+.aimline.no { border-left-style: dashed; border-color: var(--err); }
