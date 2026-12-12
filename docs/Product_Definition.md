@@ -336,11 +336,47 @@ The web player generates a new world on a hex grid for every game. The same seed
 
 | Era | Event deck |
 | --- | --- |
-| Early | Great Flood, Monster Invasion, A Prophet Speaks, A New People Arises, Earthquake, Golden Harvest, Planar Rift |
-| Middle | Plague, Eruption, Civil War, A Godlike Being, Monster Invasion, A Prophet Speaks, Planar Rift, A New People Arises |
-| Late | Cataclysm, The Seals Weaken, A Godlike Being, Civil War, Eruption, Plague, Monster Invasion |
+| Early | Great Flood, Monster Invasion, A Prophet Speaks, A New People Arises, Earthquake, Golden Harvest, Planar Rift, Stars Fall, Meteor Shower of Plenty, The Great Hunt, The Rusting, Gates Reroute, The Hag's Flood, Tide of Teeth |
+| Middle | Plague, Eruption, Civil War, A Godlike Being, Monster Invasion, A Prophet Speaks, Planar Rift, A New People Arises, A Demigod Is Born, The Shaking Plague, Genie Court War, War of the Mirror-Mages, The Bone Titan Marches, The Fall of the Elf City, The Treaty Broken, The Giants' Succession, The Giants' Rank Shatters, Speculation Crash, A Dead Faith Rises, The Black Ash Rain, The Sea Claims Its Tithe, Breach from Beyond, The Queen's Murder |
+| Late | Cataclysm, The Seals Weaken, A Godlike Being, Civil War, Eruption, Plague, Monster Invasion, The Winter That Hid the Sun, The Year of Knives, The Fall of a Flying City, Blood Night, The Old Ward Fails, Dragon Reprisal, The Spell Blight, Gods Walk as Mortals, The Great Rift |
 
 If Death is unclaimed, The Dead Walk joins every deck. If Astral is unclaimed, Planar Rift does, and if Earth is unclaimed, Earthquake does (and each quake knocks a wall from settlements within 1 hex). Monster hordes and undead hosts make a lair that batters settlements until it is driven out (section 7). Civil War splits the largest state, if it has 4 or more settlements.
+
+Oathmeet is not in a deck: it comes on top of the event every 4th round. A few events linger: the Bone Titan walks 1 hex a round toward the nearest settlement until slain; a town with the Shaking Plague loses a wall each round until a Life god holds a settlement within 3 hexes or its walls are gone; Genie Court War and the giants' events give +1 to attacks (and −1 defense for the genie war) for a set number of rounds; Gods Walk as Mortals takes 1 action from every god that round; star-ore gives 1 Divine Power to the first god who settles it; and a cult of the Forgotten Faith, if nobody answers it, makes its town independent.
+
+| Event | What it does |
+| --- | --- |
+| The Rusting | The forest around the nearest ruin turns to scrap and dies back to grassland, and settlements within 1 hex of that ruin lose a wall. |
+| The Winter That Hid the Sun | Every settlement in tundra or taiga loses a wall, and each god whose cold towns are struck loses 1 Divine Power as the farms fail. |
+| Stars Fall | Hidden things within 2 hexes are revealed, and a fallen star lands nearby: whoever settles it claims its relic. |
+| The Bone Titan Marches | A walking necropolis rises. It lairs like a monster horde, but walks 1 hex a round toward the nearest settlement until it is slain. |
+| The Fall of the Elf City | The ward on the nearest wonder fails: settlements within 1 hex of it lose a wall, and a monster horde spills out beside it. |
+| The Shaking Plague | The nearest settlement falls sick and loses a wall each round, until a Life god holds a settlement within 3 hexes of it or it has no walls left. |
+| War of the Mirror-Mages | Two gods of magic (Arcana, Spellwrights, or a magic school) fall out: they roll off, and the loser's town nearest the winner loses a wall. |
+| The Year of Knives | Treachery in the largest state: the legends in its capital die, and the capital passes to another of its towns. |
+| The Fall of a Flying City | A flying city crashes. The settlement here is razed, and the hex becomes ruins that hold a relic for whoever settles them. |
+| Genie Court War | Two gods are drawn into a war of the genie courts: for this round and the next, they get +1 to attacks and −1 defense. |
+| The Hag's Flood | A hag drowns the low coast: every lowland coastal settlement within 2 hexes loses a wall. |
+| Blood Night | The living legend nearest this hex dies, and its god loses 1 Devotion. |
+| Tide of Teeth | Sea beasts swarm the coast: coastal settlements within 3 hexes lose a wall, unless a Tempest god or the Sea King guards them. |
+| The Treaty Broken | Giants retake the nearest independent settlement: it loses its walls, and a giant war band lairs beside it. |
+| The Old Ward Fails | The ancient ward on the most heavily walled settlement fails: it loses 2 walls. |
+| The Giants' Succession | Gods of giant peoples (Giants, Fire giants, Goliaths) get +1 to attacks for 3 rounds, but each of their settlements loses a wall. |
+| The Giants' Rank Shatters | Every god of a giant people gets +1 to attacks for this round and the next. |
+| Dragon Reprisal | A dragon takes revenge: settlements within 1 hex lose a wall, and it lairs nearby as a monster. |
+| The Queen's Murder | Suspicion spreads: two pacts break at random (no one counts as a betrayer). |
+| The Great Hunt | The herds are hunted out: settlements on grassland or savanna within 3 hexes lose a wall. |
+| Speculation Crash | Each Commerce god, and each god with Merchant clans, loses 1 Divine Power. |
+| The Spell Blight | Every artifact falls dormant this round, and each living legend dies on a 1 (d6). |
+| Gods Walk as Mortals | Every god has 1 fewer action this round, and one god, wounded in mortal flesh, loses 2 Divine Power on a 1 (d6). |
+| A Dead Faith Rises | A cult of a forgotten faith takes root in the settlement nearest a ruin. Unless answered, the town breaks away. |
+| The Black Ash Rain | The settlement nearest a volcano loses a wall. |
+| Gates Reroute | Gates open between two distant settlements of different gods: trade flows, and both gods gain 1 Divine Power (not while Commerce is unclaimed). |
+| The Sea Claims Its Tithe | Each god with a harbor pays 1 Divine Power; every other god's coastal settlement within 3 hexes loses a wall. |
+| Breach from Beyond | A rift tears open as for Planar Rift, and each god with a settlement within 2 hexes of it loses 1 Divine Power. |
+| The Great Rift | A canyon splits the land: the settlement here, or the nearest within 1 hex, is razed, and the hex becomes a chasm. |
+| Meteor Shower of Plenty | Up to 2 empty land hexes nearby fill with star-ore: the first god to settle each gains 1 Divine Power. |
+| Oathmeet | Every 4th round, on top of the round's event: each god holding a pact gains 1 Devotion, and the world forgives old betrayals. |
 
 ### Wonders
 
@@ -458,7 +494,7 @@ The peoples the gods make have a life of their own. At the end of every round, a
 
 **Devotion and deeds (as built):** each god has a Devotion score from 0 to 10, starting at 5, shown on the scoreboard. Temples (+1), landmarks (+1), a living prophet (+1 a round), festivals (+1), saints (+2), sealed evils (+1) and answered prayers (+2) raise it. A lost or razed settlement (−1), a broken pact (−1), an ignored prayer (−1) and a risen cult (−2 in all) lower it. Every round, after the deeds above, each god's peoples do one deed of their own, or two at 8 or more (Fervent). Deeds are picked by weight from the god's domains and its people's traits, and only where they can happen. Troubles are four times likelier at 3 or less (Restless) and a quarter as likely when Fervent. At 0, the god's least-defended settlement that isn't a capital forsakes it and becomes independent, and Devotion steadies at 3.
 
-| Deed | Effect | Likelier for |
+| Deed | Effect | Likelier for ("Only": no one else does it) |
 | --- | --- | --- |
 | Raise walls | The least-defended town gains a wall | Forge, Earth, Order, Twilight, Frost, War; Masons, Mountainfolk |
 | Migration | A spawned people's tribe settles into a hamlet of its own, or the chosen people found a hamlet 2 to 3 hexes from their towns (at most once every 3 rounds) | Life, Travel, Nature, Moon; Fertile, Hardy |
@@ -476,6 +512,51 @@ The peoples the gods make have a life of their own. At the end of every round, a
 | Feud (trouble) | One of two towns within 2 hexes loses a wall | Chaos, Blood, War; Berserkers |
 | Bandits (trouble) | The least-defended town loses a wall, unless it has a castle | Darkness, Trickery, Chaos |
 | Rebellion (trouble) | Only when Restless: a town with fewer than 2 walls breaks free on a 5+ | Low Devotion |
+| Hatchery | Hatched beasts guard the least-defended town (+1 wall). | Draconic, Nature, Blood; Dragonblooded |
+| Raise a Golem Legion | A town with a magic school or an artifact raises golems to guard it (+2 walls). | Only Forge, Arcana, Earth; Spellwrights, Tinkerers, Smiths |
+| Plant a Grove | The people plant a sacred grove: they spread into a free hex beside a town, and +1 Devotion. | Nature, Life, Moon; Wildfolk |
+| Rebuild a Ruin | The people resettle explored ruins within 2 hexes of a town: a new hamlet rises there. | Forge, Order, Grave, Death; Masons, Founders |
+| Found a Bazaar | A town with no market hall holds a bazaar: +1 Divine Power (not while Commerce is unclaimed). | Commerce, Travel; Merchant clans |
+| Tame a Hydra | A monster lair within 2 hexes of a town is tamed: from now on it spares this god's settlements. | Only Nature, Draconic, Chaos; Wildfolk |
+| Hire a Flying Corps | Sky riders scout far: hidden wonders, ruins, thrones and evils within 4 hexes of a town are revealed. | Travel, Tempest, War; Stormriders |
+| Tomb Expedition | Explorers delve unexplored ruins within 3 hexes of a town and bring home any relic they find. | Grave, Death, Knowledge; Tomb-keepers, Loremasters |
+| Moonpool Discovery | A moonpool is found by a town: +1 Devotion, and the town is warded against the next harm. | Moon, Nature, Life |
+| Spies Plant a Persona | Spies learn in secret where one hidden wonder, throne or evil lies. | Trickery, Knowledge, Psychic, Darkness; Thieves |
+| Hire Adventurers | Adventurers attack a monster lair or planar rift within 3 hexes of a town (d6 + 3 against its defense). | War, Light, Commerce; Sunborn |
+| Letter Run | Couriers carry word to an ally: +1 Divine Power (needs a pact). | Travel, Order, Peace; Wayfarers |
+| Plea to the Giants | A town in the hills or mountains asks the giants for aid: +2 walls. | Earth, Frost, Forge; Mountainfolk, Giant strength |
+| Pilgrim Caravan | Pilgrims visit their god's landmarks: +1 Divine Power and +1 Devotion (needs a landmark). | Spirit, Light, Travel; Devout |
+| Dawn Cleansing | A cult in one of its towns is burned away at dawn: the cult ends, and +1 Devotion. | Light, Life, Order |
+| Sacrifice a Scion | A legend that rose unbidden is given up: it dies, for +1 Divine Power and +2 Devotion. | Only Blood, Death, Infernal |
+| Lunar Tribunal | Judges sit under the moon: +1 Devotion, or +2 on a full moon (even rounds). | Moon, Order; Lawbound |
+| Bottle the Summer | The people store summer against the cold: +1 Divine Power, and a town in tundra or taiga gains a wall. | Frost, Flame, Nature; Winterfolk |
+| Stage a Schism | Preachers plant a cult of this god in a rival god's town within 3 hexes (not a capital). | Only Trickery, Chaos, Psychic, Spirit |
+| Smuggling Run | Smugglers slip goods past the law: +1 Divine Power (needs a coastal or river town). | Trickery, Darkness, Commerce; Seafarers |
+| Protection Racket | An independent settlement within 2 hexes pays for protection: +1 Divine Power. | Darkness, Trickery, War |
+| Burglary | Burglars steal an artifact from a rival god's town within 2 hexes on a 5+ (d6). Mind-shielded peoples are immune. | Only Trickery, Darkness; Thieves, Stealthy |
+| Assassination | Assassins strike a rival god's living legend within 3 hexes: it dies on a 4+ (d6). | Only Darkness, Trickery, Blood, Death |
+| Poison the Well | A rival god's town within 2 hexes loses a wall. | Only Death, Darkness, Infernal |
+| Sabotage a Shipment | A rival god with a market hall or harbor within 3 hexes loses 1 Divine Power. | Only Trickery, Commerce, Chaos |
+| Festival Heist | Thieves rob a rival god's festival within 3 hexes: it loses 1 Divine Power and this god gains 1. | Only Trickery; Thieves |
+| Forge Documents | Forged deeds win over an independent settlement within 2 hexes on a 4+ (d6). | Only Trickery, Order, Knowledge |
+| Blackmail | A rival god's people within 3 hexes are blackmailed: neither people starts a war on the other for 2 rounds, and that god loses 1 Devotion. | Only Trickery, Darkness, Psychic |
+| Hire Mercenaries | The people pay 1 Divine Power for sellswords: a town within 2 hexes of a rival god's gains 2 walls. | War, Commerce; Warlike |
+| Spell Theft | Mages steal a rival's spells: an artifact in a rival god's town within 3 hexes falls dormant until next round ends, and this god learns one hidden thing. | Only Arcana, Trickery, Psychic; Spellwrights |
+| Giants' Tribute | Giants in the high country pay tribute: +1 Divine Power (needs a town in hills or mountains). | Earth, Frost, Forge; Giant strength |
+| Renew a Compact | A pact is sworn again before the people: this god and its ally each gain 1 Devotion. | Order, Peace, Commerce; Lawbound |
+| Caravan Escort | Guards ride with a caravan to an ally: its least-defended town gains a wall (needs a pact). | Commerce, War, Travel; Merchant clans |
+| Hire a Spellcaster | A hired mage wards a town against the next harm. | Arcana, Knowledge, Prophecy; Spellwrights |
+| Hostage Egg | A dragon egg is given as hostage to a rival god's people within 3 hexes: +1 Divine Power, and neither people starts a war on the other for 3 rounds. | Draconic, Blood; Dragonblooded |
+| Wedding of Two Houses | Two ruling houses wed with a rival god's people within 3 hexes: both gods gain 1 Devotion, and neither people starts a war on the other for 3 rounds. | Peace, Life, Order; Gentlefolk |
+| Mutual Rescue | Its people and a rival god's people within 3 hexes save each other from disaster: a town of each gains a wall. | Peace, Life, Twilight; Gentlefolk |
+| Toll Gang (trouble) | A toll gang squeezes the roads: −1 Divine Power. | Darkness, Chaos, Commerce |
+| Feud Between Sisters (trouble) | Two ruling sisters quarrel: −1 Devotion, and the capital loses a wall. | Blood, Chaos |
+| Cult Resurgence (trouble) | A forgotten faith stirs: its cult takes root in a town within 2 hexes of a ruin (not a capital). Unless answered, the town breaks away. | Death, Grave, Darkness |
+| Spore Cult Grove (trouble) | A spore cult grows a fungal grove beside a forest, jungle or swamp town: a monster lair rises there. | Nature, Death |
+| Revenants Overrun a Village (trouble) | The dead rise in its least-defended town: it loses a wall, unless a barrow or tomb keeps them at rest. | Death, Grave |
+| Ranch Rivalry (trouble) | Two of its towns on grassland or savanna quarrel over grazing: −1 Devotion. | War, Nature |
+| Pirates Seize a Lighthouse (trouble) | Pirates take a coastal town's lighthouse: it loses a wall, and −1 Divine Power. | Tempest, Trickery |
+| Counter-Intel Purge (trouble) | A hunt for spies turns on its own: −1 Devotion, but every cult in its towns is rooted out. | Order, Darkness, Psychic |
 
 **Buildings:**
 
@@ -494,7 +575,7 @@ A building stays with its settlement when the settlement changes hands, so a con
 
 **How gods steer it:** Inspire your people (raise the building you want, where you want it), Answer a cult (stamp out your own, or call a rival's that worships you), Broker a peace or any pact (holds peoples back from war), and temples, landmarks and prophets of your own (which seed cults in rival towns nearby). AI gods stamp out cults in their lands first, call cults that worship them half the time, inspire the building their people lean toward about one round in four, and raise a legend of their primary domain's kind about one round in three when they have none.
 
-**Prayers (as built):** at the end of every round, each god with a settlement gets one prayer from its peoples, picked at random from those that fit (a sign when none does). Answering it with next round's orders (or, for peace, holding the pact when orders resolve) gives +1 Divine Power and +2 Devotion; ignoring it costs 1 Devotion. The planning screen shows the prayer, marks the order that answers it, and adds it to the order preview. AI gods answer their prayer two times in three.
+**Prayers (as built):** at the end of every round, each god with a settlement gets one prayer from its peoples, picked at random from those that fit (a sign when none does). Answering it with next round's orders (or, for peace or a truce, holding the pact when orders resolve) gives +1 Divine Power and +2 Devotion; ignoring it costs 1 Devotion. The planning screen shows the prayer, marks the order that answers it, and adds it to the order preview. AI gods answer their prayer two times in three.
 
 | Prayer | Comes up when | Answered by |
 | --- | --- | --- |
@@ -505,6 +586,14 @@ A building stays with its settlement when the settlement changes hands, so a con
 | Deliverance | A lair, evil, rift or would-be god within 3 hexes | Attack it |
 | Peace | Their own war on a god failed this round | Swear a pact with that god in diplomacy |
 | A sign | Nothing else troubles them | Raise a landmark or a legend anywhere |
+| Cleansing | A cult has taken root in one of their towns | Answer the cult in that town |
+| A bridge | A town of theirs stands on a river | Create a landmark within 1 hex of that town |
+| Rain | A town of theirs lies in desert | Fortify that town, or shape terrain within 2 hexes of it |
+| A king | They hold 3 or more settlements but no state | Found a state |
+| A truce | A town of a god they have no pact with stands within 2 hexes of theirs | Swear a pact with that god, or fortify the town that borders it |
+| Their dead | One of their legends has died | Create a landmark, or lay the dead to rest, within 2 hexes of where it fell |
+| A harvest | This round's event struck within 2 hexes of their towns | Fortify a town within 2 hexes of the event |
+| Light | A town of a Darkness, Death or Infernal god stands within 3 hexes of theirs | Attack that town, or create a landmark within 3 hexes of it |
 
 **Where it shows:** every mortal deed is written in the chronicle and the setting export's history, buildings and cults have their own map symbols and map-key rows, the hover card lists a hex's buildings and any cult (with the round it will rise), and the export lists each settlement's buildings, its cult, and which legends rose unbidden, with festering cults among the adventure hooks. AI Player Mode counts buildings, unbidden legends, cults and wars peoples started.
 
@@ -566,6 +655,14 @@ Neutral beings that every god can court. World generation places 1 for every 3 g
 | Dragon lord | Beside a volcano, or a cold peak | The patron's settlements within 3 hexes that hold an artifact get +1 defense |
 | Trickster spirit | A river crossing | +2 to the patron's clash roll-offs |
 | Ancestor host | Beside ruins | The patron's dead legends are worth 1 more Divine Power each |
+| Genie court | Desert | Its patron gets +1 to attacks within 3 hexes of it. |
+| Moonpool spirit | A river through forest or taiga | Plague and the walking dead never harm its patron's settlements within 3 hexes. |
+| Land-mother spirit | Grassland or savanna | Its patron's settlements within 3 hexes spread their people every round. |
+| Wandering isle | A coast | Its patron may act on 1 more hex each round. |
+| Spirit mound | Hills | Its patron's landmarks within 3 hexes are worth 1 more Divine Power each. |
+| Alien colony | Tundra | Each round its patron learns where one hidden wonder, throne or evil lies. |
+| Dragon-slayer colossus | Lowland beside mountains | Each round it fights the nearest evil, monster or would-be god within 4 hexes for its patron, like a hero. |
+| Trapped primordial | Volcanic land | Its patron gains 1 more Divine Power a round from it. |
 | Demigod hero | Where a legend ascended, or the event struck | Each round fights the nearest evil, monster or would-be god within 4 hexes for the patron, like a hero |
 
 - **Demands:** each round a power asks for one thing, shown on its hover card: tribute (any court pays it), a temple within 3 hexes, an artifact held within 3 hexes, an attack on a named god (last round or this one), or peace (no attack on any god last round or this one). A court that meets the demand is worth 2 favour instead of 1. AI gods prefer powers whose demand they meet.

@@ -11,7 +11,7 @@ function setup(seed, domains) {
   G.finishKeep(g); G.resolveSwap(g); G.finishDraft(g);
   G.chooseMap(g, g.mapSeeds[0]);
   g.unclaimed = []; // no wild effects: each test looks at one domain at a time
-  for (const c of g.world.cells) if (c.feature?.type === 'evil' || c.feature?.type === 'monster') c.feature = null;
+  for (const c of g.world.cells) if (['evil', 'monster', 'power'].includes(c.feature?.type)) c.feature = null;
   g.phase = 'planning';
   return g;
 }
@@ -115,8 +115,8 @@ test('Astral calls down a star; Blood sacrifices tribes; Draconic burns walls', 
   a.settlement.fort = 3;
   assert.equal(G.actionCost(g, 1, 'dragonfire', a.i), 2);
   G.addOrder(g, 1, 'dragonfire', a.i);
-  resolve(g);
-  assert.equal(a.settlement.fort, 0);
+  assert.match(resolve(g), /breathes fire on T\d+: all 3 walls burn/); // the town's own people may rebuild after
+
 });
 
 test('a phoenix feather saves its town once', () => {

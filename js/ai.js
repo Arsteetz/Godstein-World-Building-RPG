@@ -267,6 +267,12 @@ const INTENTS = {
       case 'temple': return { ...INTENTS.inspire(x), detail: () => 'temple' };
       case 'home': return { ...settleIntent(x, (c) => (distance(x.w, c.i, pr.hex) <= 3 ? 5 : -99)), min: -20 };
       case 'sign': return INTENTS.landmark(x);
+      case 'cleanse': return { type: 'cult', cands: at, goal: () => 0 };
+      case 'rain': case 'truce': return { type: 'fortify', cands: at, goal: () => 0 };
+      case 'harvest': return { type: 'fortify', cands: x.own.filter((c) => distance(x.w, c.i, pr.hex) <= 2), goal: () => 0 };
+      case 'king': return INTENTS.state(x);
+      case 'light': return attack(x, at);
+      case 'bridge': case 'dead': { const r = pr.kind === 'bridge' ? 1 : 2; const lm = INTENTS.landmark(x); return { ...lm, cands: x.w.cells.filter((c) => isLand(c) && !c.landmark && distance(x.w, c.i, pr.hex) <= r) }; }
       default: return { type: 'fortify', cands: [] };
     }
   },

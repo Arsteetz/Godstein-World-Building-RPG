@@ -82,7 +82,7 @@ test('a planar rift can be closed by attack, or bound by an Arcana god beside it
   assert.ok(g.players[1].favor >= 3, 'closing it is worth 3');
   const bound = ring(g, b).find((c) => isLand(c));
   bound.feature = { type: 'rift', name: 'planar rift' };
-  town(g, 0, b);
+  town(g, 0, b, 3);
   const favor = g.players[0].favor;
   assert.match(resolve(g), /holds the rift .* bound/);
   assert.equal(g.players[0].favor, favor + 1);

@@ -81,13 +81,13 @@ test('a power nobody courts turns wrathful, and a court calms it', () => {
 
 test('slaying a power gives Divine Power and a relic, costs its friends Devotion and turns its kin away', () => {
   const g = setup('slay');
-  const [titan] = titanBeside(g, 0);
+  const [titan, foot] = titanBeside(g, 0);
   const kin = g.world.cells.find((x) => isLand(x) && !x.feature && !x.settlement && distance(g.world, x.i, titan.i) > 3);
   kin.feature = { type: 'power', kind: 'titan', name: 'the Second Titan', favor: { 0: 2 }, patron: null };
   titan.feature.favor = { 1: 2 };
   const dev = G.devotion(g, 1);
   let out = '';
-  for (let k = 0; k < 20 && titan.feature?.type === 'power'; k++) { titan.feature.courted = g.round; G.addOrder(g, 0, 'attack', titan.i); out += resolve(g); }
+  for (let k = 0; k < 20 && titan.feature?.type === 'power'; k++) { titan.feature.courted = g.round; foot.settlement.fort = 3; G.addOrder(g, 0, 'attack', titan.i); out += resolve(g); }
   assert.match(out, /slays the Old Titan! That is worth 4 Divine Power/);
   assert.ok(g.artifacts.some((a) => a.name === 'the Heart of Old Titan' && a.god === 0));
   assert.match(out, /God Bo's peoples mourn the Old Titan/);
