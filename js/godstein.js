@@ -4994,6 +4994,67 @@ function download(name, text, type) {
 
 return { toMarkdown, download };
 })();
+M.guide = (() => {
+// The Game Guide: a guided first solo game. One instruction at a time, read from the game state, so it moves on
+// when the player does the thing, not when they press Next. Rounds 1 to 3 teach the core loop; after that it only
+// speaks the first time something new turns up. No DOM here.
+const G = M.game;
+const AI = M.ai;
+
+// Actions open in rounds 1 and 2 of a guided game, besides each god's own domain actions.
+const CORE = ['settle', 'spawn', 'fortify', 'attack', 'inspire'];
+const UNLOCK_ROUND = 3;
+const LOCKED = `Unlocks in round ${UNLOCK_ROUND} of the guided game.`;
+
+const startGuide = (g) => { g.guide = { seen: [] }; return g; };
+const guided = (g) => !!g?.guide;
+const locked = (g, type, domainAction) => guided(g) && g.round < UNLOCK_ROUND && !CORE.includes(type) && !domainAction;
+
+// Where the AI planner would found a town for this god: a good first hex to point a new player at.
+function suggestHex(g, pid, type = 'settle') {
+  const c = structuredClone(g);
+  const had = G.ordersFor(c, pid).length;
+  AI.planTurn(c, pid);
+  return G.ordersFor(c, pid).slice(had).find((o) => o.type === type)?.hex ?? null;
+}
+
+// First-time tips: shown once each, in any round, until the player presses Got it.
+const TIPS = [
+  { id: 'clash', when: (g) => g.phase === 'execution' && g.clashes.length, text: 'Two gods aimed at the same hex: a clash. Roll off, or agree who wins.' },
+  { id: 'cult', when: (g, me) => g.world.cells.some((c) => c.settlement?.god === me && c.settlement.cult), text: 'A cult took root in one of your towns. Answer it with an order there before it rises.' },
+  { id: 'legend', when: (g) => g.legends.some((l) => l.alive), text: 'A legend walks the world. Legends fight evils, found towns and win Divine Power for their god.' },
+  { id: 'state', when: (g) => g.states.length, text: 'A god founded a state: its towns are shaded and bordered. Found a state once you hold 2 or 3 towns.' },
+];
+
+// The step to show now, or null. me: the human god's id. selected: the selected hex, or null.
+function guideStep(g, me, selected = null) {
+  if (!guided(g)) return null;
+  if (g.stage === 'draft') return { id: 'draft', target: '.dpower', text: 'Each card is a domain, a part of the world you rule. The Ambition line is how you score extra. Keep 2.' };
+  if (g.stage === 'swap') return { id: 'swap', text: 'You may trade a card with the discard pool. For a first game, keep yours and press Done.' };
+  if (g.stage === 'sheet') return { id: 'sheet', fill: true, text: 'Name your god and your people, then pick 2 traits. Or let the Guide fill it in.' };
+  if (g.stage === 'maps') return { id: 'maps', target: '.maps', text: 'Pick a world. More land means more room to grow.' };
+  if (g.stage === 'end') return { id: 'end', target: '.menu', text: 'Your world is now a campaign setting. Open Save, export & new game to download it.' };
+  const ph = g.phase, r = g.round;
+  if (r === 1 && ph === 'diplomacy') return { id: 'dip', target: '[data-pact], [data-accept]', text: 'Propose a pact with one god. Gods in a pact don\'t attack each other. Then start planning.' };
+  if (ph === 'planning' && r <= UNLOCK_ROUND) {
+    const orders = G.ordersFor(g, me), b = G.budget(g, me), left = b.max - b.actions;
+    if (r === 1 && !orders.length) {
+      return selected === null ? { id: 'pick', suggest: true, text: 'Every god starts with no towns. Pick a hex for your first one, or let the Guide pick a good one.' }
+        : { id: 'settle', target: '#order', text: 'Choose Found a settlement, give your town a name, and press Add order.' };
+    }
+    if (r === 1) return { id: 'rest', target: '[data-next]', text: left ? `You have ${left} action${left > 1 ? 's' : ''} left. Spawn a people on another hex, or press Submit orders.` : 'All your actions are spent. Press Submit orders.' };
+    if (r === 2) return { id: 'fortify', target: '.ambitions', text: 'Fortify your town: rivals attack weak towns. Your Ambitions, here, fill as you act. Each step is +3 Divine Power.' };
+    return { id: 'unlock', text: 'Every action is open now. Point at one, or open the Wiki, to read what it does.' };
+  }
+  if (r === 1 && ph === 'execution') return { id: 'exec', target: '[data-next]', text: 'Every god\'s orders happen at once. Press Resolve all orders.' };
+  if (r === 1 && ph === 'results') return { id: 'results', target: '.scores', text: 'Press Show beside a line to find it on the map. Divine Power, in this table, is your score.' };
+  if (r === 2 && ph === 'event') return { id: 'event', text: 'Each round opens with an event. Its hex is ringed in red on the map.' };
+  const tip = TIPS.find((t) => !g.guide.seen.includes(t.id) && t.when(g, me));
+  return tip ? { ...tip, tip: true } : null;
+}
+
+return { CORE, UNLOCK_ROUND, LOCKED, startGuide, guided, locked, suggestHex, guideStep };
+})();
 M.main = (() => {
 // The web player UI: lobby, domain draft, map vote, round loop and export. Hot-seat: one device is passed around.
 const G = M.game;
@@ -5005,6 +5066,7 @@ const { hexLabel } = M.world;
 const { toMarkdown, download } = M.export;
 const { randomSeed } = M.rng;
 const SIM = M.sim;
+const { guideStep, startGuide, suggestHex, locked, LOCKED } = M.guide;
 const { wikiHtml, keywords, keywordParts } = M.wiki;
 
 const KEY = 'godstein-save-v1';
@@ -5034,6 +5096,7 @@ function render() {
   const was = document.activeElement?.id;
   if (!g) (ui.sim ? renderSim : renderLobby)();
   else ({ draft: renderDraft, swap: renderSwap, sheet: renderSheet, maps: renderMaps, play: renderPlay, end: renderEnd })[g.stage]();
+  addGuide();
   document.title = g ? `${TITLES[g.stage]}${g.round && g.stage === 'play' ? `, round ${g.round}` : ''} · Godstein` : 'Godstein';
   // innerHTML drops focus to <body>: put it back on the same control, or on the new screen's heading so it is announced.
   if (!document.activeElement || document.activeElement === document.body) {
@@ -5043,6 +5106,45 @@ function render() {
   markKeywords(app);
   save();
 }
+
+// ---------- Game Guide: one step at a time, on top of whatever screen is open ----------
+
+function addGuide() {
+  const me = g?.phase === 'planning' ? g.planIndex : g?.players.find((p) => !p.ai)?.id;
+  const step = g ? guideStep(g, me, ui.selected) : null;
+  if (!step) return;
+  const html = ui.guideHidden ? '<p class="guide hidden"><button id="guideshow" class="ghost">Show guide</button></p>'
+    : `<section class="card tight guide" aria-labelledby="guidehead"><h2 id="guidehead" tabindex="-1">Guide</h2><p>${esc(step.text)}</p>
+      <p class="row">${step.suggest ? '<button id="guidepick" class="primary">Pick a hex for me</button>' : ''}${step.fill ? '<button id="guidefill" class="primary">Fill this in for me</button>' : ''}${step.tip ? '<button id="guideok">Got it</button>' : ''}
+      <button id="guidehide" class="ghost">Hide guide</button><button id="guideskip" class="ghost">Skip the guide</button></p></section>`;
+  const at = app.querySelector('.roundbar');
+  if (at) at.insertAdjacentHTML('afterend', html);
+  else if (app.querySelector('.side')) app.querySelector('.side').insertAdjacentHTML('afterbegin', html);
+  else app.querySelector('h1')?.insertAdjacentHTML('afterend', html);
+  if (!ui.guideHidden && step.target) for (const el of app.querySelectorAll(step.target)) el.classList.add('guide-target');
+  if (!ui.guideHidden && ui.guideSaid !== step.text) { ui.guideSaid = step.text; say(`Guide: ${step.text}`); }
+  const on = (id, f) => document.getElementById(id)?.addEventListener('click', f);
+  on('guideshow', () => { ui.guideHidden = false; ui.guideSaid = null; render(); document.getElementById('guidehead')?.focus(); });
+  on('guidehide', () => { ui.guideHidden = true; render(); document.getElementById('guideshow').focus(); });
+  on('guideskip', () => { g.guide = null; render(); });
+  on('guideok', () => { g.guide.seen.push(step.id); render(); });
+  on('guidepick', () => {
+    const hex = suggestHex(g, me);
+    if (hex === null) return say('The Guide found no good hex. Click any land hex.');
+    ui.selected = ui.cursor = hex; ui.action = 'settle'; render(); centerOn(hex);
+    say(`The Guide picked ${hexLabel(g.world, hex)}.`);
+  });
+  on('guidefill', () => {
+    const f = document.getElementById('sheet'), set = (n, v) => { if (!f.elements[n].value.trim()) f.elements[n].value = v; };
+    set('godName', 'Aurel the Dawnbringer'); set('pname', 'the Aurelians');
+    const traits = [...f.querySelectorAll('input[name=trait]')];
+    traits.forEach((t, k) => { t.checked = k < PEOPLE_TRAIT_COUNT; });
+    say('Filled in. Change anything you like, then press Done.');
+  });
+}
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && document.getElementById('guidehide') && !document.querySelector('dialog[open]')) document.getElementById('guidehide').click();
+});
 
 // ---------- Keywords: game terms explain themselves on hover or focus; a click opens the wiki at them. ----------
 
@@ -5107,6 +5209,7 @@ function renderLobby() {
     ${frozen ? `<div class="card" role="alert"><p><strong>The last AI test run stopped responding</strong> in game ${frozen.game} (seed <code>${esc(frozen.seed)}</code>), at ${esc(frozen.where)}. Its last log lines:</p>
       <ul>${frozen.last.map((t) => `<li>${esc(t)}</li>`).join('')}</ul><p class="row"><button id="frozenwatch">Watch that game</button><button id="frozenok" class="ghost">Dismiss</button></p></div>` : ''}
     ${validSave(saved) ? `<p><button id="resume" class="primary">Resume saved game${saved.round ? ` (round ${saved.round})` : ''}</button></p>` : ''}
+    ${aiOnly ? '' : '<p class="loadrow"><button id="guided" type="button">First game? Play with the Guide</button><br><span class="hint">You against 3 AI gods for 8 rounds, one step at a time.</span></p>'}
     <form id="lobby">
       <h2>New game</h2>
       <label>Mode <select id="mode"><option value="solo" ${solo ? 'selected' : ''}>Solo: you against AI gods</option><option value="group" ${mode === 'group' ? 'selected' : ''}>Group: pass one device around</option><option value="ai" ${aiOnly ? 'selected' : ''}>AI Player Mode: run test games</option></select></label>
@@ -5141,6 +5244,12 @@ function renderLobby() {
     render();
   };
   document.getElementById('mode').onchange = keep('mode');
+  document.getElementById('guided')?.addEventListener('click', () => {
+    const name = app.querySelector('input[name=p0]')?.value.trim() || 'You';
+    g = startGuide(G.newGame({ names: [name], ais: 3, rounds: 8, skipTimers: true, seed: randomSeed() }));
+    AI.setupAis(g); ui.curtain = true; ui.msg = ''; ui.guideHidden = false;
+    render();
+  });
   for (const [id, key] of [['count', 'players'], ['ais', 'ais']]) { const el = document.getElementById(id); if (el) el.onchange = keep(key); }
   document.getElementById('frozenok')?.addEventListener('click', () => { markSim(null); render(); });
   document.getElementById('frozenwatch')?.addEventListener('click', () => { markSim(null); g = SIM.setupGame({ ...frozen.opts, seed: frozen.seed }); ui.selected = ui.cursor = null; render(); });
@@ -5609,7 +5718,7 @@ function planningPanel() {
   const sel = ui.selected;
   const shapes = [...Object.entries(RELIEF), ...Object.entries(BIOMES).filter(([, v]) => !v.water)].map(([k, v]) => [k, esc(v.name)]);
   const effects = choicesFor(ARTIFACT_EFFECTS, p.domains).map((k) => { const e = ARTIFACT_EFFECTS[k]; return [k, `${esc(e.name)}${e.domain ? ` (${esc(e.domain)})` : ''}<span class="hint">${esc(e.text)}</span>`]; });
-  const actions = sel === null ? [] : G.actionsFor(g, pid).map((k) => { const a = ACTIONS[k]; return [k, `${esc(a.name)}${a.domain ? ` [${esc(a.domain)}]` : ''} (${G.actionCost(g, pid, k, sel)})`, G.checkOrder(g, pid, k, sel)]; });
+  const actions = sel === null ? [] : G.actionsFor(g, pid).map((k) => { const a = ACTIONS[k]; return [k, `${esc(a.name)}${a.domain ? ` [${esc(a.domain)}]` : ''} (${G.actionCost(g, pid, k, sel)})`, G.checkOrder(g, pid, k, sel) || (locked(g, k, !!a.domain) ? LOCKED : null)]; });
   const allTraits = [...p.traits, raceTrait(p.people?.race)].filter(Boolean);
   const traits = allTraits.map((t) => ALL_TRAITS[t]?.name).filter(Boolean);
   return `<h2>${chip(p)} ${esc(p.godName)}: plan in secret</h2>
