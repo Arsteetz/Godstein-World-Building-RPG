@@ -889,6 +889,19 @@ function distance(world, a, b) {
 
 const isLand = (cell) => !cell.water;
 
+// How well a people lives on a hex: farmland and fresh water draw them, mountains, ice, sand and marsh hold them back.
+const LIVING = { grassland: 4, savanna: 4, forest: 3, jungle: 2, taiga: 2 };
+function habitability(world, cell) {
+  if (!isLand(cell)) return 0;
+  const v = (LIVING[cell.biome] ?? 1) + (cell.river ? 2 : 0) + (neighbors(world, cell.i).some((n) => world.cells[n].water) ? 1 : 0)
+    - (cell.relief === 'mountains' ? 2 : cell.relief === 'hills' ? 1 : 0);
+  return Math.max(0.5, v);
+}
+
+// What it costs a faith to cross a land hex: rivers carry it, high and harsh land slows it. Water stops it.
+const HARSH = ['desert', 'tundra', 'swamp', 'jungle', 'wastes', 'volcanic'];
+const travelCost = (cell) => 1 + (cell.relief === 'mountains' ? 2 : cell.relief === 'hills' ? 1 : 0) + (HARSH.includes(cell.biome) ? 1 : 0) - (cell.river ? 0.5 : 0);
+
 function makeNoise(rng) {
   const perm = new Uint8Array(512), vals = new Float32Array(256);
   const p = rng.shuffle([...Array(256).keys()]);
@@ -957,7 +970,7 @@ function generateWorld(seed, players, held = []) {
       const ridge = Math.max(...conts.map((o) => Math.max(0, 1 - segDist(qx, qy, o.ridge) / 2.6))) * (0.6 + 0.8 * en.fbm(x / 4, y / 4, 2));
       const elev = (0.6 * Math.max(-0.4, base) + 0.4 * en.fbm(x / 5, y / 5, 4) + 0.35 * ridge * Math.max(0, Math.min(1, base * 4))) * falloff;
       cells.push({ i: cells.length, c, r, elev, water: null, relief: 'lowland', biome: null, river: false, down: null, feature: null, ley: false,
-        people: null, settlement: null, state: null, landmark: null, _x: x, _y: y, _ny: ny });
+        people: null, faith: null, settlement: null, state: null, landmark: null, _x: x, _y: y, _ny: ny });
     }
   }
 
@@ -1128,11 +1141,13 @@ function generateWorld(seed, players, held = []) {
   }
 
   // Starting state: only humans, a northern and a southern population (3 tribe hexes each).
+  // Each homeland is one of the most livable spots in its band, and its first tribes take the best land beside it.
   const seedPeople = (id, name, rows, culture) => {
-    const start = free((c) => isLand(c) && rows(c.r) && c.relief !== 'mountains')[0] || free(isLand)[0];
+    const spots = free((c) => isLand(c) && rows(c.r) && c.relief !== 'mountains').sort((a, b) => habitability(world, b) - habitability(world, a));
+    const start = rng.pick(spots.slice(0, 5)) || free(isLand)[0];
     world.peoples.push({ id, name, race: 'Human', culture, god: null, origin: start.i, round: 0 });
     start.people = id;
-    neighbors(world, start.i).map((n) => cells[n]).filter((n) => isLand(n) && !n.people).slice(0, 2).forEach((n) => { n.people = id; });
+    neighbors(world, start.i).map((n) => cells[n]).filter((n) => isLand(n) && !n.people).sort((a, b) => habitability(world, b) - habitability(world, a)).slice(0, 2).forEach((n) => { n.people = id; });
   };
   seedPeople('humans-north', 'Northern Humans', (r) => r < h / 3, 'northern');
   seedPeople('humans-south', 'Southern Humans', (r) => r >= (2 * h) / 3, 'southern');
@@ -1210,14 +1225,14 @@ function hexLabel(world, i) {
   return `(${c.c + 1}, ${c.r + 1})`;
 }
 
-return { mapSize, neighbors, distance, isLand, generateWorld, nameGeography, placeNames, hexLabel };
+return { mapSize, neighbors, distance, isLand, habitability, travelCost, generateWorld, nameGeography, placeNames, hexLabel };
 })();
 M.game = (() => {
 // Game rules: setup, orders, simultaneous resolution, events and scoring. No DOM here.
 const { makeRng, hashString } = M.rng;
 const { DOMAINS, NATURAL_DOMAINS, GOD_COLORS, BIOMES, RELIEF, ACTIONS, LEGEND_KINDS, EVENTS, EVENT_DECKS, MAX_DOMAINS, LEGEND_ROUNDS, ARTIFACT_EFFECTS, AMBITIONS, AMBITION_POWER,
   BUILDINGS, MAX_BUILDINGS, maxBuildings, CULT_ROUNDS, PEACEFUL, LEGEND_NAMES, DEVOTION, MORTAL_DEEDS, SETTLE_GAP, DEEDS, VICTORIES, PRAYER, PRAYERS, LESSER_POWERS, POWER_FAVOR, POWER_DEMANDS, RELIC_TYPES, CURSE_CHANCE, ANCIENT_ARTIFACTS, relicType, raceTrait } = M.data;
-const { generateWorld, neighbors, distance, isLand, hexLabel } = M.world;
+const { generateWorld, neighbors, distance, isLand, hexLabel, habitability, travelCost } = M.world;
 
 const MAX_ACTIONS = 3;
 const MAX_HEXES = 3;
@@ -2558,6 +2573,7 @@ function endOfRound(g, out, rng) {
   riftsAct(g, out, rng);
   unclaimedEffects(g, out, rng);
   psychicLeech(g, out);
+  spreadFaith(g);
   mortalsAct(g, out, rng);
   // Satyrs' fey charm draws in an independent settlement nearby now and then.
   for (const c of w.cells.filter((x) => x.settlement?.god === null)) {
@@ -2567,7 +2583,10 @@ function endOfRound(g, out, rng) {
   // Settlements of a people spread their tribes into neighbouring land.
   const spread = unclaimed(g, 'Blood') ? 0.25 : 0.5;
   for (const c of w.cells.filter((x) => x.settlement)) {
-    const n = rng.pick(neighbors(w, c.i).map((i) => w.cells[i]).filter((x) => isLand(x) && !x.people && !x.settlement));
+    // Tribes follow good land: a free neighbour is picked in proportion to how livable it is.
+    const ns = neighbors(w, c.i).map((i) => w.cells[i]).filter((x) => isLand(x) && !x.people && !x.settlement);
+    let roll = rng.next() * ns.reduce((t, x) => t + habitability(w, x), 0);
+    const n = ns.find((x) => (roll -= habitability(w, x)) < 0) || ns[ns.length - 1];
     const q = c.settlement.god;
     const always = has(g, q, 'Life') || trait(g, q, 'fertile') || (has(g, q, 'Moon') && !fullMoon(g)) || (trait(g, q, 'tideriders') && coastal(w, c) && fire(g, q, 'tideriders'))
       || (COLD.includes(c.biome) && wonderNear(g, q, 'Land Beyond the North Wind', c.i)) || wonderNear(g, q, 'Paradise of Rain', c.i, 3) || patronNear(g, q, 'mother', c.i, 3);
@@ -3018,15 +3037,67 @@ function mortalDeed(g, pid, out, rng) {
   }
 }
 
-// What may draw a town into a cult: another god's temple or prophet within 3 hexes or landmark within 2, or an awakened evil within 4.
+// Religions: each god's faith spreads from its holy sites, one ring of hexes a round. A site's reach is spent faster over
+// hills, mountains and harsh land, and rivers carry it; water stops it. A hex keeps its faith until a stronger one arrives,
+// and loses it once no holy site reaches it.
+const HOLY_REACH = { temple: 5, wonder: 4, power: 4, capital: 3, landmark: 3 }; // on open lowland a site reaches 1 hex less than this
+function holySites(g) {
+  const w = g.world, out = [];
+  const add = (pid, hex, kind, name) => { if (pid !== null && pid !== undefined) out.push({ pid, hex, reach: HOLY_REACH[kind], kind, name }); };
+  for (const c of w.cells) {
+    const s = c.settlement;
+    if (s && hasBuilding(c, 'temple')) add(s.god, c.i, 'temple', `the temple of ${s.name}`);
+    else if (s?.capital) add(s.god, c.i, 'capital', s.name);
+    if (c.landmark) add(c.landmark.god, c.i, 'landmark', c.landmark.name);
+    if (c.feature?.type === 'wonder' && !c.feature.hidden) add(wonderHolder(g, c), c.i, 'wonder', `the ${c.feature.name}`);
+    if (c.feature?.type === 'power') add(c.feature.patron, c.i, 'power', c.feature.name);
+  }
+  return out;
+}
+
+// For each god with holy sites, the faith's strength left on every hex (0 where it doesn't reach).
+function faithStrength(g, sites) {
+  const w = g.world, by = new Map();
+  for (const x of sites) {
+    if (!by.has(x.pid)) by.set(x.pid, new Float64Array(w.cells.length));
+    const str = by.get(x.pid);
+    if (x.reach <= str[x.hex]) continue;
+    str[x.hex] = x.reach;
+    for (const queue = [x.hex]; queue.length;) {
+      const i = queue.pop();
+      for (const n of neighbors(w, i)) {
+        const v = str[i] - travelCost(w.cells[n]);
+        if (isLand(w.cells[n]) && v > str[n]) { str[n] = v; queue.push(n); }
+      }
+    }
+  }
+  return by;
+}
+
+function spreadFaith(g) {
+  const w = g.world, sites = holySites(g), by = faithStrength(g, sites);
+  const at = (pid, i) => (pid === null || pid === undefined ? 0 : by.get(pid)?.[i] || 0);
+  const holy = new Set(sites.map((x) => `${x.pid}:${x.hex}`));
+  const next = w.cells.map((c) => {
+    let top = at(c.faith, c.i) > 0 ? c.faith : null, v = at(top, c.i);
+    for (const [pid, str] of by) {
+      if (str[c.i] > v && (holy.has(`${pid}:${c.i}`) || neighbors(w, c.i).some((n) => w.cells[n].faith === pid))) { top = pid; v = str[c.i]; }
+    }
+    return top;
+  });
+  w.cells.forEach((c, k) => { c.faith = next[k]; });
+}
+
+// What may draw a town into a cult: another god's faith having spread to it, a prophet within 3 hexes, or an awakened evil within 4.
 function cultSources(g, c, pid) {
   const w = g.world;
   const d = (x) => distance(w, x, c.i);
   const src = [];
+  if (c.faith !== null && c.faith !== undefined && c.faith !== pid) {
+    const from = holySites(g).filter((x) => x.pid === c.faith).sort((a, b) => d(a.hex) - d(b.hex))[0];
+    src.push({ god: c.faith, name: godName(g, c.faith), why: `the faith of ${godName(g, c.faith)}${from ? `, spreading from ${from.name}` : ''}` });
+  }
   for (const x of w.cells) {
-    const q = x.settlement?.god;
-    if (q !== null && q !== undefined && q !== pid && hasBuilding(x, 'temple') && d(x.i) <= 3) src.push({ god: q, name: godName(g, q), why: `the temple of ${x.settlement.name}` });
-    if (x.landmark && x.landmark.god !== pid && d(x.i) <= 2) src.push({ god: x.landmark.god, name: godName(g, x.landmark.god), why: x.landmark.name });
     if (x.feature?.type === 'evil' && x.feature.awake && d(x.i) <= 4) src.push({ god: null, evil: x.i, name: x.feature.name, why: `whispers from ${x.feature.name}` });
   }
   for (const l of g.legends.filter((y) => y.alive && y.kind === 'prophet' && y.god !== pid && d(y.hex) <= 3)) src.push({ god: l.god, name: godName(g, l.god), why: `the prophet ${l.name}` });
@@ -4067,7 +4138,7 @@ function checkVictory(g) {
   return { id: best.id, path: 'divine power', text: `${godName(g, best.id)} ends the Age of Gods with the most Divine Power (${best.power}${by}).` };
 }
 
-return { MAX_ACTIONS, MAX_HEXES, YEARS_PER_ROUND, ART_FULL, POWER, HEGEMONY, hegemonyShare, CONCORD, WONDERS_WIN, FAITH, concordPacts, newGame, migrate, keepDomains, finishKeep, resolveSwap, finishDraft, heldNatural, previewWorld, mapPicker, chooseMap, ENDLESS_TARGET, era, years, godName, has, trait, coastal, isBeast, hasArt, wonderHolder, powers, riteDomains, actionCost, maxHexes, maxActions, ordersFor, budget, actionsFor, checkOrder, addOrder, findClashes, rollOff, hasPact, makePact, breakPact, resolveRound, AMBITION_MEASURE, longGame, ambitionSteps, ambitions, previewOrder, LEGEND_TEXT, legendName, defense, fullMoon, hasBuilding, buildingWeights, deedCount, devotion, deedWeights, demandMet, rollEvent, nextPhase, scores, endAge, prayerFor, answers, claimPaths, checkVictory };
+return { MAX_ACTIONS, MAX_HEXES, YEARS_PER_ROUND, ART_FULL, POWER, HEGEMONY, hegemonyShare, CONCORD, WONDERS_WIN, FAITH, concordPacts, newGame, migrate, keepDomains, finishKeep, resolveSwap, finishDraft, heldNatural, previewWorld, mapPicker, chooseMap, ENDLESS_TARGET, era, years, godName, has, trait, coastal, isBeast, hasArt, wonderHolder, powers, riteDomains, actionCost, maxHexes, maxActions, ordersFor, budget, actionsFor, checkOrder, addOrder, findClashes, rollOff, hasPact, makePact, breakPact, resolveRound, AMBITION_MEASURE, longGame, ambitionSteps, ambitions, previewOrder, LEGEND_TEXT, legendName, defense, fullMoon, hasBuilding, buildingWeights, deedCount, devotion, deedWeights, HOLY_REACH, holySites, spreadFaith, demandMet, rollEvent, nextPhase, scores, endAge, prayerFor, answers, claimPaths, checkVictory };
 })();
 M.ai = (() => {
 // AI gods for solo play (PD section 8): hidden domains, a 2+1 action split from the domain priority table,
@@ -4697,7 +4768,7 @@ return { setupGame, STALL_STEPS, MAX_MS, startGame, where, stepGame, runGame, DU
 })();
 M.map = (() => {
 // Renders a world as an SVG string. Pointy-top hexes, odd rows shifted right.
-// Visual layers, bottom to top: biome fill → state territory wash → rivers and ley lines → state borders → relief texture → markers.
+// Visual layers, bottom to top: biome fill → state territory wash → rivers and ley lines → culture and faith edges → state borders → relief texture → markers.
 // Every marker is drawn by one function (MARK) so the map, the map key and the hex card all show the same symbol.
 const { BIOMES, RELIEF, ARTIFACT_EFFECTS, ALL_TRAITS, WONDER_TEXT, BUILDINGS, CULT_ROUNDS, LESSER_POWERS, POWER_DEMANDS } = M.data;
 const { hexLabel, neighbors, placeNames } = M.world;
@@ -4746,7 +4817,8 @@ function renderMap(world, opts = {}) {
   const legendAt = new Map(legends.filter((l) => l.alive).map((l) => [l.hex, l.god]));
   const vw = HW * (world.w + 0.5), vh = 1.5 * S * (world.h - 1) + 2 * S;
   const godColor = (id) => (id === null || id === undefined ? NOGOD : players[id]?.color || NOGOD);
-  const base = [], wash = [], lines = [], borders = [], relief = [], tops = [], marks = [], shade = [];
+  const base = [], wash = [], lines = [], borders = [], edges = [], relief = [], tops = [], marks = [], shade = [];
+  const folk = (c) => c.settlement?.people ?? c.people ?? null;
   for (const c of world.cells) {
     const p = center(c), [x, y] = p;
     const owner = c.state !== null && c.state !== undefined ? states[c.state]?.god : undefined;
@@ -4761,6 +4833,13 @@ function renderMap(world, opts = {}) {
         if (n?.state !== c.state) borders.push(`<path d="M${pt(p, 0.9, j)}L${pt(p, 0.9, (j + 1) % 6)}" stroke="${col}" />`);
       });
     }
+    // Culture edges (dotted ink) where one people's land meets another's; faith edges (dashed, god colour) where a faith ends.
+    EDGE[c.r & 1].forEach(([dc, dr], j) => {
+      const nc = c.c + dc, nr = c.r + dr;
+      const n = nc >= 0 && nc < world.w && nr >= 0 && nr < world.h ? world.cells[nr * world.w + nc] : null;
+      if (folk(c) && n && folk(n) && folk(n) !== folk(c)) edges.push(`<path class="folk" d="M${pt(p, 1, j)}L${pt(p, 1, (j + 1) % 6)}" />`);
+      if (c.faith !== null && c.faith !== undefined && n?.faith !== c.faith) edges.push(`<path class="faith" d="M${pt(p, 0.74, j)}L${pt(p, 0.74, (j + 1) % 6)}" stroke="${godColor(c.faith)}" />`);
+    });
     if (c.river && c.down !== null) { const q = center(world.cells[c.down]); lines.push(`<line class="river" x1="${x}" y1="${y}" x2="${q[0]}" y2="${q[1]}" />`); }
     if (c.ley) for (const n of neighbors(world, c.i)) if (n > c.i && world.cells[n].ley) { const q = center(world.cells[n]); lines.push(`<line class="ley" x1="${x}" y1="${y}" x2="${q[0]}" y2="${q[1]}" />`); }
     const f = visibleFeature(c.feature, reveal);
@@ -4793,7 +4872,7 @@ function renderMap(world, opts = {}) {
   const ring = (i, cls) => { if (i === null || i === undefined) return ''; const pts = poly(center(world.cells[i]), 1); return `<polygon class="halo" points="${pts}" /><polygon class="${cls}" points="${pts}" />`; };
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${vw.toFixed(1)} ${vh.toFixed(1)}" class="map" aria-hidden="true">
 <style>${MAP_CSS}</style>
-<g>${base.join('')}</g><g class="wash">${wash.join('')}</g><g>${lines.join('')}</g><g class="borders">${borders.join('')}</g><g>${relief.join('')}</g><g class="shade">${shade.join('')}</g><g>${marks.join('')}</g><g>${tops.join('')}</g><g>${labels.join('')}</g>
+<g>${base.join('')}</g><g class="wash">${wash.join('')}</g><g>${lines.join('')}</g><g>${edges.join('')}</g><g class="borders">${borders.join('')}</g><g>${relief.join('')}</g><g class="shade">${shade.join('')}</g><g>${marks.join('')}</g><g>${tops.join('')}</g><g>${labels.join('')}</g>
 ${ring(event, 'evt')}${ring(cursor, 'cur')}${ring(selected, 'sel')}
 </svg>`;
 }
@@ -4802,7 +4881,7 @@ const MAP_CSS = `.map polygon[data-i]{stroke:rgba(60,40,20,.22);stroke-width:.5}
 .map .relief{fill:none;stroke:rgba(50,30,12,.45);stroke-width:.8;stroke-linejoin:round;stroke-linecap:round}
 .map .bld{font:3.4px serif;text-anchor:middle;fill:#2b1d0e}.map .letter{font:bold 6px serif;text-anchor:middle;fill:#111}.map .river{stroke:#4d7590;stroke-width:1.8;stroke-linecap:round}
 .map .ley{stroke:#7d4ab0;stroke-width:.9;stroke-dasharray:1.2 1.6;stroke-linecap:round;opacity:.85}
-.map .wash{opacity:.32}.map .borders path{stroke-width:1.4;stroke-linecap:round;fill:none}
+.map .wash{opacity:.32}.map .folk{stroke:rgba(43,29,14,.7);stroke-width:.7;stroke-dasharray:.4 1;stroke-linecap:round;fill:none}.map .faith{stroke-width:1;stroke-dasharray:1.6 1.1;fill:none}.map .borders path{stroke-width:1.4;stroke-linecap:round;fill:none}
 .map .sel{fill:none;stroke:#fff;stroke-width:2}.map .cur{fill:none;stroke:#fff;stroke-width:1.2;stroke-dasharray:2 2}.map .evt{fill:none;stroke:#a3261b;stroke-width:1.6}
 .map .nm{text-anchor:middle;font-family:Georgia,serif;font-style:italic;paint-order:stroke;stroke:rgba(245,236,215,.8);stroke-width:1.4px;stroke-linejoin:round}
 .map .nm.continent{font-size:10px;font-style:normal;letter-spacing:2px;text-transform:uppercase;fill:#2b1d0e;opacity:.6}
@@ -4818,6 +4897,8 @@ function swatch(kind, { color = NOGOD, letter = '', type } = {}) {
     settlement: () => MARK.settlement(6, 6, color, letter), capital: () => MARK.capital(6, 7, color, letter), tribe: () => MARK.tribe(6, 6.5, color),
     feature: () => MARK.feature(6, 6, type), landmark: () => MARK.landmark(6, 6), relic: () => MARK.relic(6, 6), building: () => big(MARK.building(6, 6, type)), cult: () => big(MARK.cult(6, 6, color)), legend: () => MARK.legend(6, 6.3, color), mountains: () => MARK.mountains(6.6, 6.5), hills: () => MARK.hills(6, 6.5),
     river: () => '<line class="river" x1="1" y1="9" x2="11" y2="3" />', ley: () => '<line class="ley" x1="1" y1="9" x2="11" y2="3" />',
+    faith: () => `<polygon points="${poly([6, 6], 0.55)}" fill="none" stroke="${color}" stroke-width="1.1" stroke-dasharray="1.6 1.1" />`,
+    folk: () => '<path class="folk" d="M1 9L11 3" />',
     state: () => `<polygon points="${poly([6, 6], 0.55)}" fill="${color}" fill-opacity=".32" stroke="${color}" stroke-width="1.4" />`,
     biome: () => `<polygon points="${poly([6, 6], 0.55)}" fill="${color}" stroke="rgba(60,40,20,.4)" stroke-width=".5" />`,
   }[kind]();
@@ -4837,6 +4918,8 @@ const MAP_KEY = [
     sym('capital', 'Capital', 'Seat of a state', { letter: 'A', color: '#E69F00' }),
     sym('tribe', 'Tribe', 'A people with no town yet; colour shows its god', { color: '#E69F00' }),
     sym('tribe', 'Unclaimed tribe', 'Follows no god'),
+    sym('folk', 'Culture edge', 'Where one people\'s land meets another\'s. Peoples spread first into good land: grassland, savanna, forest, rivers and shores'),
+    sym('faith', 'Faith', 'Edge of a god\'s faith, in its colour. It spreads a hex a round from temples, capitals, landmarks, held wonders and patron powers, farther over open land and along rivers; a rival faith can seed cults', { color: '#E69F00' }),
     sym('state', 'State', 'Shaded in its god\'s colour, outlined at the border', { color: '#E69F00' }),
     sym('landmark', 'Landmark', 'A named place raised by a god'),
     sym('relic', 'Artifact', 'Held here; each has one effect'),
@@ -4863,6 +4946,9 @@ function hexFacts(world, i, { players = [], states = [], artifacts = [], legends
     const pe = world.peoples.find((p) => p.id === c.people);
     rows.push({ svg: swatch('tribe', { color: col(pe?.god) }), head: pe?.name || 'A people', text: `Tribes live here${pe?.god !== null && pe?.god !== undefined ? `, followers of ${god(pe.god)}` : ', bound to no god'}.${traitText(world, c.people)}` });
   }
+  const home = world.peoples.find((x) => x.origin === i);
+  if (home) rows.push({ svg: swatch('tribe', { color: col(home.god) }), head: `Homeland of the ${home.name}`, text: 'Where this people first lived. Peoples spread outward into the best land nearby.' });
+  if (c.faith !== null && c.faith !== undefined) rows.push({ svg: swatch('faith', { color: col(c.faith) }), head: `Faith of ${god(c.faith)}`, text: `The faith of ${god(c.faith)} has spread here from its holy sites.${s && !s.capital && s.god !== c.faith ? ` It may seed a cult in ${s.name}.` : ''}` });
   if (c.state !== null && states[c.state]) rows.push({ svg: swatch('state', { color: col(states[c.state].god) }), head: states[c.state].name, text: `A state of ${god(states[c.state].god)}.` });
   const f = visibleFeature(c.feature, reveal);
   if (f) {
@@ -4908,7 +4994,7 @@ M.wiki = (() => {
 const { DOMAINS, DOMAIN_INFO, DOMAIN_POWERS, UNCLAIMED_EFFECTS, NATURAL_DOMAINS, PEOPLE_TRAITS, PEOPLE_TRAIT_COUNT, RACES, ARTIFACT_EFFECTS, ANCIENT_ARTIFACTS, VICTORIES, MORTAL_DEEDS, PRAYER, PRAYERS, LESSER_POWERS, POWER_FAVOR, POWER_DEMANDS, RELIC_TYPES, CURSE_TEXT, CURSE_CHANCE,
   ANCIENT_EVILS, AMBITIONS, AMBITION_POWER, ACTIONS, MAX_DOMAINS, LEGEND_KINDS, LEGEND_ROUNDS, EVENTS, EVENT_DECKS, WONDERS, WONDER_TEXT, WONDER_LORE, BIOMES, RELIEF,
   BUILDINGS, MAX_BUILDINGS, CULT_ROUNDS, RACE_TRAITS, ALL_TRAITS, DEEDS, DEVOTION } = M.data;
-const { MAX_ACTIONS, MAX_HEXES, YEARS_PER_ROUND, ENDLESS_TARGET, LEGEND_TEXT, POWER, ART_FULL } = M.game;
+const { MAX_ACTIONS, MAX_HEXES, YEARS_PER_ROUND, ENDLESS_TARGET, LEGEND_TEXT, POWER, ART_FULL, HOLY_REACH } = M.game;
 const { swatch, FEATURE, FEATURE_NOTE } = M.map;
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch]);
@@ -5003,7 +5089,9 @@ function wikiSections() {
       entry('Mortal agency', p('At the end of every round, with no god\'s order, peoples may raise a building, a legend may rise unbidden from one, a cult may take root, and a warlike people may march on a neighbour. Each god\'s peoples also do deeds of their own (below), and may found a hamlet right next to their towns, which a god can\'t. It all goes into the chronicle.')),
       ...Object.values(BUILDINGS).map((b) => entry(b.name, p(`${b.text} Favoured by ${list(b.domains)}. A settlement holds ${MAX_BUILDINGS} buildings at most, a capital ${MAX_BUILDINGS + 1}.`), { svg: swatch('building', { type: Object.keys(BUILDINGS).find((k) => BUILDINGS[k] === b) }) })),
       entry('Unbidden legends', p(`Buildings sometimes raise a legend on their own: schools give archmagi, temples prophets, castles builders, war camps heroes or tyrants, libraries sages, market halls merchant princes, harbors explorers and barrows heroes. A god has one unbidden legend at a time.`)),
-      entry('Cults', p(`A town near another god's temple, landmark or prophet, or near an awakened evil, may take up a cult. Unless its god answers it, after ${CULT_ROUNDS} rounds it rises: the town turns to the god it worships, or breaks away and feeds the evil. Your own temples keep cults out within 2 hexes.`), { svg: swatch('cult', { color: '#56B4E9' }) }),
+      entry('Cultures', p('Each people has a homeland, where it first lived. Every settlement spreads its people into a free neighbouring hex, and they favour good land: grassland and savanna most, then forest, with rivers and shores drawing them further. Mountains, hills, desert, tundra and swamp hold them back. A dotted line on the map marks where one people\'s land meets another\'s.'), { svg: swatch('folk') }),
+      entry('Faiths', p(`Each god's faith spreads one hex a round from its holy sites: temples (reach ${HOLY_REACH.temple}), held wonders and patron powers (${HOLY_REACH.wonder}), and capitals and landmarks (${HOLY_REACH.capital}). Each hex crossed spends 1 reach, 1 more for hills or harsh land (desert, tundra, swamp, jungle, wastes, volcanic land), 2 more for mountains, and half a point less along a river; water stops it. Where faiths meet, the stronger holds the hex. A faith fades from land no holy site reaches. A dashed line in the god's colour marks its edge.`), { svg: swatch('faith', { color: '#56B4E9' }) }),
+      entry('Cults', p(`A town that another god's faith has spread to, or near a living prophet of another god or an awakened evil, may take up a cult. Unless its god answers it, after ${CULT_ROUNDS} rounds it rises: the town turns to the god it worships, or breaks away and feeds the evil. Your own temples keep cults out within 2 hexes.`), { svg: swatch('cult', { color: '#56B4E9' }) }),
       entry('Prayers', p(`At the end of every round, each god's peoples pray for one thing that fits what is happening to them. Answer it with your orders next round for +${PRAYER.power} Divine Power and +${PRAYER.devotion} Devotion; ignore it and lose ${-PRAYER.ignored} Devotion. The planning screen shows the prayer and marks the order that answers it.`)),
       ...Object.values(PRAYERS).map((r) => entry(`Prayer: ${r.name}`, p(`When: ${r.when}. Answered by: ${r.answer}.`))),
       entry('Devotion', p(`Each god's Devotion runs from 0 to ${DEVOTION.max} and starts at ${DEVOTION.start}. Temples, landmarks, living prophets, festivals, saints, sealed evils and answered prayers raise it; lost or razed towns, ignored prayers, broken pacts and risen cults lower it. At ${DEVOTION.fervent} or more (Fervent), its peoples do 1 more deed a round and rarely make trouble. At ${DEVOTION.restless} or less (Restless), trouble is far likelier and rebellions can break out. At 0, its least-defended town (not a capital) forsakes it, and Devotion steadies at ${DEVOTION.apostasyReset}.`)),
