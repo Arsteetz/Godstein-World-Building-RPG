@@ -56,6 +56,37 @@ test('worlds are Earth-like: several continents, mountain ranges, lakes and long
   }
 });
 
+test('climate: rain shadows, growing rivers, draining lakes and polar ice', () => {
+  let shadowDry = 0, shadowWet = 0;
+  for (let s = 0; s < 20; s++) {
+    const w = generateWorld(`climate-${s}`, 4);
+    const at = (c, r) => w.cells[r * w.w + c];
+    // Rivers grow: flow never drops going downstream, and big rivers exist.
+    for (const c of w.cells.filter((x) => x.river && x.down !== null && w.cells[x.down].river)) assert.ok(w.cells[c.down].flow >= c.flow, `seed ${s}: flow grows at ${c.i}`);
+    assert.ok(w.cells.some((c) => c.flow >= 5), `seed ${s}: a river with tributaries`);
+    // Every lake has a river leaving it.
+    for (const c of w.cells.filter((x) => x.water === 'lake')) {
+      const body = new Set([c.i]);
+      for (const i of body) for (const n of neighbors(w, i)) if (w.cells[n].water === 'lake') body.add(n);
+      assert.ok([...body].some((i) => neighbors(w, i).some((n) => w.cells[n].river && !body.has(w.cells[n].down))), `seed ${s}: lake at ${c.i} drains`);
+    }
+    // Ice sits at the poles, never near the equator.
+    for (const c of w.cells.filter((x) => x.biome === 'ice' || x.biome === 'seaice')) assert.ok(Math.abs((c.r + 0.5) / w.h - 0.5) > 0.3, `seed ${s}: ice at row ${c.r}`);
+    assert.ok(w.cells.some((c) => c.biome === 'seaice'), `seed ${s}: sea ice`);
+    // Rain shadow: in the westerlies (wind blowing east), land just east of a mountain is drier than just west.
+    for (let r = 0; r < w.h; r++) {
+      const lat = Math.abs((r + 0.5) / w.h - 0.5) * 2;
+      if (lat <= 0.4 || lat >= 0.6) continue;
+      for (let c = 1; c < w.w - 1; c++) {
+        if (at(c, r).relief !== 'mountains') continue;
+        const west = at(c - 1, r), east = at(c + 1, r);
+        if (isLand(west) && isLand(east) && west.relief !== 'mountains' && east.relief !== 'mountains') { shadowWet += west.moist; shadowDry += east.moist; }
+      }
+    }
+  }
+  assert.ok(shadowDry < shadowWet, `lee sides are drier (${shadowDry.toFixed(1)} vs ${shadowWet.toFixed(1)})`);
+});
+
 test('starting peoples have their homelands on good land', () => {
   let home = 0, land = 0, n = 0;
   for (let s = 0; s < 20; s++) {

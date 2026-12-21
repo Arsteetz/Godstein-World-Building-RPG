@@ -115,7 +115,7 @@ test('the Gate of the Underworld sends a dying legend back once', () => {
   wonderBy(g, 'Gate of the Underworld', land[0], 0);
   land[0].settlement.fort = 9;
   g.unclaimed = [];
-  g.legends.push({ name: 'Orfeo', kind: 'builder', god: 0, hex: land[0].i, born: 1, dies: 2, alive: true, unbidden: true });
+  g.legends.push({ name: 'Orfeo', kind: 'builder', god: 0, hex: land[0].i, born: 1, dies: 2, alive: true, unbidden: false }); // raised, so no deed can sacrifice it first
   g.round = 2; g.clashes = [];
   assert.match(G.resolveRound(g).join('\n'), /Orfeo dies, and walks back out of the Gate of the Underworld/);
   const l = g.legends.find((x) => x.name === 'Orfeo');

@@ -73,7 +73,8 @@ export function renderMap(world, opts = {}) {
       if (folk(c) && n && folk(n) && folk(n) !== folk(c)) edges.push(`<path class="folk" d="M${pt(p, 1, j)}L${pt(p, 1, (j + 1) % 6)}" />`);
       if (c.faith !== null && c.faith !== undefined && n?.faith !== c.faith) edges.push(`<path class="faith" d="M${pt(p, 0.74, j)}L${pt(p, 0.74, (j + 1) % 6)}" stroke="${godColor(c.faith)}" />`);
     });
-    if (c.river && c.down !== null) { const q = center(world.cells[c.down]); lines.push(`<line class="river" x1="${x}" y1="${y}" x2="${q[0]}" y2="${q[1]}" />`); }
+    if (c.river && c.down !== null) { const q = center(world.cells[c.down]); lines.push(`<line class="river" x1="${x}" y1="${y}" x2="${q[0]}" y2="${q[1]}" stroke-width="${(1.2 + Math.min(2.6, Math.sqrt(c.flow || 1) * 0.6)).toFixed(1)}" />`); }
+    for (const a of c.delta || []) { const q = center(world.cells[a]); lines.push(`<line class="river" x1="${x}" y1="${y}" x2="${q[0]}" y2="${q[1]}" stroke-width="1.6" />`); }
     if (c.ley) for (const n of neighbors(world, c.i)) if (n > c.i && world.cells[n].ley) { const q = center(world.cells[n]); lines.push(`<line class="ley" x1="${x}" y1="${y}" x2="${q[0]}" y2="${q[1]}" />`); }
     const f = visibleFeature(c.feature, reveal);
     const s = c.settlement;
@@ -113,7 +114,7 @@ ${ring(event, 'evt')}${ring(cursor, 'cur')}${ring(selected, 'sel')}
 
 const MAP_CSS = `.map polygon[data-i]{stroke:rgba(60,40,20,.22);stroke-width:.5}.map .g{font:5.6px serif;text-anchor:middle}
 .map .relief{fill:none;stroke:rgba(50,30,12,.45);stroke-width:.8;stroke-linejoin:round;stroke-linecap:round}
-.map .bld{font:3.4px serif;text-anchor:middle;fill:#2b1d0e}.map .letter{font:bold 6px serif;text-anchor:middle;fill:#111}.map .river{stroke:#4d7590;stroke-width:1.8;stroke-linecap:round}
+.map .bld{font:3.4px serif;text-anchor:middle;fill:#2b1d0e}.map .letter{font:bold 6px serif;text-anchor:middle;fill:#111}.map .river{stroke:#4d7590;stroke-linecap:round}
 .map .ley{stroke:#7d4ab0;stroke-width:.9;stroke-dasharray:1.2 1.6;stroke-linecap:round;opacity:.85}
 .map .wash{opacity:.32}.map .folk{stroke:rgba(43,29,14,.7);stroke-width:.7;stroke-dasharray:.4 1;stroke-linecap:round;fill:none}.map .faith{stroke-width:1;stroke-dasharray:1.6 1.1;fill:none}.map .borders path{stroke-width:1.4;stroke-linecap:round;fill:none}
 .map .borders .prov{stroke:rgba(43,29,14,.55);stroke-width:.7;stroke-dasharray:1.6 1.2}
@@ -133,7 +134,7 @@ export function swatch(kind, { color = NOGOD, letter = '', type } = {}) {
   const body = {
     settlement: () => MARK.settlement(6, 6, color, letter), capital: () => MARK.capital(6, 7, color, letter), tribe: () => MARK.tribe(6, 6.5, color),
     feature: () => MARK.feature(6, 6, type), landmark: () => MARK.landmark(6, 6), relic: () => MARK.relic(6, 6), building: () => big(MARK.building(6, 6, type)), cult: () => big(MARK.cult(6, 6, color)), legend: () => MARK.legend(6, 6.3, color), mountains: () => MARK.mountains(6.6, 6.5), hills: () => MARK.hills(6, 6.5),
-    river: () => '<line class="river" x1="1" y1="9" x2="11" y2="3" />', ley: () => '<line class="ley" x1="1" y1="9" x2="11" y2="3" />',
+    river: () => '<line class="river" x1="1" y1="9" x2="11" y2="3" stroke-width="1.8" />', ley: () => '<line class="ley" x1="1" y1="9" x2="11" y2="3" />',
     faith: () => `<polygon points="${poly([6, 6], 0.55)}" fill="none" stroke="${color}" stroke-width="1.1" stroke-dasharray="1.6 1.1" />`,
     folk: () => '<path class="folk" d="M1 9L11 3" />',
     route: () => `<polyline class="route ${type}" points="1,9 11,3" />`,
@@ -168,7 +169,7 @@ export const MAP_KEY = [
   { group: 'Buildings', items: Object.entries(BUILDINGS).map(([type, b]) => sym('building', b.name, `${b.text} Raised by its people, or by a god's Inspire order.`, { type })) },
   { group: 'Land', items: [
     sym('mountains', 'Mountains', `+${RELIEF.mountains.defense} defense`), sym('hills', 'Hills', `+${RELIEF.hills.defense} defense`),
-    sym('river', 'River', 'Lets desert hexes be settled normally'), sym('ley', 'Ley line', 'A current of magic')] },
+    sym('river', 'River', 'Widens downstream. Lets desert hexes be settled normally'), sym('ley', 'Ley line', 'A current of magic')] },
   { group: 'Routes and provinces', items: [
     sym('route', 'Road', 'Joins nearby towns of one god', { type: 'road' }), sym('route', 'Trail', 'Joins nearby towns of different gods, or of none', { type: 'trail' }),
     sym('route', 'Sea lane', 'Joins nearby ports across the sea', { type: 'sea' }), sym('route', 'Cut route', 'Closed by an event or a lair on the way; opens again when it passes', { type: 'trail cut' }),

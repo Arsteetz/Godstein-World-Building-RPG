@@ -115,7 +115,7 @@ export function generateWorld(seed, players, held = []) {
       const base = v[0] - (v.length > 1 ? Math.max(0, 0.25 - (v[0] - v[1])) * 3 : 0);
       const ridge = Math.max(...conts.map((o) => Math.max(0, 1 - segDist(qx, qy, o.ridge) / 2.6))) * (0.6 + 0.8 * en.fbm(x / 4, y / 4, 2));
       const elev = (0.6 * Math.max(-0.4, base) + 0.4 * en.fbm(x / 5, y / 5, 4) + 0.35 * ridge * Math.max(0, Math.min(1, base * 4))) * falloff;
-      cells.push({ i: cells.length, c, r, elev, water: null, relief: 'lowland', biome: null, river: false, down: null, feature: null, ley: false,
+      cells.push({ i: cells.length, c, r, elev, water: null, relief: 'lowland', biome: null, river: false, down: null, flow: 0, feature: null, ley: false,
         people: null, faith: null, settlement: null, state: null, landmark: null, _x: x, _y: y, _ny: ny });
     }
   }
@@ -158,9 +158,36 @@ export function generateWorld(seed, players, held = []) {
     for (const n of shore.slice(0, rng.int(4))) n.water = 'lake';
   }
 
-  // Rivers run downhill from the mountains (then hills) to a lake or the sea. A dead end becomes a lake.
-  const high = (rel) => rng.shuffle(cells.filter((c) => isLand(c) && c.relief === rel));
-  const sources = [...high('mountains'), ...high('hills')].slice(0, Math.round(land.length / 36) + 3);
+  // Temperature: latitude sets it and height cools it.
+  for (const cell of cells) {
+    const lat = Math.abs(cell._ny - 0.5) * 2;
+    let t = 1.05 - lat * 1.1 + (tn.fbm(cell._x / 6, cell._y / 6, 2) - 0.5) * 0.25;
+    t -= cell.relief === 'mountains' ? 0.22 : cell.relief === 'hills' ? 0.08 : 0;
+    t += (has('Light') ? 0.08 : 0) - (has('Darkness') ? 0.06 : 0) - (has('Frost') ? 0.1 : 0) + (has('Flame') ? 0.05 : 0);
+    cell.temp = +t.toFixed(3);
+  }
+
+  // Rain: prevailing winds pick up moisture over water and drop it over land, most on windward slopes,
+  // so the lee of a range lies in a rain shadow. Trade winds and polar easterlies blow west, westerlies east.
+  const rain = new Float32Array(cells.length);
+  for (let r = 0; r < h; r++) {
+    const lat = Math.abs((r + 0.5) / h - 0.5) * 2;
+    const east = lat > 0.33 && lat < 0.67;
+    let air = 0.5;
+    for (let k = 0; k < w; k++) {
+      const cell = cells[r * w + (east ? k : w - 1 - k)];
+      if (cell.water) { air = Math.min(1, air + (cell.water === 'ocean' ? 0.3 : 0.15)); rain[cell.i] = air; continue; }
+      const lift = cell.relief === 'mountains' ? 0.5 : cell.relief === 'hills' ? 0.25 : 0.1;
+      rain[cell.i] = air * (0.75 + lift);
+      air *= 1 - lift;
+    }
+  }
+
+  // Rivers rise in the wettest highlands and run downhill to a lake or the sea; they merge where they meet.
+  // A dead end becomes a lake.
+  const sources = cells.filter((c) => isLand(c) && c.relief !== 'lowland')
+    .map((c) => [c, rain[c.i] + (c.relief === 'mountains' ? 0.3 : 0) + rng.next() * 0.5]).sort((a, b) => b[1] - a[1])
+    .slice(0, Math.round(land.length / 36) + 3).map(([c]) => c);
   for (const src of sources) {
     let cur = src;
     for (let step = 0; step < 300 && cur && isLand(cur); step++) {
@@ -179,24 +206,76 @@ export function generateWorld(seed, players, held = []) {
     }
   }
 
-  // Climate: latitude and height set temperature; noise plus nearby water set moisture.
+  // Every lake drains: a river leaves its lowest shore and heads for the sea, joining whatever it meets.
+  const outlet = new Map(); // lake hex → the hex its water leaves by
+  for (const lake of cells.filter((c) => c.water === 'lake')) {
+    if (outlet.has(lake.i)) continue;
+    const body = new Set([lake.i]);
+    for (const i of body) for (const n of neighbors(world, i)) if (cells[n].water === 'lake') body.add(n);
+    const shore = [...new Set([...body].flatMap((i) => neighbors(world, i)))].map((n) => cells[n])
+      .filter((c) => isLand(c) && !(c.river && body.has(c.down)))
+      .sort((a, b) => a.elev - b.elev);
+    if (!shore.length) continue;
+    for (const i of body) outlet.set(i, shore[0].i);
+    const seen = new Set();
+    const intoLake = (n) => { for (let k = 0; n && n.river && k < 300; k++) { if (body.has(n.down)) return true; n = cells[n.down]; } return false; };
+    for (let cur = shore[0], step = 0; cur && step < 300; step++) {
+      if (cur.river && cur.down !== null) break; // already runs somewhere
+      seen.add(cur.i);
+      cur.river = true;
+      const ns = neighbors(world, cur.i).filter((n) => !body.has(n) && !seen.has(n)).map((n) => cells[n]);
+      const next = ns.find((n) => n.water) || ns.find((n) => n.river && !intoLake(n))
+        || ns.filter((n) => inland[n.i] < inland[cur.i]).sort((a, b) => a.elev - b.elev)[0]
+        || ns.sort((a, b) => inland[a.i] - inland[b.i])[0];
+      if (!next) break;
+      cur.down = next.i;
+      if (next.water || next.river) break;
+      cur = next;
+    }
+  }
+
+  // Flow: how many river hexes feed each one, lakes passing theirs on to their outlet. Wider downstream.
+  for (const src of cells.filter((c) => c.river)) {
+    const been = new Set();
+    for (let cur = src; cur && !been.has(cur.i);) {
+      been.add(cur.i);
+      if (cur.water === 'lake') { cur = cells[outlet.get(cur.i)]; continue; }
+      if (cur.water || !cur.river) break;
+      cur.flow = (cur.flow || 0) + 1;
+      cur = cur.down === null ? null : cells[cur.down];
+    }
+  }
+
+  // A big river fans out into a delta: one or two more mouths through the flat land beside it, rich and wet.
+  const delta = new Set();
+  for (const m of cells.filter((c) => c.river && c.flow >= 6 && cells[c.down]?.water === 'ocean')) {
+    delta.add(m.i);
+    const arms = neighbors(world, m.i).map((n) => cells[n]).filter((n) => isLand(n) && !n.river && n.relief === 'lowland');
+    for (const a of arms.slice(0, 2)) {
+      const sea = neighbors(world, a.i).find((n) => cells[n].water === 'ocean');
+      if (sea === undefined) continue;
+      Object.assign(a, { river: true, down: sea, flow: Math.ceil(m.flow / 2) });
+      (m.delta ||= []).push(a.i); // the arms the mouth splits into
+      delta.add(a.i);
+    }
+  }
+
+  // Moisture: the rain, wetter at the equator and around 60°, drier around 30° and at the poles, plus nearby water.
   for (const cell of cells) {
     const lat = Math.abs(cell._ny - 0.5) * 2;
-    let t = 1.05 - lat * 1.1 + (tn.fbm(cell._x / 6, cell._y / 6, 2) - 0.5) * 0.25;
-    t -= cell.relief === 'mountains' ? 0.22 : cell.relief === 'hills' ? 0.08 : 0;
-    t += (has('Light') ? 0.08 : 0) - (has('Darkness') ? 0.06 : 0) - (has('Frost') ? 0.1 : 0) + (has('Flame') ? 0.05 : 0);
-    let m = (mn.fbm(cell._x / 6, cell._y / 6, 3) - 0.5) * 1.9 + 0.45;
-    if (neighbors(world, cell.i).some((n) => cells[n].water) || cell.river) m += 0.15;
-    m -= Math.min(0.24, Math.max(0, inland[cell.i] - 2) * 0.04); // deep inland is dry
+    let m = rain[cell.i] * 0.8 + 0.2 * Math.cos(lat * Math.PI * 3) + (mn.fbm(cell._x / 6, cell._y / 6, 3) - 0.5) * 0.7 + 0.08;
+    if (neighbors(world, cell.i).some((n) => cells[n].water) || cell.river) m += 0.12;
+    if (delta.has(cell.i)) m += 0.3;
     m += (has('Nature') ? 0.1 : 0) + (has('Twilight') ? 0.06 : 0) - (has('Light') ? 0.05 : 0);
-    cell.temp = +t.toFixed(3);
     cell.moist = +m.toFixed(3);
   }
 
+  // The shelf: shallow sea along the coast and over drowned land just below sea level.
+  const shelf = sorted[Math.floor((0.9 - landFrac) * sorted.length)];
   for (const cell of cells) {
-    if (cell.water === 'ocean') cell.biome = neighbors(world, cell.i).some((n) => isLand(cells[n])) ? 'coast' : 'deep';
+    if (cell.water === 'ocean') cell.biome = cell.temp < -0.02 ? 'seaice' : cell.elev >= shelf || neighbors(world, cell.i).some((n) => isLand(cells[n])) ? 'coast' : 'deep';
     else if (cell.water) cell.biome = 'lake';
-    else cell.biome = biomeFor(cell.temp, cell.moist, has('Twilight'));
+    else cell.biome = cell.temp < 0.02 ? 'ice' : biomeFor(cell.temp, cell.moist, has('Twilight'));
   }
 
   // Features. Wonders, ruin contents and sealed evils start hidden.

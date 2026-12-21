@@ -189,7 +189,7 @@ export function actionCost(g, pid, type, hex) {
   let cost = 1;
   if (type === 'settle') {
     const hard = cell.biome === 'jungle' ? !(has(g, pid, 'Nature') || trait(g, pid, 'wildfolk') || trait(g, pid, 'hardy'))
-      : cell.biome === 'wastes' || (cell.biome === 'desert' && !cell.river) ? !trait(g, pid, 'hardy') : false;
+      : cell.biome === 'wastes' || cell.biome === 'ice' || (cell.biome === 'desert' && !cell.river) ? !trait(g, pid, 'hardy') : false;
     if (hard && !trait(g, pid, 'shapechangers')) cost++;
     if (unclaimed(g, 'Frost') && COLD.includes(cell.biome)) cost++;
     if (unclaimed(g, 'Chaos')) cost++;
