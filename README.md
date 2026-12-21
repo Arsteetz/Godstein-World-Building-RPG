@@ -6,7 +6,7 @@ This is the **first playable version**. It runs in one browser: play **solo** ag
 
 ## What's in this version
 
-- **Solo mode.** You against 2 to 9 AI gods. The 30-card domain deck lets every god draw 3 and keep 2, up to 10 gods. Each AI god keeps 2 of its 3 domain cards in secret and plays the strategy the Product Definition gives those domains: its primary domain picks 2 actions and its secondary 1, it picks targets by its goal, then its favored terrain, then the nearest hex, and every AI god aims an action at a god who pulls clearly ahead. In diplomacy you see each god's mood toward you and can propose or accept a pact (a 2d6 reaction roll decides). Order and Peace gods always keep pacts; Trickery, Chaos and Infernal gods may break them. The game settles every clash roll, so nobody has to be the Arbiter. Solo games have no timers. A **Let the AI plan for me** button makes quick test runs easy, and group games have a **Skip timers** option.
+- **Solo mode.** You against 2 to 9 AI gods. The 30-card domain deck lets every god draw 3 and keep 2, up to 10 gods. Each AI god keeps 2 of its 3 domain cards in secret and plays the strategy the Product Definition gives those domains: its primary domain picks 2 actions and its secondary 1, it picks targets by its goal, then its favored terrain, then the nearest hex, and every AI god aims an action at a god who pulls clearly ahead. Each AI god also holds one Tarot card in secret, a second ambition that steers its orders but scores nothing; the end screen shows who held what and whether they fulfilled it. In diplomacy you see each god's mood toward you and can propose or accept a pact (a 2d6 reaction roll decides). Order and Peace gods always keep pacts; Trickery, Chaos and Infernal gods may break them. The game settles every clash roll, so nobody has to be the Arbiter. Solo games have no timers. A **Let the AI plan for me** button makes quick test runs easy, and group games have a **Skip timers** option.
 - **See where an action can go.** While planning, pick an action in **Show where I can** (or in the order form). The map shades every hex it can't target, and the hex card says why, for example "Too close: a god can't found a settlement within 1 hex of another".
 - **Game Guide for first-time players.** Press **First game? Play with the Guide** on the start screen to play a solo game against 3 AI gods. A Guide card gives one instruction at a time and moves on when you act. It points at what to use, can pick a good first hex and fill in your god sheet, and keeps the less common actions locked until round 3. After round 3 it speaks only the first time a clash, cult, legend or state appears. You can hide it (Escape) or skip it at any time, and your place in it is kept in the save.
 - **Domain draft, swap pool and god sheets.** Each player draws 3 domain cards in secret and keeps 2. The discards form a shared pool, and each god may secretly swap one domain for a pool card. If two gods reach for the same card, both lose it "to the world": its throne is hidden somewhere on the map. Then each player fills in a god sheet with a **chosen-people builder** (name, race and 2 traits: shared ones plus ones from your domains) and an **artifact builder** (one effect: shared ones plus ones from your domains). A "pass the device" screen hides each player's cards and orders.
@@ -32,7 +32,7 @@ This is the **first playable version**. It runs in one browser: play **solo** ag
 ## Not in this version yet (follow-ups)
 
 - Networked multiplayer (each player on their own device), with the architecture comparison asked for in section 9 of the Product Definition.
-- Fog of war, AI gods filling seats in a group game, the Council of the Gods pop-up, the tarot system, era map snapshots and campaign mode.
+- Fog of war, AI gods filling seats in a group game, the Council of the Gods pop-up, the tarot fate deck for events, era map snapshots and campaign mode.
 - Balance: point values, attack strength and map size per player count are first guesses to tune in playtests.
 
 ---
@@ -46,6 +46,7 @@ Plain HTML, CSS and JavaScript modules. No build step and no dependencies.
 - `js/ai.js`: AI gods for solo play (strategy table in `js/data.js`). They use domain powers, fight evils, chase thrones and build their people and artifacts too.
 - `js/game.js`: rules, order resolution, events and scoring (no DOM).
 - `js/data.js`: domains (powers, unclaimed effects), people traits, artifact effects, biomes, events and other tunable rules content. All values are first guesses to tune in playtests.
+- Tarot cards: `TAROT` in `js/data.js` (ambition, target and the intents that serve it). `tarot()` in `js/game.js` measures them.
 - `js/wiki.js`: the in-game wiki, generated from the rules tables. A new rules table needs one section added there.
 - `js/guide.js`: the Game Guide's steps, read from the game state (no DOM).
 - `js/worldtest.js`: measures the biomes of many generated worlds (no DOM). Its goals are `BIOME_GOALS`, `BIOME_CLASHES` and `WORLD_GOALS` in `js/data.js`.

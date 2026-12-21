@@ -1,6 +1,6 @@
 // The in-game wiki: every rule a player can look up, built from the rules tables so it changes when they do.
 import { DOMAINS, DOMAIN_INFO, DOMAIN_POWERS, UNCLAIMED_EFFECTS, NATURAL_DOMAINS, PEOPLE_TRAITS, PEOPLE_TRAIT_COUNT, RACES, ARTIFACT_EFFECTS, ANCIENT_ARTIFACTS, VICTORIES, MORTAL_DEEDS, PRAYER, PRAYERS, LESSER_POWERS, POWER_FAVOR, POWER_DEMANDS, RELIC_TYPES, CURSE_TEXT, CURSE_CHANCE,
-  ANCIENT_EVILS, AMBITIONS, AMBITION_POWER, ACTIONS, MAX_DOMAINS, LEGEND_KINDS, LEGEND_ROUNDS, EVENTS, EVENT_DECKS, WONDERS, WONDER_TEXT, WONDER_LORE, BIOMES, RELIEF,
+  ANCIENT_EVILS, AMBITIONS, AMBITION_POWER, TAROT, ACTIONS, MAX_DOMAINS, LEGEND_KINDS, LEGEND_ROUNDS, EVENTS, EVENT_DECKS, WONDERS, WONDER_TEXT, WONDER_LORE, BIOMES, RELIEF,
   BUILDINGS, MAX_BUILDINGS, CULT_ROUNDS, RACE_TRAITS, ALL_TRAITS, DEEDS, DEVOTION } from './data.js';
 import { MAX_ACTIONS, MAX_HEXES, YEARS_PER_ROUND, ENDLESS_TARGET, LEGEND_TEXT, POWER, ART_FULL, HOLY_REACH, CUTS } from './game.js';
 import { swatch, FEATURE, FEATURE_NOTE } from './map.js';
@@ -33,6 +33,8 @@ export function wikiSections() {
     { id: 'guide', title: 'How to play', entries: [
       entry('A round', `<ol>${ROUND.map(([k, v]) => `<li><strong>${k}.</strong> ${esc(v)}</li>`).join('')}</ol>`),
       entry('Domains and thrones', p(`Each god holds 2 domains from the draft and may claim more empty thrones, up to ${MAX_DOMAINS} in all. Every domain no god holds is unclaimed, and its absence changes the world.`)),
+      entry('Tarot of the AI gods', p('Each AI god is dealt one Tarot card in secret: a second ambition that steers its orders and scores no Divine Power. The cards are shown when the game ends. Long games ask for half as many again, except pacts, thrones and Devotion.')
+        + dl(Object.values(TAROT).map((t) => [t.name, `${esc(t.text)}: ${t.target}.`]))),
     ] },
     { id: 'win', title: 'Win conditions', entries: [
       entry('Claims', p('Every early win works the same way. A god that meets its condition at the end of a round claims it, and every god is told. If the god still meets it at the end of the next round, it wins. That gives the table one round to stop it, and every AI god turns on a claimant.')),

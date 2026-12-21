@@ -1,6 +1,6 @@
 // Game rules: setup, orders, simultaneous resolution, events and scoring. No DOM here.
 import { makeRng, hashString } from './rng.js';
-import { DOMAINS, NATURAL_DOMAINS, GOD_COLORS, BIOMES, RELIEF, ACTIONS, LEGEND_KINDS, EVENTS, EVENT_DECKS, MAX_DOMAINS, LEGEND_ROUNDS, ARTIFACT_EFFECTS, AMBITIONS, AMBITION_POWER,
+import { DOMAINS, NATURAL_DOMAINS, GOD_COLORS, BIOMES, RELIEF, ACTIONS, LEGEND_KINDS, EVENTS, EVENT_DECKS, MAX_DOMAINS, LEGEND_ROUNDS, ARTIFACT_EFFECTS, AMBITIONS, AMBITION_POWER, TAROT,
   BUILDINGS, MAX_BUILDINGS, maxBuildings, CULT_ROUNDS, PEACEFUL, LEGEND_NAMES, DEVOTION, MORTAL_DEEDS, SETTLE_GAP, DEEDS, VICTORIES, PRAYER, PRAYERS, LESSER_POWERS, POWER_FAVOR, POWER_DEMANDS, RELIC_TYPES, CURSE_CHANCE, ANCIENT_ARTIFACTS, relicType, raceTrait } from './data.js';
 import { generateWorld, neighbors, distance, isLand, hexLabel, habitability, travelCost, findRoutes, findProvinces } from './world.js';
 
@@ -837,6 +837,26 @@ export function ambitions(g, pid) {
     const reached = Math.max(p.ambitions?.[d] || 0, a.steps.filter((t) => now >= t).length);
     return { domain: d, ...a, now, reached, next: a.steps[reached] ?? null };
   });
+}
+
+// Counts for the Tarot cards that no domain Ambition or score already keeps.
+const TAROT_MEASURE = {
+  alone: (g, pid) => ownCells(g, pid).filter((c) => !onBorder(g, pid, c)).length,
+  buildings: (g, pid) => ownCells(g, pid).reduce((s, c) => s + (c.settlement.buildings || []).length, 0),
+  courted: (g, pid) => powers(g).reduce((s, c) => s + (c.feature.favor?.[pid] || 0), 0),
+  devotion: (g, pid) => devotion(g, pid),
+  justice: (g, pid) => (g.grudges || []).filter((x, k, all) => x.by === pid && all.slice(0, k).some((y) => y.by === x.on && y.on === pid)).length,
+  strikes: (g, pid) => (g.grudges || []).filter((x) => x.by === pid).length,
+};
+
+// An AI god's secret Tarot card and how far it has come; null for a god with no card (humans, older saves).
+export function tarot(g, pid) {
+  const card = Object.hasOwn(TAROT, g.players[pid].tarot) ? TAROT[g.players[pid].tarot] : null;
+  if (!card) return null;
+  const measure = TAROT_MEASURE[card.by] || AMBITION_MEASURE[card.by];
+  const now = measure ? measure(g, pid) : scores(g)[pid][card.by];
+  const target = Math.min(longGame(g) && !card.fixed ? Math.ceil(card.target * 1.5) : card.target, card.by === 'Peace' ? g.players.length - 1 : Infinity);
+  return { name: card.name, text: card.text, now, target, done: now >= target };
 }
 
 function checkAmbitions(g, out) {

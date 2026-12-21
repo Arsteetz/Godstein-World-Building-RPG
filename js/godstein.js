@@ -793,6 +793,34 @@ const AI_STRATEGY = {
   Travel: { archetype: 'Wanderer', terrain: 'plains', people: 'Halflings', legend: 'explorer', plan: ['power', 'settleFar', 'landmark', 'fortify'] },
 };
 
+// Tarot: each AI god is dealt one card in secret, a second ambition that steers its orders and scores nothing. Shown when the game ends.
+// by: what is counted (a domain's AMBITION_MEASURE, a scores() field, or TAROT_MEASURE in game.js); target: how many fulfil it by the end
+// (half as many again in long games, unless fixed); plan: intents in ai.js, tried in order.
+const TAROT = {
+  fool: { name: 'The Fool', text: 'Wander far: hexes between its two farthest settlements', by: 'Travel', target: 18, plan: ['settleFar'] },
+  magician: { name: 'The Magician', text: 'Hold artifacts', by: 'artifacts', target: 4, plan: ['artifact', 'attackArtifact'] },
+  priestess: { name: 'The High Priestess', text: 'Win favour with lesser powers', by: 'courted', target: 2, plan: ['court', 'settlePower'] },
+  empress: { name: 'The Empress', text: 'See its peoples raise buildings', by: 'buildings', target: 9, plan: ['inspire', 'settle'] },
+  emperor: { name: 'The Emperor', text: 'Rule states', by: 'states', target: 2, plan: ['state', 'settle'] },
+  hierophant: { name: 'The Hierophant', text: 'Raise landmarks', by: 'landmarks', target: 5, plan: ['landmark'] },
+  lovers: { name: 'The Lovers', text: 'Hold pacts with other gods', by: 'Peace', target: 4, fixed: true, plan: [] },
+  chariot: { name: 'The Chariot', text: 'Conquer settlements by attack', by: 'War', target: 2, plan: ['attackWeakest', 'settle'] },
+  strength: { name: 'Strength', text: 'Have walls across its settlements', by: 'Forge', target: 10, plan: ['fortify', 'settle'] },
+  hermit: { name: 'The Hermit', text: 'Hold settlements more than 2 hexes from any other god\'s', by: 'alone', target: 9, plan: ['settleAlone'] },
+  wheel: { name: 'Wheel of Fortune', text: 'Claim an empty throne', by: 'thrones', target: 1, fixed: true, plan: ['claimThrone', 'ascend', 'legend'] },
+  justice: { name: 'Justice', text: 'Strike back at gods who struck it first', by: 'justice', target: 1, plan: ['attackGrudge'] },
+  hanged: { name: 'The Hanged Man', text: 'Serve its own peoples: Devotion', by: 'devotion', target: 10, fixed: true, plan: ['prayer', 'landmark'] },
+  death: { name: 'Death', text: 'Hold settlements on or next to ruins', by: 'Death', target: 2, plan: ['settleRuins'] },
+  temperance: { name: 'Temperance', text: 'Hold settlements in different biomes', by: 'Chaos', target: 5, plan: ['settleNew'] },
+  devil: { name: 'The Devil', text: 'Steal or capture artifacts', by: 'Trickery', target: 1, plan: ['attackArtifact'] },
+  tower: { name: 'The Tower', text: 'Strike other gods\' settlements', by: 'strikes', target: 3, plan: ['attackSprawl', 'attackNearest'] },
+  star: { name: 'The Star', text: 'Hold wonders', by: 'wonders', target: 2, plan: ['settleWonder', 'settleFar'] },
+  moon: { name: 'The Moon', text: 'Hold settlements on a coast or river', by: 'Commerce', target: 9, plan: ['settleCoast'] },
+  sun: { name: 'The Sun', text: 'Raise legends', by: 'legends', target: 4, plan: ['legend'] },
+  judgement: { name: 'Judgement', text: 'Bring down evils, monsters, rifts or would-be gods', by: 'Light', target: 2, plan: ['attackMonster'] },
+  world: { name: 'The World', text: 'Hold settlements', by: 'settlements', target: 12, plan: ['settle'] },
+};
+
 // Domain pairs that make AI gods friendly or rivals (order doesn't matter). Everything else is neutral.
 const FRIENDLY_PAIRS = [['Life', 'Peace'], ['Life', 'Nature'], ['Life', 'Light'], ['Order', 'Peace'], ['Commerce', 'Peace'], ['Commerce', 'Forge'],
   ['Knowledge', 'Arcana'], ['Knowledge', 'Prophecy'], ['Forge', 'War'], ['Darkness', 'Trickery'], ['Death', 'Infernal'], ['Nature', 'Tempest'],
@@ -822,7 +850,7 @@ const AI_EPITHETS = ['the Unseen', 'the Old', 'of the Long Road', 'the Bright-Ey
   'of Cinder and Oath', 'the Cloud-Crowned', 'Who Dreams in Stone', 'the Sleeping Titan', 'the Wyrm-Throned', 'of the Drowned Court', 'the Sundered Crown', 'the Rimeheart',
   'of the Hollow Halls', 'the Seventh Son', 'the Forgetful', 'the Twelve-Eyed'];
 
-return { DOMAINS, DOMAIN_INFO, NATURAL_DOMAINS, UNCLAIMED_EFFECTS, DOMAIN_POWERS, PEOPLE_TRAITS, PEOPLE_TRAIT_COUNT, RACE_TRAITS, ALL_TRAITS, raceTrait, RACES, ARTIFACT_EFFECTS, RELIC_TYPES, relicType, CURSE_TEXT, CURSE_CHANCE, PRAYER, PRAYERS, POWER_FAVOR, POWER_DEMANDS, LESSER_POWERS, VICTORIES, choicesFor, ALIGNMENTS, GOD_COLORS, BIOMES, BIOME_GOALS, BIOME_CLASHES, WORLD_GOALS, RELIEF, WONDERS, WONDER_BASE, AMBITION_POWER, AMBITIONS, WONDER_TEXT, WONDER_LORE, ANCIENT_ARTIFACTS, ANCIENT_EVILS, ACTIONS, MAX_DOMAINS, LEGEND_ROUNDS, LEGEND_KINDS, LEGEND_NAMES, BUILDINGS, MAX_BUILDINGS, maxBuildings, DEVOTION, MORTAL_DEEDS, SETTLE_GAP, DEEDS, CULT_ROUNDS, PEACEFUL, EVENTS, EVENT_DECKS, AI_STRATEGY, FRIENDLY_PAIRS, RIVAL_PAIRS, PACT_KEEPERS, PACT_BREAKERS, AI_GOD_NAMES, AI_EPITHETS };
+return { DOMAINS, DOMAIN_INFO, NATURAL_DOMAINS, UNCLAIMED_EFFECTS, DOMAIN_POWERS, PEOPLE_TRAITS, PEOPLE_TRAIT_COUNT, RACE_TRAITS, ALL_TRAITS, raceTrait, RACES, ARTIFACT_EFFECTS, RELIC_TYPES, relicType, CURSE_TEXT, CURSE_CHANCE, PRAYER, PRAYERS, POWER_FAVOR, POWER_DEMANDS, LESSER_POWERS, VICTORIES, choicesFor, ALIGNMENTS, GOD_COLORS, BIOMES, BIOME_GOALS, BIOME_CLASHES, WORLD_GOALS, RELIEF, WONDERS, WONDER_BASE, AMBITION_POWER, AMBITIONS, WONDER_TEXT, WONDER_LORE, ANCIENT_ARTIFACTS, ANCIENT_EVILS, ACTIONS, MAX_DOMAINS, LEGEND_ROUNDS, LEGEND_KINDS, LEGEND_NAMES, BUILDINGS, MAX_BUILDINGS, maxBuildings, DEVOTION, MORTAL_DEEDS, SETTLE_GAP, DEEDS, CULT_ROUNDS, PEACEFUL, EVENTS, EVENT_DECKS, AI_STRATEGY, TAROT, FRIENDLY_PAIRS, RIVAL_PAIRS, PACT_KEEPERS, PACT_BREAKERS, AI_GOD_NAMES, AI_EPITHETS };
 })();
 M.names = (() => {
 // Naming styles, one per culture. A people names the land nearest its homeland in its own style.
@@ -1411,7 +1439,7 @@ return { mapSize, neighbors, distance, isLand, habitability, travelCost, generat
 M.game = (() => {
 // Game rules: setup, orders, simultaneous resolution, events and scoring. No DOM here.
 const { makeRng, hashString } = M.rng;
-const { DOMAINS, NATURAL_DOMAINS, GOD_COLORS, BIOMES, RELIEF, ACTIONS, LEGEND_KINDS, EVENTS, EVENT_DECKS, MAX_DOMAINS, LEGEND_ROUNDS, ARTIFACT_EFFECTS, AMBITIONS, AMBITION_POWER,
+const { DOMAINS, NATURAL_DOMAINS, GOD_COLORS, BIOMES, RELIEF, ACTIONS, LEGEND_KINDS, EVENTS, EVENT_DECKS, MAX_DOMAINS, LEGEND_ROUNDS, ARTIFACT_EFFECTS, AMBITIONS, AMBITION_POWER, TAROT,
   BUILDINGS, MAX_BUILDINGS, maxBuildings, CULT_ROUNDS, PEACEFUL, LEGEND_NAMES, DEVOTION, MORTAL_DEEDS, SETTLE_GAP, DEEDS, VICTORIES, PRAYER, PRAYERS, LESSER_POWERS, POWER_FAVOR, POWER_DEMANDS, RELIC_TYPES, CURSE_CHANCE, ANCIENT_ARTIFACTS, relicType, raceTrait } = M.data;
 const { generateWorld, neighbors, distance, isLand, hexLabel, habitability, travelCost, findRoutes, findProvinces } = M.world;
 
@@ -2248,6 +2276,26 @@ function ambitions(g, pid) {
     const reached = Math.max(p.ambitions?.[d] || 0, a.steps.filter((t) => now >= t).length);
     return { domain: d, ...a, now, reached, next: a.steps[reached] ?? null };
   });
+}
+
+// Counts for the Tarot cards that no domain Ambition or score already keeps.
+const TAROT_MEASURE = {
+  alone: (g, pid) => ownCells(g, pid).filter((c) => !onBorder(g, pid, c)).length,
+  buildings: (g, pid) => ownCells(g, pid).reduce((s, c) => s + (c.settlement.buildings || []).length, 0),
+  courted: (g, pid) => powers(g).reduce((s, c) => s + (c.feature.favor?.[pid] || 0), 0),
+  devotion: (g, pid) => devotion(g, pid),
+  justice: (g, pid) => (g.grudges || []).filter((x, k, all) => x.by === pid && all.slice(0, k).some((y) => y.by === x.on && y.on === pid)).length,
+  strikes: (g, pid) => (g.grudges || []).filter((x) => x.by === pid).length,
+};
+
+// An AI god's secret Tarot card and how far it has come; null for a god with no card (humans, older saves).
+function tarot(g, pid) {
+  const card = Object.hasOwn(TAROT, g.players[pid].tarot) ? TAROT[g.players[pid].tarot] : null;
+  if (!card) return null;
+  const measure = TAROT_MEASURE[card.by] || AMBITION_MEASURE[card.by];
+  const now = measure ? measure(g, pid) : scores(g)[pid][card.by];
+  const target = Math.min(longGame(g) && !card.fixed ? Math.ceil(card.target * 1.5) : card.target, card.by === 'Peace' ? g.players.length - 1 : Infinity);
+  return { name: card.name, text: card.text, now, target, done: now >= target };
 }
 
 function checkAmbitions(g, out) {
@@ -4420,7 +4468,7 @@ function checkVictory(g) {
   return { id: best.id, path: 'divine power', text: `${godName(g, best.id)} ends the Age of Gods with the most Divine Power (${best.power}${by}).` };
 }
 
-return { MAX_ACTIONS, MAX_HEXES, YEARS_PER_ROUND, ART_FULL, POWER, HEGEMONY, hegemonyShare, CONCORD, WONDERS_WIN, FAITH, concordPacts, newGame, migrate, keepDomains, finishKeep, resolveSwap, finishDraft, heldNatural, previewWorld, mapPicker, chooseMap, ENDLESS_TARGET, era, years, godName, has, trait, coastal, isBeast, hasArt, wonderHolder, powers, routesAt, riteDomains, actionCost, maxHexes, maxActions, ordersFor, budget, actionsFor, checkOrder, addOrder, findClashes, rollOff, hasPact, makePact, breakPact, resolveRound, AMBITION_MEASURE, longGame, ambitionSteps, ambitions, previewOrder, LEGEND_TEXT, legendName, defense, fullMoon, stateMembers, hasBuilding, buildingWeights, deedCount, devotion, deedWeights, HOLY_REACH, holySites, spreadFaith, demandMet, rollEvent, CUTS, nextPhase, scores, endAge, prayerFor, answers, claimPaths, checkVictory };
+return { MAX_ACTIONS, MAX_HEXES, YEARS_PER_ROUND, ART_FULL, POWER, HEGEMONY, hegemonyShare, CONCORD, WONDERS_WIN, FAITH, concordPacts, newGame, migrate, keepDomains, finishKeep, resolveSwap, finishDraft, heldNatural, previewWorld, mapPicker, chooseMap, ENDLESS_TARGET, era, years, godName, has, trait, coastal, isBeast, hasArt, wonderHolder, powers, routesAt, riteDomains, actionCost, maxHexes, maxActions, ordersFor, budget, actionsFor, checkOrder, addOrder, findClashes, rollOff, hasPact, makePact, breakPact, resolveRound, AMBITION_MEASURE, longGame, ambitionSteps, ambitions, tarot, previewOrder, LEGEND_TEXT, legendName, defense, fullMoon, stateMembers, hasBuilding, buildingWeights, deedCount, devotion, deedWeights, HOLY_REACH, holySites, spreadFaith, demandMet, rollEvent, CUTS, nextPhase, scores, endAge, prayerFor, answers, claimPaths, checkVictory };
 })();
 M.ai = (() => {
 // AI gods for solo play (PD section 8): hidden domains, a 2+1 action split from the domain priority table,
@@ -4428,7 +4476,7 @@ M.ai = (() => {
 const { makeRng } = M.rng;
 const G = M.game;
 const { RELIC_TYPES, LESSER_POWERS, AI_STRATEGY, FRIENDLY_PAIRS, RIVAL_PAIRS, PACT_KEEPERS, PACT_BREAKERS, AI_GOD_NAMES, AI_EPITHETS, ALIGNMENTS, BIOMES, ACTIONS,
-  DOMAIN_POWERS, RACES, PEOPLE_TRAITS, ARTIFACT_EFFECTS, PEOPLE_TRAIT_COUNT, MAX_DOMAINS, maxBuildings, choicesFor } = M.data;
+  DOMAIN_POWERS, RACES, PEOPLE_TRAITS, ARTIFACT_EFFECTS, PEOPLE_TRAIT_COUNT, MAX_DOMAINS, maxBuildings, choicesFor, TAROT } = M.data;
 const { neighbors, distance, isLand } = M.world;
 
 const FALLBACK = ['settle', 'fortify', 'state', 'landmark'];
@@ -4480,6 +4528,8 @@ function aiDraftStep(g, p, rng) {
     Object.assign(p, {
       followers: a.people, people: { name: a.people, race: a.people }, traits: [pick1, rng.pick(traits.filter((t) => t !== pick1))].slice(0, PEOPLE_TRAIT_COUNT),
       artifact, artifactType, artifactEffect: effect, lore: `${a.archetype} and ${b.archetype}.`,
+      // One Tarot card each, never one that repeats its own domains' Ambitions.
+      tarot: rng.pick(Object.keys(TAROT).filter((k) => !p.domains.includes(TAROT[k].by) && !g.players.some((q) => q.tarot === k))),
     });
   }
 }
@@ -4550,12 +4600,14 @@ function startDiplomacy(g) {
   for (const a of ais) {
     for (const h of humans) {
       const liar = a.domains.some((d) => d === 'Trickery' || d === 'Infernal');
-      if (!G.hasPact(g, a.id, h.id) && a.domains.some((d) => OFFERS_PACTS.includes(d)) && (liar || stance(g, a.id, h.id) !== 'rival')) g.offers.push({ from: a.id, to: h.id });
+      if (!G.hasPact(g, a.id, h.id) && (a.tarot === 'lovers' || a.domains.some((d) => OFFERS_PACTS.includes(d))) && (liar || stance(g, a.id, h.id) !== 'rival')) g.offers.push({ from: a.id, to: h.id });
     }
   }
-  // AI gods that like each other try for a pact too.
+  // AI gods that like each other try for a pact too, and The Lovers woo any god that isn't a rival.
+  const keen = (a, b) => stance(g, a.id, b.id) === 'friendly' || (a.tarot === 'lovers' && stance(g, a.id, b.id) === 'neutral');
   for (const a of ais) for (const b of ais) {
-    if (a.id < b.id && !G.hasPact(g, a.id, b.id) && stance(g, a.id, b.id) === 'friendly' && stance(g, b.id, a.id) === 'friendly') proposePact(g, a.id, b.id);
+    if (a.id === b.id || G.hasPact(g, a.id, b.id)) continue;
+    if (a.tarot === 'lovers' ? keen(a, b) : a.id < b.id && b.tarot !== 'lovers' && keen(a, b) && keen(b, a)) proposePact(g, a.id, b.id);
   }
   g.asked = [];
 }
@@ -4621,6 +4673,10 @@ const INTENTS = {
   settleStar: (x) => settleIntent(x, (c) => (c.feature?.star ? 6 : neighbors(x.w, c.i).some((n) => x.w.cells[n].feature?.type === 'rift') ? 3 : 0)),
   settleHigh: (x) => settleIntent(x, (c) => (c.relief !== 'lowland' ? 3 : 0)),
   settleCold: (x) => settleIntent(x, (c) => (['tundra', 'taiga'].includes(c.biome) ? 3 : 0)),
+  settleNew: (x) => { const have = new Set(x.own.map((c) => c.biome)); return settleIntent(x, (c) => (have.has(c.biome) ? 0 : 5)); },
+  settleAlone: (x) => settleIntent(x, (c) => (x.w.cells.some((y) => y.settlement && y.settlement.god !== null && y.settlement.god !== x.pid && distance(x.w, y.i, c.i) <= 3) ? 0 : 5)),
+  settlePower: (x) => ({ ...settleIntent(x, (c) => (x.own.length && G.powers(x.g).some((y) => distance(x.w, y.i, c.i) <= 3) ? 8 : 0)), min: 4 }),
+  settleWonder: (x) => ({ ...settleIntent(x, (c) => ([c.i, ...neighbors(x.w, c.i)].some((n) => isSeen(x, x.w.cells[n], 'wonder') && G.wonderHolder(x.g, x.w.cells[n]) !== x.pid) ? 8 : 0)), min: 4 }),
   spawn: (x) => ({
     type: 'spawn', cands: x.p.chosen === null || (x.p.domains.includes('Life') && x.g.round % 2) || x.g.round % 3 === 0 ? x.w.cells.filter((c) => isLand(c) && !c.settlement && !c.people && !x.orderedHexes().has(c.i)) : [],
     goal: (c) => (x.dist(c.i) <= 2 ? 1 : 0), detail: () => (x.p.chosen === null ? x.p.followers : x.rng.pick(RACES.slice(0, -1))),
@@ -4724,7 +4780,8 @@ function dangers(x) {
   return out;
 }
 
-const isThrone = (x, c) => c.feature?.type === 'throne' && (!c.feature.hidden || x.p.known.includes(c.i));
+const isSeen = (x, c, type) => c.feature?.type === type && (!c.feature.hidden || x.p.known.includes(c.i));
+const isThrone = (x, c) => isSeen(x, c, 'throne');
 
 // Effects that work once per god however many it holds, so a second copy is wasted.
 const ONCE_EFFECTS = ['hourglass', 'compass', 'dice', 'lawcode', 'orb', 'sunblade', 'heartwood'];
@@ -4840,6 +4897,9 @@ function planTurn(g, pid) {
   // A Time god saves an action in the early and middle eras, then spends its savings.
   const spend = p.domains[0] === 'Time' && G.era(g) !== 'late' ? max - 1 : max;
   const room = p.domains.length < MAX_DOMAINS;
+  // Two times in three, an AI god gives an order to its secret Tarot card until the card is fulfilled.
+  const card = G.tarot(g, pid);
+  if (card && !card.done && rng.die(3) > 1) TAROT[p.tarot].plan.some((name) => tryIntent(x, name));
   if (room && G.era(g) !== 'early' && x.own.length && G.riteDomains(g).length && rng.die(6) === 1) tryIntent(x, 'ascend');
   if (room) tryIntent(x, 'claimThrone') || tryIntent(x, 'settleThrone');
   const threat = x.w.cells.filter((c) => G.isBeast(c) && c.feature.type !== 'monster' && x.dist(c.i) <= 4);
@@ -5380,7 +5440,7 @@ return { FEATURE, MARK, visibleFeature, renderMap, swatch, FEATURE_NOTE, MAP_KEY
 M.wiki = (() => {
 // The in-game wiki: every rule a player can look up, built from the rules tables so it changes when they do.
 const { DOMAINS, DOMAIN_INFO, DOMAIN_POWERS, UNCLAIMED_EFFECTS, NATURAL_DOMAINS, PEOPLE_TRAITS, PEOPLE_TRAIT_COUNT, RACES, ARTIFACT_EFFECTS, ANCIENT_ARTIFACTS, VICTORIES, MORTAL_DEEDS, PRAYER, PRAYERS, LESSER_POWERS, POWER_FAVOR, POWER_DEMANDS, RELIC_TYPES, CURSE_TEXT, CURSE_CHANCE,
-  ANCIENT_EVILS, AMBITIONS, AMBITION_POWER, ACTIONS, MAX_DOMAINS, LEGEND_KINDS, LEGEND_ROUNDS, EVENTS, EVENT_DECKS, WONDERS, WONDER_TEXT, WONDER_LORE, BIOMES, RELIEF,
+  ANCIENT_EVILS, AMBITIONS, AMBITION_POWER, TAROT, ACTIONS, MAX_DOMAINS, LEGEND_KINDS, LEGEND_ROUNDS, EVENTS, EVENT_DECKS, WONDERS, WONDER_TEXT, WONDER_LORE, BIOMES, RELIEF,
   BUILDINGS, MAX_BUILDINGS, CULT_ROUNDS, RACE_TRAITS, ALL_TRAITS, DEEDS, DEVOTION } = M.data;
 const { MAX_ACTIONS, MAX_HEXES, YEARS_PER_ROUND, ENDLESS_TARGET, LEGEND_TEXT, POWER, ART_FULL, HOLY_REACH, CUTS } = M.game;
 const { swatch, FEATURE, FEATURE_NOTE } = M.map;
@@ -5413,6 +5473,8 @@ function wikiSections() {
     { id: 'guide', title: 'How to play', entries: [
       entry('A round', `<ol>${ROUND.map(([k, v]) => `<li><strong>${k}.</strong> ${esc(v)}</li>`).join('')}</ol>`),
       entry('Domains and thrones', p(`Each god holds 2 domains from the draft and may claim more empty thrones, up to ${MAX_DOMAINS} in all. Every domain no god holds is unclaimed, and its absence changes the world.`)),
+      entry('Tarot of the AI gods', p('Each AI god is dealt one Tarot card in secret: a second ambition that steers its orders and scores no Divine Power. The cards are shown when the game ends. Long games ask for half as many again, except pacts, thrones and Devotion.')
+        + dl(Object.values(TAROT).map((t) => [t.name, `${esc(t.text)}: ${t.target}.`]))),
     ] },
     { id: 'win', title: 'Win conditions', entries: [
       entry('Claims', p('Every early win works the same way. A god that meets its condition at the end of a round claims it, and every god is told. If the god still meets it at the end of the next round, it wins. That gives the table one round to stop it, and every AI god turns on a claimant.')),
@@ -5565,7 +5627,7 @@ M.export = (() => {
 // Turns a game into a TTRPG setting a GM can build on (PD section 9, "Setting export").
 const { BIOMES, RELIEF, UNCLAIMED_EFFECTS, DOMAIN_POWERS, PEOPLE_TRAITS, ARTIFACT_EFFECTS, RELIC_TYPES, LESSER_POWERS, WONDER_TEXT, BUILDINGS, ALL_TRAITS, RACE_TRAITS, raceTrait } = M.data;
 const { hexLabel } = M.world;
-const { godName, scores, years, ambitions } = M.game;
+const { godName, scores, years, ambitions, tarot } = M.game;
 
 function toMarkdown(g) {
   const w = g.world;
@@ -5591,6 +5653,8 @@ function toMarkdown(g) {
       `- **Signature artifact:** ${p.artifact || `${p.godName}'s relic`}${RELIC_TYPES[p.artifactType] ? `, ${RELIC_TYPES[p.artifactType].name.toLowerCase()}` : ''}${ARTIFACT_EFFECTS[p.artifactEffect] ? ` (${ARTIFACT_EFFECTS[p.artifactEffect].name}: ${ARTIFACT_EFFECTS[p.artifactEffect].text})` : ''}`,
       `- **Ambitions:** ${ambitions(g, p.id).map((a) => `${a.domain}, ${a.name} (${a.text.toLowerCase()}: ${a.steps.join(', ')}): ${a.reached} of ${a.steps.length} steps`).join('; ')}`,
       `- **Divine Power:** ${s.power} (${s.settlements} settlements, ${s.states} states, ${s.artifacts} artifacts, ${s.wonders} wonders, ${s.legends} legends, ${s.evils} evils fought down, ${s.thrones} thrones claimed, ${s.ambition} from Ambitions, ${s.trade + s.domain + s.faith + s.favor} from trade, domains, faith and favor)`);
+    const card = g.stage === 'end' && tarot(g, p.id); // secret until the game ends
+    if (card) L.push(`- **Tarot:** ${card.name} (${card.text}: ${card.now} of ${card.target}), ${card.done ? 'fulfilled' : 'not fulfilled'}`);
     if (p.lore) L.push('', p.lore);
     L.push('');
   }
@@ -6605,6 +6669,7 @@ function bindExports() {
 function renderEnd() {
   stopTimer();
   const s = G.scores(g).sort((a, b) => b.power - a.power);
+  const cards = s.map((x) => ({ p: g.players[x.id], t: G.tarot(g, x.id) })).filter((x) => x.t);
   app.innerHTML = `<div class="game">
     <section class="mapcol" aria-label="World map">${mapPanel({ reveal: true })}</section>
     <aside class="side">
@@ -6612,6 +6677,8 @@ function renderEnd() {
       <table class="scores"><thead><tr><th scope="col">God</th><th scope="col">Power</th><th scope="col">Followers</th><th scope="col">Legacy</th><th scope="col">Domains</th></tr></thead><tbody>
       ${s.map((x) => { const p = g.players[x.id]; return `<tr><th scope="row">${chip(p)} ${esc(p.godName)}<br><span class="hint">${esc(p.name)}</span></th><td>${x.power}</td><td>${x.followers}</td><td>${x.artifacts + x.wonders + x.legends}</td><td>${p.domains.map(esc).join(' & ')}</td></tr>`; }).join('')}
       </tbody></table>
+      ${cards.length ? `<h2>The AI gods' Tarot</h2><p class="hint">Each AI god held one card in secret and played toward it. Cards score no Divine Power.</p>
+      <ul id="tarot">${cards.map(({ p, t }) => `<li>${chip(p)} <strong>${esc(p.godName)}: ${esc(t.name)}</strong>, ${t.done ? 'fulfilled' : 'not fulfilled'}<br>${esc(t.text)}: ${t.now} of ${t.target}</li>`).join('')}</ul>` : ''}
       <p class="hint">Hidden wonders and sealed evils are now shown on the map. The setting export has the whole history.</p></section>
       ${menu(`<button id="newgame" class="ghost">${g.watch ? watchBack() : 'New game'}</button>`)}
       ${chronicle()}
