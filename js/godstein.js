@@ -383,7 +383,7 @@ const GOD_COLORS = ['#E69F00', '#56B4E9', '#CC79A7', '#F0E442', '#D55E00', '#FFF
 const BIOMES = {
   deep: { name: 'Deep ocean', color: '#5f8aa6', terrain: 'island', defense: 0, water: true },
   coast: { name: 'Coastal sea', color: '#8fb3c8', terrain: 'island', defense: 0, water: true },
-  lake: { name: 'Lake', color: '#9fc2d2', terrain: 'island', defense: 0, water: true },
+  lake: { name: 'Lake', color: '#3f9fa8', terrain: 'island', defense: 0, water: true },
   tundra: { name: 'Tundra', color: '#ece6d4', terrain: 'mountain', defense: 1, note: 'Slow growth; +1 defense' },
   taiga: { name: 'Taiga', color: '#7f9a6e', terrain: 'forest', defense: 1, note: '+1 defense; Nature bonus' },
   forest: { name: 'Temperate forest', color: '#6b9150', terrain: 'forest', defense: 1, note: '+1 defense; Nature bonus' },
