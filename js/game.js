@@ -2,7 +2,7 @@
 import { makeRng, hashString } from './rng.js';
 import { DOMAINS, NATURAL_DOMAINS, GOD_COLORS, BIOMES, RELIEF, ACTIONS, LEGEND_KINDS, EVENTS, EVENT_DECKS, MAX_DOMAINS, LEGEND_ROUNDS, ARTIFACT_EFFECTS, AMBITIONS, AMBITION_POWER,
   BUILDINGS, MAX_BUILDINGS, maxBuildings, CULT_ROUNDS, PEACEFUL, LEGEND_NAMES, DEVOTION, MORTAL_DEEDS, SETTLE_GAP, DEEDS, VICTORIES, PRAYER, PRAYERS, LESSER_POWERS, POWER_FAVOR, POWER_DEMANDS, RELIC_TYPES, CURSE_CHANCE, ANCIENT_ARTIFACTS, relicType, raceTrait } from './data.js';
-import { generateWorld, neighbors, distance, isLand, hexLabel } from './world.js';
+import { generateWorld, neighbors, distance, isLand, hexLabel, habitability, travelCost } from './world.js';
 
 export const MAX_ACTIONS = 3;
 export const MAX_HEXES = 3;
@@ -1343,6 +1343,7 @@ function endOfRound(g, out, rng) {
   riftsAct(g, out, rng);
   unclaimedEffects(g, out, rng);
   psychicLeech(g, out);
+  spreadFaith(g);
   mortalsAct(g, out, rng);
   // Satyrs' fey charm draws in an independent settlement nearby now and then.
   for (const c of w.cells.filter((x) => x.settlement?.god === null)) {
@@ -1352,7 +1353,10 @@ function endOfRound(g, out, rng) {
   // Settlements of a people spread their tribes into neighbouring land.
   const spread = unclaimed(g, 'Blood') ? 0.25 : 0.5;
   for (const c of w.cells.filter((x) => x.settlement)) {
-    const n = rng.pick(neighbors(w, c.i).map((i) => w.cells[i]).filter((x) => isLand(x) && !x.people && !x.settlement));
+    // Tribes follow good land: a free neighbour is picked in proportion to how livable it is.
+    const ns = neighbors(w, c.i).map((i) => w.cells[i]).filter((x) => isLand(x) && !x.people && !x.settlement);
+    let roll = rng.next() * ns.reduce((t, x) => t + habitability(w, x), 0);
+    const n = ns.find((x) => (roll -= habitability(w, x)) < 0) || ns[ns.length - 1];
     const q = c.settlement.god;
     const always = has(g, q, 'Life') || trait(g, q, 'fertile') || (has(g, q, 'Moon') && !fullMoon(g)) || (trait(g, q, 'tideriders') && coastal(w, c) && fire(g, q, 'tideriders'))
       || (COLD.includes(c.biome) && wonderNear(g, q, 'Land Beyond the North Wind', c.i)) || wonderNear(g, q, 'Paradise of Rain', c.i, 3) || patronNear(g, q, 'mother', c.i, 3);
@@ -1803,15 +1807,67 @@ function mortalDeed(g, pid, out, rng) {
   }
 }
 
-// What may draw a town into a cult: another god's temple or prophet within 3 hexes or landmark within 2, or an awakened evil within 4.
+// Religions: each god's faith spreads from its holy sites, one ring of hexes a round. A site's reach is spent faster over
+// hills, mountains and harsh land, and rivers carry it; water stops it. A hex keeps its faith until a stronger one arrives,
+// and loses it once no holy site reaches it.
+export const HOLY_REACH = { temple: 5, wonder: 4, power: 4, capital: 3, landmark: 3 }; // on open lowland a site reaches 1 hex less than this
+export function holySites(g) {
+  const w = g.world, out = [];
+  const add = (pid, hex, kind, name) => { if (pid !== null && pid !== undefined) out.push({ pid, hex, reach: HOLY_REACH[kind], kind, name }); };
+  for (const c of w.cells) {
+    const s = c.settlement;
+    if (s && hasBuilding(c, 'temple')) add(s.god, c.i, 'temple', `the temple of ${s.name}`);
+    else if (s?.capital) add(s.god, c.i, 'capital', s.name);
+    if (c.landmark) add(c.landmark.god, c.i, 'landmark', c.landmark.name);
+    if (c.feature?.type === 'wonder' && !c.feature.hidden) add(wonderHolder(g, c), c.i, 'wonder', `the ${c.feature.name}`);
+    if (c.feature?.type === 'power') add(c.feature.patron, c.i, 'power', c.feature.name);
+  }
+  return out;
+}
+
+// For each god with holy sites, the faith's strength left on every hex (0 where it doesn't reach).
+function faithStrength(g, sites) {
+  const w = g.world, by = new Map();
+  for (const x of sites) {
+    if (!by.has(x.pid)) by.set(x.pid, new Float64Array(w.cells.length));
+    const str = by.get(x.pid);
+    if (x.reach <= str[x.hex]) continue;
+    str[x.hex] = x.reach;
+    for (const queue = [x.hex]; queue.length;) {
+      const i = queue.pop();
+      for (const n of neighbors(w, i)) {
+        const v = str[i] - travelCost(w.cells[n]);
+        if (isLand(w.cells[n]) && v > str[n]) { str[n] = v; queue.push(n); }
+      }
+    }
+  }
+  return by;
+}
+
+export function spreadFaith(g) {
+  const w = g.world, sites = holySites(g), by = faithStrength(g, sites);
+  const at = (pid, i) => (pid === null || pid === undefined ? 0 : by.get(pid)?.[i] || 0);
+  const holy = new Set(sites.map((x) => `${x.pid}:${x.hex}`));
+  const next = w.cells.map((c) => {
+    let top = at(c.faith, c.i) > 0 ? c.faith : null, v = at(top, c.i);
+    for (const [pid, str] of by) {
+      if (str[c.i] > v && (holy.has(`${pid}:${c.i}`) || neighbors(w, c.i).some((n) => w.cells[n].faith === pid))) { top = pid; v = str[c.i]; }
+    }
+    return top;
+  });
+  w.cells.forEach((c, k) => { c.faith = next[k]; });
+}
+
+// What may draw a town into a cult: another god's faith having spread to it, a prophet within 3 hexes, or an awakened evil within 4.
 function cultSources(g, c, pid) {
   const w = g.world;
   const d = (x) => distance(w, x, c.i);
   const src = [];
+  if (c.faith !== null && c.faith !== undefined && c.faith !== pid) {
+    const from = holySites(g).filter((x) => x.pid === c.faith).sort((a, b) => d(a.hex) - d(b.hex))[0];
+    src.push({ god: c.faith, name: godName(g, c.faith), why: `the faith of ${godName(g, c.faith)}${from ? `, spreading from ${from.name}` : ''}` });
+  }
   for (const x of w.cells) {
-    const q = x.settlement?.god;
-    if (q !== null && q !== undefined && q !== pid && hasBuilding(x, 'temple') && d(x.i) <= 3) src.push({ god: q, name: godName(g, q), why: `the temple of ${x.settlement.name}` });
-    if (x.landmark && x.landmark.god !== pid && d(x.i) <= 2) src.push({ god: x.landmark.god, name: godName(g, x.landmark.god), why: x.landmark.name });
     if (x.feature?.type === 'evil' && x.feature.awake && d(x.i) <= 4) src.push({ god: null, evil: x.i, name: x.feature.name, why: `whispers from ${x.feature.name}` });
   }
   for (const l of g.legends.filter((y) => y.alive && y.kind === 'prophet' && y.god !== pid && d(y.hex) <= 3)) src.push({ god: l.god, name: godName(g, l.god), why: `the prophet ${l.name}` });

@@ -1,7 +1,7 @@
 // Run with: npm test
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { generateWorld, isLand, neighbors } from '../js/world.js';
+import { generateWorld, isLand, neighbors, habitability } from '../js/world.js';
 
 test('same seed gives the same world, different seeds differ', () => {
   assert.equal(JSON.stringify(generateWorld('ash-oak-1', 4)), JSON.stringify(generateWorld('ash-oak-1', 4)));
@@ -54,4 +54,15 @@ test('worlds are Earth-like: several continents, mountain ranges, lakes and long
     assert.ok(w.cells.some((c) => c.water === 'lake'), `seed ${s}: a lake`);
     assert.ok(w.cells.filter((c) => c.river).length >= land.length / 12, `seed ${s}: rivers`);
   }
+});
+
+test('starting peoples have their homelands on good land', () => {
+  let home = 0, land = 0, n = 0;
+  for (let s = 0; s < 20; s++) {
+    const w = generateWorld(`home-${s}`, 4);
+    const all = w.cells.filter(isLand);
+    for (const p of w.peoples) { home += habitability(w, w.cells[p.origin]); n++; }
+    land += all.reduce((t, c) => t + habitability(w, c), 0) / all.length;
+  }
+  assert.ok(home / n > (land / 20) + 1, `homelands average ${(home / n).toFixed(2)}, all land ${(land / 20).toFixed(2)}`);
 });

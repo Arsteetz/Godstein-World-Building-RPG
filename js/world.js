@@ -34,6 +34,19 @@ export function distance(world, a, b) {
 
 export const isLand = (cell) => !cell.water;
 
+// How well a people lives on a hex: farmland and fresh water draw them, mountains, ice, sand and marsh hold them back.
+const LIVING = { grassland: 4, savanna: 4, forest: 3, jungle: 2, taiga: 2 };
+export function habitability(world, cell) {
+  if (!isLand(cell)) return 0;
+  const v = (LIVING[cell.biome] ?? 1) + (cell.river ? 2 : 0) + (neighbors(world, cell.i).some((n) => world.cells[n].water) ? 1 : 0)
+    - (cell.relief === 'mountains' ? 2 : cell.relief === 'hills' ? 1 : 0);
+  return Math.max(0.5, v);
+}
+
+// What it costs a faith to cross a land hex: rivers carry it, high and harsh land slows it. Water stops it.
+const HARSH = ['desert', 'tundra', 'swamp', 'jungle', 'wastes', 'volcanic'];
+export const travelCost = (cell) => 1 + (cell.relief === 'mountains' ? 2 : cell.relief === 'hills' ? 1 : 0) + (HARSH.includes(cell.biome) ? 1 : 0) - (cell.river ? 0.5 : 0);
+
 function makeNoise(rng) {
   const perm = new Uint8Array(512), vals = new Float32Array(256);
   const p = rng.shuffle([...Array(256).keys()]);
@@ -102,7 +115,7 @@ export function generateWorld(seed, players, held = []) {
       const ridge = Math.max(...conts.map((o) => Math.max(0, 1 - segDist(qx, qy, o.ridge) / 2.6))) * (0.6 + 0.8 * en.fbm(x / 4, y / 4, 2));
       const elev = (0.6 * Math.max(-0.4, base) + 0.4 * en.fbm(x / 5, y / 5, 4) + 0.35 * ridge * Math.max(0, Math.min(1, base * 4))) * falloff;
       cells.push({ i: cells.length, c, r, elev, water: null, relief: 'lowland', biome: null, river: false, down: null, feature: null, ley: false,
-        people: null, settlement: null, state: null, landmark: null, _x: x, _y: y, _ny: ny });
+        people: null, faith: null, settlement: null, state: null, landmark: null, _x: x, _y: y, _ny: ny });
     }
   }
 
@@ -273,11 +286,13 @@ export function generateWorld(seed, players, held = []) {
   }
 
   // Starting state: only humans, a northern and a southern population (3 tribe hexes each).
+  // Each homeland is one of the most livable spots in its band, and its first tribes take the best land beside it.
   const seedPeople = (id, name, rows) => {
-    const start = free((c) => isLand(c) && rows(c.r) && c.relief !== 'mountains')[0] || free(isLand)[0];
+    const spots = free((c) => isLand(c) && rows(c.r) && c.relief !== 'mountains').sort((a, b) => habitability(world, b) - habitability(world, a));
+    const start = rng.pick(spots.slice(0, 5)) || free(isLand)[0];
     world.peoples.push({ id, name, race: 'Human', god: null, origin: start.i, round: 0 });
     start.people = id;
-    neighbors(world, start.i).map((n) => cells[n]).filter((n) => isLand(n) && !n.people).slice(0, 2).forEach((n) => { n.people = id; });
+    neighbors(world, start.i).map((n) => cells[n]).filter((n) => isLand(n) && !n.people).sort((a, b) => habitability(world, b) - habitability(world, a)).slice(0, 2).forEach((n) => { n.people = id; });
   };
   seedPeople('humans-north', 'Northern Humans', (r) => r < h / 3);
   seedPeople('humans-south', 'Southern Humans', (r) => r >= (2 * h) / 3);
