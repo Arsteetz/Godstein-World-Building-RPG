@@ -2,7 +2,7 @@
 import { makeRng, hashString } from './rng.js';
 import { DOMAINS, NATURAL_DOMAINS, GOD_COLORS, BIOMES, RELIEF, ACTIONS, LEGEND_KINDS, EVENTS, EVENT_DECKS, MAX_DOMAINS, LEGEND_ROUNDS, ARTIFACT_EFFECTS, AMBITIONS, AMBITION_POWER,
   BUILDINGS, MAX_BUILDINGS, maxBuildings, CULT_ROUNDS, PEACEFUL, LEGEND_NAMES, DEVOTION, MORTAL_DEEDS, SETTLE_GAP, DEEDS, VICTORIES, PRAYER, PRAYERS, LESSER_POWERS, POWER_FAVOR, POWER_DEMANDS, RELIC_TYPES, CURSE_CHANCE, ANCIENT_ARTIFACTS, relicType, raceTrait } from './data.js';
-import { generateWorld, neighbors, distance, isLand, hexLabel } from './world.js';
+import { generateWorld, neighbors, distance, isLand, hexLabel, findRoutes, findProvinces } from './world.js';
 
 export const MAX_ACTIONS = 3;
 export const MAX_HEXES = 3;
@@ -450,6 +450,7 @@ export const resolveRound = playing((g) => {
   for (const [hex, list] of beasts) fightBeast(g, hex, list, out, rng);
   endOfRound(g, out, rng);
   stakeClaims(g, out);
+  mapRoutes(g, out);
   for (const p of g.players) p.prayer = prayerFor(g, p.id, rng);
   g.rng = rng.state();
   g.orders = {};
@@ -1066,6 +1067,7 @@ function resolveAttack(g, a, out, rng) {
     return;
   }
   out(`${name} conquers ${target} ${s.name} (${atk} vs ${def}).${war}`, 'war');
+  battlefield(g, a.hex, s.name, out);
   tally(g, a.pid, 'conquered');
   if (s.god !== null) { g.players[a.pid].favor++; g.players[s.god].favor--; out(`${name} takes 1 Divine Power from ${godName(g, s.god)} in the conquest.`); }
   if (s.god !== null && has(g, a.pid, 'Blood') && (g.grudges || []).some((x) => x.by === s.god && x.on === a.pid && x.round >= g.round - 2)) { g.players[a.pid].favor += 3; out(`The blood feud is paid: ${name} gains 3 more Divine Power.`); }
@@ -2293,6 +2295,7 @@ export const rollEvent = playing((g) => {
   }
   if (unclaimed(g, 'Peace') && g.round % 2 === 0) borderClash(g, out, rng); // every other round
   if (g.round % 4 === 0) { out(`${EVENTS.oathmeet.name}: ${EVENTS.oathmeet.text}`); applyEvent(g, 'oathmeet', w.cells[hex], out, rng); }
+  mapRoutes(g, out);
   g.rng = rng.state();
 });
 
@@ -2309,7 +2312,39 @@ function borderClash(g, out, rng, among = g.players, who = 'Peace is unclaimed')
   const [loser, winner, town] = ra < rb ? [a, b, best.x] : [b, a, best.y];
   if (town.settlement.fort > 0) { town.settlement.fort--; out(`${who}: a border clash between ${godName(g, a.id)} and ${godName(g, b.id)} (${ra} vs ${rb}). ${town.settlement.name} loses a wall.`); }
   else { loser.favor--; winner.favor++; out(`${who}: a border clash between ${godName(g, a.id)} and ${godName(g, b.id)} (${ra} vs ${rb}). ${godName(g, winner.id)} takes 1 Divine Power from ${godName(g, loser.id)}.`); }
+  battlefield(g, town.i, town.settlement.name, out);
   (g.grudges ||= []).push({ by: winner.id, on: loser.id, round: g.round });
+}
+
+// A battle leaves its field on an empty hex beside the town, unless one lies within 2 hexes already.
+function battlefield(g, hex, town, out) {
+  const w = g.world;
+  if (w.cells.some((c) => c.feature?.type === 'battlefield' && distance(w, c.i, hex) <= 2)) return;
+  const c = neighbors(w, hex).map((n) => w.cells[n]).find((x) => isLand(x) && !x.settlement && !x.feature && !x.landmark);
+  if (!c) return;
+  c.feature = { type: 'battlefield', name: `Field of ${town}`, round: g.round };
+  out(`The dead of the fight for ${town} lie on the ${c.feature.name} at ${hexLabel(w, c.i)}.`, 'war');
+}
+
+// Events that close roads and trails (land) or sea lanes (sea) within 2 hexes, for this round and the next.
+export const CUTS = { flood: 'land', quake: 'land', eruption: 'land', cataclysm: 'land', wasting: 'land', ash: 'land', plague: 'land', longwinter: 'land', hagflood: 'land', teeth: 'sea', tithe: 'sea' };
+function cutRoutes(g, id, cell) {
+  const w = g.world;
+  for (const c of w.cells) if (distance(w, c.i, cell.i) <= 2 && (CUTS[id] === 'sea' ? c.water === 'ocean' : isLand(c))) c.cut = g.round + 1;
+}
+
+// Redraws the roads, trails, sea lanes and provinces, and tells of routes that were cut or opened again.
+function mapRoutes(g, out) {
+  const w = g.world;
+  const was = new Map((w.routes || []).map((r) => [r.key, r]));
+  w.routes = findRoutes(w, g.round);
+  findProvinces(w);
+  const name = (r) => `${{ road: 'road', trail: 'trail', sea: 'sea lane' }[r.kind]} between ${w.cells[r.a].settlement.name} and ${w.cells[r.b].settlement.name}`;
+  for (const r of w.routes) {
+    const old = was.get(r.key);
+    if (r.cut && !old?.cut) out(`The ${name(r)} is cut.`, 'note');
+    else if (!r.cut && old?.cut) out(`The ${name(r)} is open again.`, 'note');
+  }
 }
 
 // The Great Flood drowns the low land within 1 hex into swamp.
@@ -2322,6 +2357,7 @@ function swampify(g, cell, out) {
 
 function applyEvent(g, id, cell, out, rng) {
   const w = g.world;
+  if (CUTS[id] && id !== 'eruption') cutRoutes(g, id, cell);
   const near = (r) => w.cells.filter((c) => c.settlement && distance(w, c.i, cell.i) <= r);
   const wallLoss = (c) => { if (!spared(g, c, id === 'undead' ? 'undead' : 'event', out) && c.settlement.fort > 0) { c.settlement.fort--; out(`${c.settlement.name} loses a fortification.`); } };
   const nearest = (type) => w.cells.filter((c) => c.feature?.type === type).sort((a, b) => distance(w, a.i, cell.i) - distance(w, b.i, cell.i))[0];
@@ -2399,6 +2435,9 @@ function applyEvent(g, id, cell, out, rng) {
       const ash = neighbors(w, v.i).map((n) => w.cells[n]).filter((c) => isLand(c) && !['volcanic', 'wastes'].includes(c.biome));
       for (const c of ash) c.biome = 'wastes';
       if (ash.length) out(`Ash turns ${ash.length} hex${ash.length > 1 ? 'es' : ''} around the volcano to wastes.`);
+      cutRoutes(g, id, v);
+      const spring = !w.cells.some((c) => c.feature?.type === 'springs' && distance(w, c.i, v.i) <= 3) && ash.find((c) => !c.settlement && !c.feature && !c.landmark);
+      if (spring) { spring.feature = { type: 'springs' }; out(`Hot springs well up at ${hexLabel(w, spring.i)}.`); }
       break;
     }
     case 'drought': case 'wasting': {
@@ -2594,6 +2633,7 @@ function applyEvent(g, id, cell, out, rng) {
       break;
     }
     case 'gates': {
+      if (w.cells.some((c) => (c.cut ?? -1) >= g.round)) { for (const c of w.cells) c.cut = null; out('The gates open new ways: every cut road, trail and sea lane is open again.'); }
       if (unclaimed(g, 'Commerce')) { out('Gates flicker open, but Commerce is unclaimed and no trade flows.'); break; }
       const a = near(99).filter((x) => x.settlement.god !== null).sort((x, y) => distance(w, x.i, cell.i) - distance(w, y.i, cell.i))[0];
       const b = a && near(99).filter((x) => x.settlement.god !== null && x.settlement.god !== a.settlement.god).sort((x, y) => distance(w, y.i, a.i) - distance(w, x.i, a.i))[0];
