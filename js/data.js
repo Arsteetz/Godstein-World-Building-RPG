@@ -347,6 +347,14 @@ export const BIOMES = {
   volcanic: { name: 'Volcanic land', color: '#8c5c4b', terrain: 'mountain', defense: 2, note: 'Infernal and Forge bonus; eruptions' },
 };
 
+// World test goals (js/worldtest.js). Share of the land each biome should cover on an average world, in percent (low, high).
+// First guesses loosely after Earth, tuned for play: tune them along with the generator.
+export const BIOME_GOALS = { ice: [1, 10], tundra: [5, 12], taiga: [8, 16], forest: [10, 18], grassland: [10, 18], savanna: [8, 16], desert: [8, 16], jungle: [8, 16], swamp: [2, 7], volcanic: [0, 1] };
+// Biomes that look wrong side by side with no mountain between them.
+export const BIOME_CLASHES = { desert: ['jungle', 'swamp', 'forest', 'taiga', 'ice'], jungle: ['tundra', 'taiga', 'ice'], savanna: ['tundra', 'taiga', 'ice'], swamp: ['ice'] };
+// Highest acceptable world test scores. stripes: 1 is no stripes, 2 is biomes changing twice as often north to south as west to east.
+export const WORLD_GOALS = { stripes: 1.5, clashes: 1, lone: 5 };
+
 export const RELIEF = {
   lowland: { name: 'Lowland', defense: 0 },
   hills: { name: 'Hills', defense: 1 },

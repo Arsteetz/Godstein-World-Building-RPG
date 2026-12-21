@@ -2,12 +2,13 @@
 import * as G from './game.js';
 import * as AI from './ai.js';
 import { RELIC_TYPES, VICTORIES, PRAYER, PRAYERS, BUILDINGS, DEVOTION, AMBITIONS, AMBITION_POWER, ALIGNMENTS, ACTIONS, BIOMES, RELIEF, UNCLAIMED_EFFECTS, LEGEND_KINDS, DOMAIN_INFO, DOMAIN_POWERS, PEOPLE_TRAITS, PEOPLE_TRAIT_COUNT,
-  ARTIFACT_EFFECTS, RACES, choicesFor, RACE_TRAITS, ALL_TRAITS, raceTrait } from './data.js';
+  ARTIFACT_EFFECTS, RACES, choicesFor, RACE_TRAITS, ALL_TRAITS, raceTrait, NATURAL_DOMAINS } from './data.js';
 import { renderMap, describeHex, hexFacts, MAP_KEY } from './map.js';
-import { hexLabel } from './world.js';
+import { hexLabel, generateWorld } from './world.js';
 import { toMarkdown, download } from './export.js';
 import { randomSeed } from './rng.js';
 import * as SIM from './sim.js';
+import * as WT from './worldtest.js';
 import { guideStep, startGuide, suggestHex, locked, LOCKED } from './guide.js';
 import { wikiHtml, keywords, keywordParts } from './wiki.js';
 
@@ -36,7 +37,7 @@ const TITLES = { draft: 'Domain draft', swap: 'Swap a domain', sheet: 'God sheet
 
 function render() {
   const was = document.activeElement?.id;
-  if (!g) (ui.sim ? renderSim : renderLobby)();
+  if (!g) (ui.sim ? renderSim : ui.worldTest ? renderWorldTest : renderLobby)();
   else ({ draft: renderDraft, swap: renderSwap, sheet: renderSheet, maps: renderMaps, play: renderPlay, end: renderEnd })[g.stage]();
   addGuide();
   document.title = g ? `${TITLES[g.stage]}${g.round && g.stage === 'play' ? `, round ${g.round}` : ''} · Godstein` : 'Godstein';
@@ -177,6 +178,15 @@ function renderLobby() {
       ${solo ? '' : '<p class="hint">Hot-seat: pass one device around the table. Each player\'s cards and orders stay hidden behind a "pass the device" screen.</p>'}
       <button class="primary">Start the domain draft</button>`}
     </form>
+    ${aiOnly ? `<form id="worldform">
+      <h2>Test the world generator</h2>
+      <p class="hint">Makes many worlds without playing them, then measures their biomes: how much land each covers, whether they lie in stripes, and which ones clash side by side. After changing the generator, run the same seed again to compare.</p>
+      <div class="row"><label>Worlds <input name="worlds" type="number" min="1" max="500" value="100" required></label>
+      <label>Gods (sets map size) <select name="gods">${[3, 4, 5, 6, 7, 8, 9, 10].map((k) => `<option ${k === 4 ? 'selected' : ''}>${k}</option>`).join('')}</select></label></div>
+      <fieldset><legend>Natural domains held (they push the terrain)</legend><div class="row">${NATURAL_DOMAINS.map((d) => `<label class="check"><input type="checkbox" name="held" value="${d}"> ${d}</label>`).join('')}</div></fieldset>
+      <label>Seed (optional: the same seed makes the same worlds) <input name="seed" maxlength="40" autocomplete="off"></label>
+      <button class="primary">Test the worlds</button>
+    </form>` : ''}
     <p class="loadrow"><label class="filebtn">Load a saved game file <input type="file" id="loadfile" class="sr-only" accept=".json,application/json"></label></p>
     ${ui.msg ? `<p class="error" role="alert">${esc(ui.msg)}</p>` : ''}
   </section>`;
@@ -203,6 +213,11 @@ function renderLobby() {
       g = G.migrate(data); ui.msg = ''; render();
     } catch { ui.msg = 'That file is not a Godstein save.'; render(); }
   };
+  document.getElementById('worldform')?.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const f = new FormData(e.target);
+    runWorldTest({ worlds: +f.get('worlds'), gods: +f.get('gods'), held: f.getAll('held'), seed: f.get('seed').trim() || randomSeed() });
+  });
   document.getElementById('lobby').onsubmit = (e) => {
     e.preventDefault();
     const f = new FormData(e.target);
@@ -295,6 +310,50 @@ function renderSim() {
   document.getElementById('simback').onclick = () => { ui.sim = null; app.dataset.mode = 'ai'; render(); };
   for (const b of app.querySelectorAll('[data-log]')) b.onclick = () => { const run = runs[+b.dataset.log]; download(`godstein-${run.seed}.md`, toMarkdown(run.g), 'text/markdown'); };
   for (const b of app.querySelectorAll('[data-watch]')) b.onclick = () => watchGame(opts, runs[+b.dataset.watch].seed, false);
+}
+
+// Generates the worlds a few at a time, yielding to the page every ~50 ms.
+function runWorldTest(opts) {
+  const test = ui.worldTest = { opts, rows: [], summary: null };
+  const step = () => {
+    if (ui.worldTest !== test) return;
+    const t0 = performance.now();
+    while (performance.now() - t0 < 50 && test.rows.length < opts.worlds) test.rows.push(WT.measureWorld(generateWorld(`${opts.seed}-${test.rows.length + 1}`, opts.gods, opts.held)));
+    if (test.rows.length < opts.worlds) { renderWorldTest(); setTimeout(step, 0); return; }
+    test.summary = WT.summarizeWorlds(test.rows);
+    render();
+    say(`Tested ${opts.worlds} worlds: ${test.summary.findings.length} things to fix.`);
+  };
+  render();
+  setTimeout(step, 0);
+}
+
+function renderWorldTest() {
+  const { opts, rows, summary: s } = ui.worldTest;
+  if (!s) {
+    app.innerHTML = `<section class="card narrow"><h1 class="screen">Testing the world generator</h1>
+      <p role="status">World ${rows.length + 1} of ${opts.worlds}…</p><progress max="${opts.worlds}" value="${rows.length}"></progress></section>`;
+    return;
+  }
+  const map = (r) => `<figure>${renderMap(generateWorld(r.seed, opts.gods, opts.held))}<figcaption>Seed <code>${esc(r.seed)}</code> · stripes ${r.stripes.toFixed(2)} · clashing borders ${r.clashes.toFixed(1)}%</figcaption></figure>`;
+  app.innerHTML = `<section class="card simrep">
+    <h1 class="screen">World test: ${rows.length} world${rows.length > 1 ? 's' : ''}</h1>
+    <p>Map size for ${opts.gods} gods · domains held: ${opts.held.map(esc).join(', ') || 'none'} · seed <code>${esc(opts.seed)}</code></p>
+    <p class="row"><button id="wtsum" class="primary">Download summary (Markdown)</button><button id="wtagain">Run again with a new seed</button><button id="wtback" class="ghost">Back to the start screen</button></p>
+    <h2>What to fix</h2>${s.findings.length ? `<ul>${s.findings.map((t) => `<li>${esc(t)}</li>`).join('')}</ul>` : '<p>Every measure is within its goal.</p>'}
+    <div class="simgrid">
+      <section><h2>Biomes</h2><p class="hint">Percent of the land. Goals are first guesses, set in BIOME_GOALS in js/data.js.</p>
+        <table class="scores"><thead><tr><th scope="col">Biome</th><th scope="col">Average</th><th scope="col">Goal</th><th scope="col">Lowest to highest</th><th scope="col">Worlds without it</th></tr></thead><tbody>
+        ${s.biomes.map((b) => `<tr><th scope="row"><span class="biomechip" style="background:${BIOMES[b.id].color}"></span>${esc(b.name)}</th><td>${b.avg.toFixed(1)}${b.verdict ? ` <strong>${b.verdict}</strong>` : ''}</td><td>${b.goal.join(' to ')}</td><td>${b.min.toFixed(0)} to ${b.max.toFixed(0)}</td><td>${b.missing}</td></tr>`).join('')}</tbody></table></section>
+      <section><h2>Layout</h2>
+        <table class="scores"><thead><tr><th scope="col">Measure</th><th scope="col">Average</th><th scope="col">Goal</th><th scope="col">Worst</th></tr></thead><tbody>
+        ${s.layout.map((m) => `<tr><th scope="row">${esc(m.name)}<br><span class="hint">${esc(m.about)}</span></th><td>${m.avg.toFixed(2)}${m.verdict ? ` <strong>${m.verdict}</strong>` : ''}</td><td>up to ${m.goal}</td><td>${m.worst.toFixed(2)}</td></tr>`).join('')}</tbody></table>
+        <h3>Clashing borders by pair</h3><ul>${s.pairs.map(([k, n]) => `<li>${esc(k)}: <strong>${n.toFixed(2)}%</strong> of land borders</li>`).join('') || '<li class="hint">None</li>'}</ul></section>
+    </div>
+    <h2>Most striped worlds${rows.length > 3 ? ', then the least striped' : ''}</h2><div class="maps">${[...s.striped.slice(0, 3), ...(rows.length > 3 ? s.striped.slice(-1) : [])].map(map).join('')}</div></section>`;
+  document.getElementById('wtsum').onclick = () => download(`godstein-world-test-${opts.seed}.md`, WT.worldTestMarkdown(s, opts), 'text/markdown');
+  document.getElementById('wtagain').onclick = () => runWorldTest({ ...opts, seed: randomSeed() });
+  document.getElementById('wtback').onclick = () => { ui.worldTest = null; app.dataset.mode = 'ai'; render(); };
 }
 
 // Watch replays an all-AI game from its seed. Autoplay steps it one phase every WATCH_MS; Pause hands control back.
