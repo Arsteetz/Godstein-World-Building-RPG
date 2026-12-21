@@ -32,14 +32,17 @@ test('Inspire raises the chosen building; a castle defends and a magic school ma
   assert.match(G.checkOrder(g, 0, 'inspire', home.i), /at most 2/);
 });
 
-test('a cult takes root near another god\'s temple and rises unless answered', () => {
+test('a cult takes root where another god\'s faith spreads from its temple, and rises unless answered', () => {
   const g = setup('temple');
   const land = flat(g);
   const shrine = town(g, 1, land[0]);
   shrine.settlement.buildings = ['temple'];
+  for (const c of g.world.cells) if (isLand(c) && distance(g.world, c.i, shrine.i) <= 3) Object.assign(c, { biome: 'grassland', relief: 'lowland' }); // open land, so the faith reaches 3 hexes
   const near = land.filter((c) => distance(g.world, c.i, shrine.i) >= 2 && distance(g.world, c.i, shrine.i) <= 3);
   const [a, b] = near.filter((c, k, all) => all.indexOf(c) === k);
-  town(g, 0, a); town(g, 0, b);
+  town(g, 0, a).settlement.founded = 99; town(g, 0, b).settlement.founded = 99; // too young to raise a temple of their own, which would hold the faith back
+  for (let k = 0; k < 3; k++) G.spreadFaith(g); // the faith spreads one ring a round
+  assert.equal(distance(g.world, a.i, shrine.i) === 2 ? a.faith : b.faith, 1);
   let out = '';
   for (let k = 0; k < 20 && !a.settlement.cult && !b.settlement.cult; k++) out += resolve(g);
   const victim = a.settlement.cult ? a : b;
@@ -160,4 +163,29 @@ test('gods cannot found a settlement next to another, and bigger realms do more 
   assert.equal(G.deedCount(g, 0, 40), MORTAL_DEEDS.max);
   g.players[0].devotion = 9; // Fervent: one more
   assert.equal(G.deedCount(g, 0, 40), MORTAL_DEEDS.max + 1);
+});
+
+test('a faith spreads a ring a round from a holy site, stops at water, loses to a stronger faith and fades without its site', () => {
+  const g = setup('faith');
+  const w = g.world;
+  for (const c of w.cells) if (isLand(c)) Object.assign(c, { biome: 'grassland', relief: 'lowland', river: false, feature: null, landmark: null, settlement: null, faith: null });
+  const shrine = town(g, 1, flat(g).find((c) => w.cells.filter((x) => isLand(x) && distance(w, x.i, c.i) <= 4).length >= 55));
+  shrine.settlement.buildings = ['temple'];
+  const ring = (r) => w.cells.filter((c) => isLand(c) && distance(w, c.i, shrine.i) === r);
+  G.spreadFaith(g);
+  assert.equal(shrine.faith, 1);
+  assert.ok(ring(1).every((c) => c.faith === null), 'one ring a round');
+  for (let k = 0; k < 6; k++) G.spreadFaith(g);
+  assert.ok(ring(4).every((c) => c.faith === 1), 'reach 5 covers 4 hexes of open land');
+  assert.ok(ring(5).every((c) => c.faith !== 1), 'and no further');
+  assert.ok(w.cells.filter((c) => !isLand(c)).every((c) => c.faith === null), 'water holds no faith');
+  // A rival's temple 2 hexes away holds the hexes where it is stronger.
+  const rival = town(g, 2, ring(2)[0]);
+  rival.settlement.buildings = ['temple'];
+  for (let k = 0; k < 6; k++) G.spreadFaith(g);
+  assert.equal(rival.faith, 2);
+  assert.equal(shrine.faith, 1);
+  shrine.settlement = null; rival.settlement = null;
+  G.spreadFaith(g);
+  assert.ok(w.cells.every((c) => c.faith === null), 'with no holy site left, the faith fades');
 });
