@@ -43,7 +43,7 @@ test('drought, the wasting, floods and eruptions change the land', () => {
 test('new deeds, prayers and powers turn up in AI games', () => {
   const deeds = {}, prayers = new Set(), patrons = new Set();
   for (let k = 0; k < 12; k++) {
-    const run = SIM.startGame({ gods: 6, rounds: 16, seed: `content-b-${k}` });
+    const run = SIM.startGame({ gods: 6, rounds: 16, seed: `content-d-${k}` });
     while (SIM.stepGame(run)) for (const p of run.g.players) if (p.prayer) prayers.add(p.prayer.kind);
     for (const [d, n] of Object.entries(run.g.deedsDone || {})) deeds[d] = (deeds[d] || 0) + n;
     for (const c of G.powers(run.g)) if (c.feature.patron !== null) patrons.add(c.feature.kind);

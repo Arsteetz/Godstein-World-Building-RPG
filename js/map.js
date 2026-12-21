@@ -63,7 +63,8 @@ export function renderMap(world, opts = {}) {
         if (n?.state !== c.state) borders.push(`<path d="M${pt(p, 0.9, j)}L${pt(p, 0.9, (j + 1) % 6)}" stroke="${col}" />`);
       });
     }
-    if (c.river && c.down !== null) { const q = center(world.cells[c.down]); lines.push(`<line class="river" x1="${x}" y1="${y}" x2="${q[0]}" y2="${q[1]}" />`); }
+    if (c.river && c.down !== null) { const q = center(world.cells[c.down]); lines.push(`<line class="river" x1="${x}" y1="${y}" x2="${q[0]}" y2="${q[1]}" stroke-width="${(1.2 + Math.min(2.6, Math.sqrt(c.flow || 1) * 0.6)).toFixed(1)}" />`); }
+    for (const a of c.delta || []) { const q = center(world.cells[a]); lines.push(`<line class="river" x1="${x}" y1="${y}" x2="${q[0]}" y2="${q[1]}" stroke-width="1.6" />`); }
     if (c.ley) for (const n of neighbors(world, c.i)) if (n > c.i && world.cells[n].ley) { const q = center(world.cells[n]); lines.push(`<line class="ley" x1="${x}" y1="${y}" x2="${q[0]}" y2="${q[1]}" />`); }
     const f = visibleFeature(c.feature, reveal);
     const s = c.settlement;
@@ -92,7 +93,7 @@ ${ring(event, 'evt')}${ring(cursor, 'cur')}${ring(selected, 'sel')}
 
 const MAP_CSS = `.map polygon[data-i]{stroke:rgba(60,40,20,.22);stroke-width:.5}.map .g{font:5.6px serif;text-anchor:middle}
 .map .relief{fill:none;stroke:rgba(50,30,12,.45);stroke-width:.8;stroke-linejoin:round;stroke-linecap:round}
-.map .bld{font:3.4px serif;text-anchor:middle;fill:#2b1d0e}.map .letter{font:bold 6px serif;text-anchor:middle;fill:#111}.map .river{stroke:#4d7590;stroke-width:1.8;stroke-linecap:round}
+.map .bld{font:3.4px serif;text-anchor:middle;fill:#2b1d0e}.map .letter{font:bold 6px serif;text-anchor:middle;fill:#111}.map .river{stroke:#4d7590;stroke-linecap:round}
 .map .ley{stroke:#7d4ab0;stroke-width:.9;stroke-dasharray:1.2 1.6;stroke-linecap:round;opacity:.85}
 .map .wash{opacity:.32}.map .borders path{stroke-width:1.4;stroke-linecap:round;fill:none}
 .map .sel{fill:none;stroke:#fff;stroke-width:2}.map .cur{fill:none;stroke:#fff;stroke-width:1.2;stroke-dasharray:2 2}.map .evt{fill:none;stroke:#a3261b;stroke-width:1.6}
@@ -105,7 +106,7 @@ export function swatch(kind, { color = NOGOD, letter = '', type } = {}) {
   const body = {
     settlement: () => MARK.settlement(6, 6, color, letter), capital: () => MARK.capital(6, 7, color, letter), tribe: () => MARK.tribe(6, 6.5, color),
     feature: () => MARK.feature(6, 6, type), landmark: () => MARK.landmark(6, 6), relic: () => MARK.relic(6, 6), building: () => big(MARK.building(6, 6, type)), cult: () => big(MARK.cult(6, 6, color)), legend: () => MARK.legend(6, 6.3, color), mountains: () => MARK.mountains(6.6, 6.5), hills: () => MARK.hills(6, 6.5),
-    river: () => '<line class="river" x1="1" y1="9" x2="11" y2="3" />', ley: () => '<line class="ley" x1="1" y1="9" x2="11" y2="3" />',
+    river: () => '<line class="river" x1="1" y1="9" x2="11" y2="3" stroke-width="1.8" />', ley: () => '<line class="ley" x1="1" y1="9" x2="11" y2="3" />',
     state: () => `<polygon points="${poly([6, 6], 0.55)}" fill="${color}" fill-opacity=".32" stroke="${color}" stroke-width="1.4" />`,
     biome: () => `<polygon points="${poly([6, 6], 0.55)}" fill="${color}" stroke="rgba(60,40,20,.4)" stroke-width=".5" />`,
   }[kind]();
@@ -133,7 +134,7 @@ export const MAP_KEY = [
   { group: 'Buildings', items: Object.entries(BUILDINGS).map(([type, b]) => sym('building', b.name, `${b.text} Raised by its people, or by a god's Inspire order.`, { type })) },
   { group: 'Land', items: [
     sym('mountains', 'Mountains', `+${RELIEF.mountains.defense} defense`), sym('hills', 'Hills', `+${RELIEF.hills.defense} defense`),
-    sym('river', 'River', 'Lets desert hexes be settled normally'), sym('ley', 'Ley line', 'A current of magic')] },
+    sym('river', 'River', 'Widens downstream. Lets desert hexes be settled normally'), sym('ley', 'Ley line', 'A current of magic')] },
   { group: 'Places and dangers', items: Object.entries(FEATURE).map(([type, [, , name]]) => sym('feature', name, FEATURE_NOTE[type], { type })) },
   { group: 'Terrain colours', items: Object.values(BIOMES).map((b) => sym('biome', b.name, b.note || (b.water ? 'Water' : ''), { color: b.color })) },
 ];
