@@ -695,7 +695,40 @@ AI-controlled gods let the game run with one player. Each AI god plays a strateg
 6. **Diplomacy:** the AI's stance toward each god follows from domain pairs: friendly (such as Life and Peace), rival (such as Light and Darkness) or neutral. A 2d6 reaction roll decides whether it accepts a pact. Peace, Order, Commerce, Trickery and Infernal gods offer pacts.
 7. **Honesty:** Order and Peace gods keep pacts (unless Order is unclaimed). Trickery and Infernal gods break a pact on a 5+, Chaos gods on a 4+.
 
-**Tarot tie-in (idea):** with the tarot system, a drawn card could override the AI's plan for that round, such as The Tower making it attack.
+### Tarot of the AI gods (as built)
+
+Each AI god is dealt one of the 22 Major Arcana in secret when it fills in its god sheet. No two gods share a card, and no god gets one that repeats its own domains' Ambitions. The card is a second ambition: two rounds in three, until the card is fulfilled, the god gives an order to it before anything else. The Lovers works in diplomacy instead, by offering pacts to every god that isn't a rival.
+
+Cards score **no Divine Power**, because the human player has none. They stay hidden during the game. The end screen and the Markdown export show each god's card, how far it came and whether it was fulfilled. Long games (15 rounds or more, or endless) ask for half as many again, except for The Lovers, Wheel of Fortune and The Hanged Man.
+
+| Card | Secret ambition | Target |
+| --- | --- | --- |
+| The Fool | Wander far: hexes between its two farthest settlements | 18 |
+| The Magician | Hold artifacts | 4 |
+| The High Priestess | Win favour with lesser powers | 2 |
+| The Empress | See its peoples raise buildings | 9 |
+| The Emperor | Rule states | 2 |
+| The Hierophant | Raise landmarks | 5 |
+| The Lovers | Hold pacts with other gods | 4 |
+| The Chariot | Conquer settlements by attack | 2 |
+| Strength | Have walls across its settlements | 10 |
+| The Hermit | Hold settlements more than 2 hexes from any other god's | 9 |
+| Wheel of Fortune | Claim an empty throne | 1 |
+| Justice | Strike back at gods who struck it first | 1 |
+| The Hanged Man | Serve its own peoples: Devotion | 10 |
+| Death | Hold settlements on or next to ruins | 2 |
+| Temperance | Hold settlements in different biomes | 5 |
+| The Devil | Steal or capture artifacts | 1 |
+| The Tower | Strike other gods' settlements | 3 |
+| The Star | Hold wonders | 2 |
+| The Moon | Hold settlements on a coast or river | 9 |
+| The Sun | Raise legends | 4 |
+| Judgement | Bring down evils, monsters, rifts or would-be gods | 2 |
+| The World | Hold settlements | 12 |
+
+The targets are first guesses, tuned on 100 AI games of 6 gods and 10 rounds.
+
+**Tarot tie-in (idea):** with a round-by-round tarot system, a drawn card could also override the AI's plan for that round.
 
 ## 9. Web player: UI, setting export and architecture
 

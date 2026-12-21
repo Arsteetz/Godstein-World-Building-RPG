@@ -226,3 +226,5 @@ body { padding-bottom: 3.5rem; }
 .aim select { width: auto; flex: 1; }
 .aimline { margin: 0 0 .4rem; padding: .25rem .5rem; border-left: 3px solid var(--gilt); background: var(--card-2); font-size: .88rem; }
 .aimline.no { border-left-style: dashed; border-color: var(--err); }
+#tarot { list-style: none; padding: 0; }
+#tarot li { padding: .4rem 0; border-bottom: 1px solid var(--line); }

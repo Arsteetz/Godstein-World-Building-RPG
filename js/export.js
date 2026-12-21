@@ -1,7 +1,7 @@
 // Turns a game into a TTRPG setting a GM can build on (PD section 9, "Setting export").
 import { BIOMES, RELIEF, UNCLAIMED_EFFECTS, DOMAIN_POWERS, PEOPLE_TRAITS, ARTIFACT_EFFECTS, RELIC_TYPES, LESSER_POWERS, WONDER_TEXT, BUILDINGS, ALL_TRAITS, RACE_TRAITS, raceTrait } from './data.js';
 import { hexLabel } from './world.js';
-import { godName, scores, years, ambitions } from './game.js';
+import { godName, scores, years, ambitions, tarot } from './game.js';
 
 export function toMarkdown(g) {
   const w = g.world;
@@ -27,6 +27,8 @@ export function toMarkdown(g) {
       `- **Signature artifact:** ${p.artifact || `${p.godName}'s relic`}${RELIC_TYPES[p.artifactType] ? `, ${RELIC_TYPES[p.artifactType].name.toLowerCase()}` : ''}${ARTIFACT_EFFECTS[p.artifactEffect] ? ` (${ARTIFACT_EFFECTS[p.artifactEffect].name}: ${ARTIFACT_EFFECTS[p.artifactEffect].text})` : ''}`,
       `- **Ambitions:** ${ambitions(g, p.id).map((a) => `${a.domain}, ${a.name} (${a.text.toLowerCase()}: ${a.steps.join(', ')}): ${a.reached} of ${a.steps.length} steps`).join('; ')}`,
       `- **Divine Power:** ${s.power} (${s.settlements} settlements, ${s.states} states, ${s.artifacts} artifacts, ${s.wonders} wonders, ${s.legends} legends, ${s.evils} evils fought down, ${s.thrones} thrones claimed, ${s.ambition} from Ambitions, ${s.trade + s.domain + s.faith + s.favor} from trade, domains, faith and favor)`);
+    const card = g.stage === 'end' && tarot(g, p.id); // secret until the game ends
+    if (card) L.push(`- **Tarot:** ${card.name} (${card.text}: ${card.now} of ${card.target}), ${card.done ? 'fulfilled' : 'not fulfilled'}`);
     if (p.lore) L.push('', p.lore);
     L.push('');
   }

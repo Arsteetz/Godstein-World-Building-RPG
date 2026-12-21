@@ -3,7 +3,7 @@
 import { makeRng } from './rng.js';
 import * as G from './game.js';
 import { RELIC_TYPES, LESSER_POWERS, AI_STRATEGY, FRIENDLY_PAIRS, RIVAL_PAIRS, PACT_KEEPERS, PACT_BREAKERS, AI_GOD_NAMES, AI_EPITHETS, ALIGNMENTS, BIOMES, ACTIONS,
-  DOMAIN_POWERS, RACES, PEOPLE_TRAITS, ARTIFACT_EFFECTS, PEOPLE_TRAIT_COUNT, MAX_DOMAINS, maxBuildings, choicesFor } from './data.js';
+  DOMAIN_POWERS, RACES, PEOPLE_TRAITS, ARTIFACT_EFFECTS, PEOPLE_TRAIT_COUNT, MAX_DOMAINS, maxBuildings, choicesFor, TAROT } from './data.js';
 import { neighbors, distance, isLand } from './world.js';
 
 const FALLBACK = ['settle', 'fortify', 'state', 'landmark'];
@@ -55,6 +55,8 @@ function aiDraftStep(g, p, rng) {
     Object.assign(p, {
       followers: a.people, people: { name: a.people, race: a.people }, traits: [pick1, rng.pick(traits.filter((t) => t !== pick1))].slice(0, PEOPLE_TRAIT_COUNT),
       artifact, artifactType, artifactEffect: effect, lore: `${a.archetype} and ${b.archetype}.`,
+      // One Tarot card each, never one that repeats its own domains' Ambitions.
+      tarot: rng.pick(Object.keys(TAROT).filter((k) => !p.domains.includes(TAROT[k].by) && !g.players.some((q) => q.tarot === k))),
     });
   }
 }
@@ -125,12 +127,14 @@ function startDiplomacy(g) {
   for (const a of ais) {
     for (const h of humans) {
       const liar = a.domains.some((d) => d === 'Trickery' || d === 'Infernal');
-      if (!G.hasPact(g, a.id, h.id) && a.domains.some((d) => OFFERS_PACTS.includes(d)) && (liar || stance(g, a.id, h.id) !== 'rival')) g.offers.push({ from: a.id, to: h.id });
+      if (!G.hasPact(g, a.id, h.id) && (a.tarot === 'lovers' || a.domains.some((d) => OFFERS_PACTS.includes(d))) && (liar || stance(g, a.id, h.id) !== 'rival')) g.offers.push({ from: a.id, to: h.id });
     }
   }
-  // AI gods that like each other try for a pact too.
+  // AI gods that like each other try for a pact too, and The Lovers woo any god that isn't a rival.
+  const keen = (a, b) => stance(g, a.id, b.id) === 'friendly' || (a.tarot === 'lovers' && stance(g, a.id, b.id) === 'neutral');
   for (const a of ais) for (const b of ais) {
-    if (a.id < b.id && !G.hasPact(g, a.id, b.id) && stance(g, a.id, b.id) === 'friendly' && stance(g, b.id, a.id) === 'friendly') proposePact(g, a.id, b.id);
+    if (a.id === b.id || G.hasPact(g, a.id, b.id)) continue;
+    if (a.tarot === 'lovers' ? keen(a, b) : a.id < b.id && b.tarot !== 'lovers' && keen(a, b) && keen(b, a)) proposePact(g, a.id, b.id);
   }
   g.asked = [];
 }
@@ -196,6 +200,10 @@ const INTENTS = {
   settleStar: (x) => settleIntent(x, (c) => (c.feature?.star ? 6 : neighbors(x.w, c.i).some((n) => x.w.cells[n].feature?.type === 'rift') ? 3 : 0)),
   settleHigh: (x) => settleIntent(x, (c) => (c.relief !== 'lowland' ? 3 : 0)),
   settleCold: (x) => settleIntent(x, (c) => (['tundra', 'taiga'].includes(c.biome) ? 3 : 0)),
+  settleNew: (x) => { const have = new Set(x.own.map((c) => c.biome)); return settleIntent(x, (c) => (have.has(c.biome) ? 0 : 5)); },
+  settleAlone: (x) => settleIntent(x, (c) => (x.w.cells.some((y) => y.settlement && y.settlement.god !== null && y.settlement.god !== x.pid && distance(x.w, y.i, c.i) <= 3) ? 0 : 5)),
+  settlePower: (x) => ({ ...settleIntent(x, (c) => (x.own.length && G.powers(x.g).some((y) => distance(x.w, y.i, c.i) <= 3) ? 8 : 0)), min: 4 }),
+  settleWonder: (x) => ({ ...settleIntent(x, (c) => ([c.i, ...neighbors(x.w, c.i)].some((n) => isSeen(x, x.w.cells[n], 'wonder') && G.wonderHolder(x.g, x.w.cells[n]) !== x.pid) ? 8 : 0)), min: 4 }),
   spawn: (x) => ({
     type: 'spawn', cands: x.p.chosen === null || (x.p.domains.includes('Life') && x.g.round % 2) || x.g.round % 3 === 0 ? x.w.cells.filter((c) => isLand(c) && !c.settlement && !c.people && !x.orderedHexes().has(c.i)) : [],
     goal: (c) => (x.dist(c.i) <= 2 ? 1 : 0), detail: () => (x.p.chosen === null ? x.p.followers : x.rng.pick(RACES.slice(0, -1))),
@@ -299,7 +307,8 @@ function dangers(x) {
   return out;
 }
 
-const isThrone = (x, c) => c.feature?.type === 'throne' && (!c.feature.hidden || x.p.known.includes(c.i));
+const isSeen = (x, c, type) => c.feature?.type === type && (!c.feature.hidden || x.p.known.includes(c.i));
+const isThrone = (x, c) => isSeen(x, c, 'throne');
 
 // Effects that work once per god however many it holds, so a second copy is wasted.
 const ONCE_EFFECTS = ['hourglass', 'compass', 'dice', 'lawcode', 'orb', 'sunblade', 'heartwood'];
@@ -415,6 +424,9 @@ export function planTurn(g, pid) {
   // A Time god saves an action in the early and middle eras, then spends its savings.
   const spend = p.domains[0] === 'Time' && G.era(g) !== 'late' ? max - 1 : max;
   const room = p.domains.length < MAX_DOMAINS;
+  // Two times in three, an AI god gives an order to its secret Tarot card until the card is fulfilled.
+  const card = G.tarot(g, pid);
+  if (card && !card.done && rng.die(3) > 1) TAROT[p.tarot].plan.some((name) => tryIntent(x, name));
   if (room && G.era(g) !== 'early' && x.own.length && G.riteDomains(g).length && rng.die(6) === 1) tryIntent(x, 'ascend');
   if (room) tryIntent(x, 'claimThrone') || tryIntent(x, 'settleThrone');
   const threat = x.w.cells.filter((c) => G.isBeast(c) && c.feature.type !== 'monster' && x.dist(c.i) <= 4);

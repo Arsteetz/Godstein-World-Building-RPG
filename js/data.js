@@ -742,6 +742,34 @@ export const AI_STRATEGY = {
   Travel: { archetype: 'Wanderer', terrain: 'plains', people: 'Halflings', legend: 'explorer', plan: ['power', 'settleFar', 'landmark', 'fortify'] },
 };
 
+// Tarot: each AI god is dealt one card in secret, a second ambition that steers its orders and scores nothing. Shown when the game ends.
+// by: what is counted (a domain's AMBITION_MEASURE, a scores() field, or TAROT_MEASURE in game.js); target: how many fulfil it by the end
+// (half as many again in long games, unless fixed); plan: intents in ai.js, tried in order.
+export const TAROT = {
+  fool: { name: 'The Fool', text: 'Wander far: hexes between its two farthest settlements', by: 'Travel', target: 18, plan: ['settleFar'] },
+  magician: { name: 'The Magician', text: 'Hold artifacts', by: 'artifacts', target: 4, plan: ['artifact', 'attackArtifact'] },
+  priestess: { name: 'The High Priestess', text: 'Win favour with lesser powers', by: 'courted', target: 2, plan: ['court', 'settlePower'] },
+  empress: { name: 'The Empress', text: 'See its peoples raise buildings', by: 'buildings', target: 9, plan: ['inspire', 'settle'] },
+  emperor: { name: 'The Emperor', text: 'Rule states', by: 'states', target: 2, plan: ['state', 'settle'] },
+  hierophant: { name: 'The Hierophant', text: 'Raise landmarks', by: 'landmarks', target: 5, plan: ['landmark'] },
+  lovers: { name: 'The Lovers', text: 'Hold pacts with other gods', by: 'Peace', target: 4, fixed: true, plan: [] },
+  chariot: { name: 'The Chariot', text: 'Conquer settlements by attack', by: 'War', target: 2, plan: ['attackWeakest', 'settle'] },
+  strength: { name: 'Strength', text: 'Have walls across its settlements', by: 'Forge', target: 10, plan: ['fortify', 'settle'] },
+  hermit: { name: 'The Hermit', text: 'Hold settlements more than 2 hexes from any other god\'s', by: 'alone', target: 9, plan: ['settleAlone'] },
+  wheel: { name: 'Wheel of Fortune', text: 'Claim an empty throne', by: 'thrones', target: 1, fixed: true, plan: ['claimThrone', 'ascend', 'legend'] },
+  justice: { name: 'Justice', text: 'Strike back at gods who struck it first', by: 'justice', target: 1, plan: ['attackGrudge'] },
+  hanged: { name: 'The Hanged Man', text: 'Serve its own peoples: Devotion', by: 'devotion', target: 10, fixed: true, plan: ['prayer', 'landmark'] },
+  death: { name: 'Death', text: 'Hold settlements on or next to ruins', by: 'Death', target: 2, plan: ['settleRuins'] },
+  temperance: { name: 'Temperance', text: 'Hold settlements in different biomes', by: 'Chaos', target: 5, plan: ['settleNew'] },
+  devil: { name: 'The Devil', text: 'Steal or capture artifacts', by: 'Trickery', target: 1, plan: ['attackArtifact'] },
+  tower: { name: 'The Tower', text: 'Strike other gods\' settlements', by: 'strikes', target: 3, plan: ['attackSprawl', 'attackNearest'] },
+  star: { name: 'The Star', text: 'Hold wonders', by: 'wonders', target: 2, plan: ['settleWonder', 'settleFar'] },
+  moon: { name: 'The Moon', text: 'Hold settlements on a coast or river', by: 'Commerce', target: 9, plan: ['settleCoast'] },
+  sun: { name: 'The Sun', text: 'Raise legends', by: 'legends', target: 4, plan: ['legend'] },
+  judgement: { name: 'Judgement', text: 'Bring down evils, monsters, rifts or would-be gods', by: 'Light', target: 2, plan: ['attackMonster'] },
+  world: { name: 'The World', text: 'Hold settlements', by: 'settlements', target: 12, plan: ['settle'] },
+};
+
 // Domain pairs that make AI gods friendly or rivals (order doesn't matter). Everything else is neutral.
 export const FRIENDLY_PAIRS = [['Life', 'Peace'], ['Life', 'Nature'], ['Life', 'Light'], ['Order', 'Peace'], ['Commerce', 'Peace'], ['Commerce', 'Forge'],
   ['Knowledge', 'Arcana'], ['Knowledge', 'Prophecy'], ['Forge', 'War'], ['Darkness', 'Trickery'], ['Death', 'Infernal'], ['Nature', 'Tempest'],

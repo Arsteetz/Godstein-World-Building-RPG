@@ -878,6 +878,7 @@ function bindExports() {
 function renderEnd() {
   stopTimer();
   const s = G.scores(g).sort((a, b) => b.power - a.power);
+  const cards = s.map((x) => ({ p: g.players[x.id], t: G.tarot(g, x.id) })).filter((x) => x.t);
   app.innerHTML = `<div class="game">
     <section class="mapcol" aria-label="World map">${mapPanel({ reveal: true })}</section>
     <aside class="side">
@@ -885,6 +886,8 @@ function renderEnd() {
       <table class="scores"><thead><tr><th scope="col">God</th><th scope="col">Power</th><th scope="col">Followers</th><th scope="col">Legacy</th><th scope="col">Domains</th></tr></thead><tbody>
       ${s.map((x) => { const p = g.players[x.id]; return `<tr><th scope="row">${chip(p)} ${esc(p.godName)}<br><span class="hint">${esc(p.name)}</span></th><td>${x.power}</td><td>${x.followers}</td><td>${x.artifacts + x.wonders + x.legends}</td><td>${p.domains.map(esc).join(' & ')}</td></tr>`; }).join('')}
       </tbody></table>
+      ${cards.length ? `<h2>The AI gods' Tarot</h2><p class="hint">Each AI god held one card in secret and played toward it. Cards score no Divine Power.</p>
+      <ul id="tarot">${cards.map(({ p, t }) => `<li>${chip(p)} <strong>${esc(p.godName)}: ${esc(t.name)}</strong>, ${t.done ? 'fulfilled' : 'not fulfilled'}<br>${esc(t.text)}: ${t.now} of ${t.target}</li>`).join('')}</ul>` : ''}
       <p class="hint">Hidden wonders and sealed evils are now shown on the map. The setting export has the whole history.</p></section>
       ${menu(`<button id="newgame" class="ghost">${g.watch ? watchBack() : 'New game'}</button>`)}
       ${chronicle()}
