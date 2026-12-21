@@ -1,5 +1,5 @@
 // Renders a world as an SVG string. Pointy-top hexes, odd rows shifted right.
-// Visual layers, bottom to top: biome fill → state territory wash → rivers and ley lines → state borders → relief texture → markers.
+// Visual layers, bottom to top: biome fill → state territory wash → routes → rivers and ley lines → culture and faith edges → state and province borders → relief texture → markers.
 // Every marker is drawn by one function (MARK) so the map, the map key and the hex card all show the same symbol.
 import { BIOMES, RELIEF, ARTIFACT_EFFECTS, ALL_TRAITS, WONDER_TEXT, BUILDINGS, CULT_ROUNDS, LESSER_POWERS, POWER_DEMANDS } from './data.js';
 import { hexLabel, neighbors, placeNames } from './world.js';
@@ -14,8 +14,9 @@ const poly = (p, k = 1) => CORNERS.map((_, j) => pt(p, k, j)).join(' ');
 const EDGE = [[[1, 0], [0, 1], [-1, 1], [-1, 0], [-1, -1], [0, -1]], [[1, 0], [1, 1], [0, 1], [-1, 0], [0, -1], [1, -1]]];
 
 export const FEATURE = { volcano: ['▲', '#b3261e', 'Volcano'], chasm: ['✕', INK, 'Chasm'], reef: ['❋', '#a8466f', 'Reef'], ruins: ['Ω', '#4a3b2a', 'Ruins'],
-  wonder: ['★', '#9a6b00', 'Wonder'], evil: ['☠', '#a3261b', 'Ancient evil'], monster: ['⚔', '#a3261b', 'Monsters'], rift: ['◎', '#6b3fa0', 'Planar rift'],
-  pretender: ['♛', '#a34f00', 'Would-be god'], throne: ['♔', '#5a3d8a', 'Empty throne'], power: ['✺', '#1f6b5a', 'Lesser power'] };
+  wonder: ['★', '#9a6b00', 'Wonder'], evil: ['☠', '#a3261b', 'Ancient evil'], monster: ['⚔', '#a3261b', 'Monster lair'], rift: ['◎', '#6b3fa0', 'Planar rift'],
+  pretender: ['♛', '#a34f00', 'Would-be god'], throne: ['♔', '#5a3d8a', 'Empty throne'], power: ['✺', '#1f6b5a', 'Lesser power'],
+  springs: ['♨', '#a4471c', 'Hot springs'], battlefield: ['⚑', '#5c4630', 'Battlefield'] };
 
 // Marker drawers, each centred on (x, y). col = god colour.
 export const MARK = {
@@ -48,7 +49,8 @@ export function renderMap(world, opts = {}) {
   const legendAt = new Map(legends.filter((l) => l.alive).map((l) => [l.hex, l.god]));
   const vw = HW * (world.w + 0.5), vh = 1.5 * S * (world.h - 1) + 2 * S;
   const godColor = (id) => (id === null || id === undefined ? NOGOD : players[id]?.color || NOGOD);
-  const base = [], wash = [], lines = [], borders = [], relief = [], tops = [], marks = [], shade = [];
+  const base = [], wash = [], lines = [], borders = [], edges = [], relief = [], tops = [], marks = [], shade = [];
+  const folk = (c) => c.settlement?.people ?? c.people ?? null;
   for (const c of world.cells) {
     const p = center(c), [x, y] = p;
     const owner = c.state !== null && c.state !== undefined ? states[c.state]?.god : undefined;
@@ -61,8 +63,16 @@ export function renderMap(world, opts = {}) {
         const nc = c.c + dc, nr = c.r + dr;
         const n = nc >= 0 && nc < world.w && nr >= 0 && nr < world.h ? world.cells[nr * world.w + nc] : null;
         if (n?.state !== c.state) borders.push(`<path d="M${pt(p, 0.9, j)}L${pt(p, 0.9, (j + 1) % 6)}" stroke="${col}" />`);
+        else if (n.province !== c.province && n.i > c.i) borders.push(`<path class="prov" d="M${pt(p, 1, j)}L${pt(p, 1, (j + 1) % 6)}" />`);
       });
     }
+    // Culture edges (dotted ink) where one people's land meets another's; faith edges (dashed, god colour) where a faith ends.
+    EDGE[c.r & 1].forEach(([dc, dr], j) => {
+      const nc = c.c + dc, nr = c.r + dr;
+      const n = nc >= 0 && nc < world.w && nr >= 0 && nr < world.h ? world.cells[nr * world.w + nc] : null;
+      if (folk(c) && n && folk(n) && folk(n) !== folk(c)) edges.push(`<path class="folk" d="M${pt(p, 1, j)}L${pt(p, 1, (j + 1) % 6)}" />`);
+      if (c.faith !== null && c.faith !== undefined && n?.faith !== c.faith) edges.push(`<path class="faith" d="M${pt(p, 0.74, j)}L${pt(p, 0.74, (j + 1) % 6)}" stroke="${godColor(c.faith)}" />`);
+    });
     if (c.river && c.down !== null) { const q = center(world.cells[c.down]); lines.push(`<line class="river" x1="${x}" y1="${y}" x2="${q[0]}" y2="${q[1]}" stroke-width="${(1.2 + Math.min(2.6, Math.sqrt(c.flow || 1) * 0.6)).toFixed(1)}" />`); }
     for (const a of c.delta || []) { const q = center(world.cells[a]); lines.push(`<line class="river" x1="${x}" y1="${y}" x2="${q[0]}" y2="${q[1]}" stroke-width="1.6" />`); }
     if (c.ley) for (const n of neighbors(world, c.i)) if (n > c.i && world.cells[n].ley) { const q = center(world.cells[n]); lines.push(`<line class="ley" x1="${x}" y1="${y}" x2="${q[0]}" y2="${q[1]}" />`); }
@@ -82,6 +92,7 @@ export function renderMap(world, opts = {}) {
     if (dim?.has(c.i)) shade.push(`<polygon points="${poly(p)}" />`);
     if (marked.has(c.i)) marks.push(`<polygon points="${poly(p, 0.92)}" fill="none" stroke="#8b2e1f" stroke-width="1.5" stroke-dasharray="2 1.5" />`);
   }
+  const routes = (world.routes || []).map((r) => `<polyline class="route ${r.kind}${r.cut ? ' cut' : ''}" points="${r.path.map((i) => center(world.cells[i]).map((v) => v.toFixed(1)).join(',')).join(' ')}" />`);
   // Black halo under each ring so one of the two colours reaches 3:1 on every biome.
   // Place names over everything but the rings; big regions centred on their hex, small ones under its markers.
   const esc = (t) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;');
@@ -96,7 +107,7 @@ export function renderMap(world, opts = {}) {
   const ring = (i, cls) => { if (i === null || i === undefined) return ''; const pts = poly(center(world.cells[i]), 1); return `<polygon class="halo" points="${pts}" /><polygon class="${cls}" points="${pts}" />`; };
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${vw.toFixed(1)} ${vh.toFixed(1)}" class="map" aria-hidden="true">
 <style>${MAP_CSS}</style>
-<g>${base.join('')}</g><g class="wash">${wash.join('')}</g><g>${lines.join('')}</g><g class="borders">${borders.join('')}</g><g>${relief.join('')}</g><g class="shade">${shade.join('')}</g><g>${marks.join('')}</g><g>${tops.join('')}</g><g>${labels.join('')}</g>
+<g>${base.join('')}</g><g class="wash">${wash.join('')}</g><g>${routes.join('')}</g><g>${lines.join('')}</g><g>${edges.join('')}</g><g class="borders">${borders.join('')}</g><g>${relief.join('')}</g><g class="shade">${shade.join('')}</g><g>${marks.join('')}</g><g>${tops.join('')}</g><g>${labels.join('')}</g>
 ${ring(event, 'evt')}${ring(cursor, 'cur')}${ring(selected, 'sel')}
 </svg>`;
 }
@@ -105,7 +116,10 @@ const MAP_CSS = `.map polygon[data-i]{stroke:rgba(60,40,20,.22);stroke-width:.5}
 .map .relief{fill:none;stroke:rgba(50,30,12,.45);stroke-width:.8;stroke-linejoin:round;stroke-linecap:round}
 .map .bld{font:3.4px serif;text-anchor:middle;fill:#2b1d0e}.map .letter{font:bold 6px serif;text-anchor:middle;fill:#111}.map .river{stroke:#4d7590;stroke-linecap:round}
 .map .ley{stroke:#7d4ab0;stroke-width:.9;stroke-dasharray:1.2 1.6;stroke-linecap:round;opacity:.85}
-.map .wash{opacity:.32}.map .borders path{stroke-width:1.4;stroke-linecap:round;fill:none}
+.map .wash{opacity:.32}.map .folk{stroke:rgba(43,29,14,.7);stroke-width:.7;stroke-dasharray:.4 1;stroke-linecap:round;fill:none}.map .faith{stroke-width:1;stroke-dasharray:1.6 1.1;fill:none}.map .borders path{stroke-width:1.4;stroke-linecap:round;fill:none}
+.map .borders .prov{stroke:rgba(43,29,14,.55);stroke-width:.7;stroke-dasharray:1.6 1.2}
+.map .route{fill:none;stroke-linecap:round;stroke-linejoin:round}.map .road{stroke:#6e4a24;stroke-width:1.2}.map .trail{stroke:#6e4a24;stroke-width:.8;stroke-dasharray:2.2 1.6}
+.map .sea{stroke:#1d3a57;stroke-width:.8;stroke-dasharray:.4 1.8;opacity:.8}.map .route.cut{stroke:#a3261b;opacity:.55;stroke-dasharray:1 3}
 .map .sel{fill:none;stroke:#fff;stroke-width:2}.map .cur{fill:none;stroke:#fff;stroke-width:1.2;stroke-dasharray:2 2}.map .evt{fill:none;stroke:#a3261b;stroke-width:1.6}
 .map .nm{text-anchor:middle;font-family:Georgia,serif;font-style:italic;paint-order:stroke;stroke:rgba(245,236,215,.8);stroke-width:1.4px;stroke-linejoin:round}
 .map .nm.continent{font-size:10px;font-style:normal;letter-spacing:2px;text-transform:uppercase;fill:#2b1d0e;opacity:.6}
@@ -121,6 +135,10 @@ export function swatch(kind, { color = NOGOD, letter = '', type } = {}) {
     settlement: () => MARK.settlement(6, 6, color, letter), capital: () => MARK.capital(6, 7, color, letter), tribe: () => MARK.tribe(6, 6.5, color),
     feature: () => MARK.feature(6, 6, type), landmark: () => MARK.landmark(6, 6), relic: () => MARK.relic(6, 6), building: () => big(MARK.building(6, 6, type)), cult: () => big(MARK.cult(6, 6, color)), legend: () => MARK.legend(6, 6.3, color), mountains: () => MARK.mountains(6.6, 6.5), hills: () => MARK.hills(6, 6.5),
     river: () => '<line class="river" x1="1" y1="9" x2="11" y2="3" stroke-width="1.8" />', ley: () => '<line class="ley" x1="1" y1="9" x2="11" y2="3" />',
+    faith: () => `<polygon points="${poly([6, 6], 0.55)}" fill="none" stroke="${color}" stroke-width="1.1" stroke-dasharray="1.6 1.1" />`,
+    folk: () => '<path class="folk" d="M1 9L11 3" />',
+    route: () => `<polyline class="route ${type}" points="1,9 11,3" />`,
+    province: () => `<path class="prov" d="M1 9L11 3" style="fill:none;stroke:rgba(43,29,14,.55);stroke-width:.7;stroke-dasharray:1.6 1.2" />`,
     state: () => `<polygon points="${poly([6, 6], 0.55)}" fill="${color}" fill-opacity=".32" stroke="${color}" stroke-width="1.4" />`,
     biome: () => `<polygon points="${poly([6, 6], 0.55)}" fill="${color}" stroke="rgba(60,40,20,.4)" stroke-width=".5" />`,
   }[kind]();
@@ -132,7 +150,8 @@ export const FEATURE_NOTE = { volcano: 'May erupt', chasm: 'A deep crack in the 
   wonder: 'Hidden until a settlement is founded on it; works for the god settled on or next to it', evil: 'Sealed; may awaken', monster: 'Attack to drive it out',
   rift: 'Things come through until a god attacks it to close it, or an Infernal or Arcana god binds it',
   pretender: 'Reaches for an empty throne; slay it to take the domain', throne: 'Settle on or next to it, then claim its domain',
-  power: 'A neutral being: court it to win its favour; the god with the most favour, 3 or more, is its patron' };
+  power: 'A neutral being: court it to win its favour; the god with the most favour, 3 or more, is its patron',
+  springs: 'Warm water from deep in the earth; an eruption may raise more', battlefield: 'Left where a town was conquered or a border clash was won' };
 const sym = (kind, label, note, o = {}) => ({ svg: swatch(kind, { color: NOGOD, ...o }), label, note });
 export const MAP_KEY = [
   { group: 'Peoples and powers', items: [
@@ -140,6 +159,8 @@ export const MAP_KEY = [
     sym('capital', 'Capital', 'Seat of a state', { letter: 'A', color: '#E69F00' }),
     sym('tribe', 'Tribe', 'A people with no town yet; colour shows its god', { color: '#E69F00' }),
     sym('tribe', 'Unclaimed tribe', 'Follows no god'),
+    sym('folk', 'Culture edge', 'Where one people\'s land meets another\'s. Peoples spread first into good land: grassland, savanna, forest, rivers and shores'),
+    sym('faith', 'Faith', 'Edge of a god\'s faith, in its colour. It spreads a hex a round from temples, capitals, landmarks, held wonders and patron powers, farther over open land and along rivers; a rival faith can seed cults', { color: '#E69F00' }),
     sym('state', 'State', 'Shaded in its god\'s colour, outlined at the border', { color: '#E69F00' }),
     sym('landmark', 'Landmark', 'A named place raised by a god'),
     sym('relic', 'Artifact', 'Held here; each has one effect'),
@@ -149,6 +170,10 @@ export const MAP_KEY = [
   { group: 'Land', items: [
     sym('mountains', 'Mountains', `+${RELIEF.mountains.defense} defense`), sym('hills', 'Hills', `+${RELIEF.hills.defense} defense`),
     sym('river', 'River', 'Widens downstream. Lets desert hexes be settled normally'), sym('ley', 'Ley line', 'A current of magic')] },
+  { group: 'Routes and provinces', items: [
+    sym('route', 'Road', 'Joins nearby towns of one god', { type: 'road' }), sym('route', 'Trail', 'Joins nearby towns of different gods, or of none', { type: 'trail' }),
+    sym('route', 'Sea lane', 'Joins nearby ports across the sea', { type: 'sea' }), sym('route', 'Cut route', 'Closed by an event or a lair on the way; opens again when it passes', { type: 'trail cut' }),
+    sym('province', 'Province border', 'Each town of a state holds a province; borders follow rivers and ridges')] },
   { group: 'Places and dangers', items: Object.entries(FEATURE).map(([type, [, , name]]) => sym('feature', name, FEATURE_NOTE[type], { type })) },
   { group: 'Terrain colours', items: Object.values(BIOMES).map((b) => sym('biome', b.name, b.note || (b.water ? 'Water' : ''), { color: b.color })) },
 ];
@@ -166,16 +191,23 @@ export function hexFacts(world, i, { players = [], states = [], artifacts = [], 
     const pe = world.peoples.find((p) => p.id === c.people);
     rows.push({ svg: swatch('tribe', { color: col(pe?.god) }), head: pe?.name || 'A people', text: `Tribes live here${pe?.god !== null && pe?.god !== undefined ? `, followers of ${god(pe.god)}` : ', bound to no god'}.${traitText(world, c.people)}` });
   }
-  if (c.state !== null && states[c.state]) rows.push({ svg: swatch('state', { color: col(states[c.state].god) }), head: states[c.state].name, text: `A state of ${god(states[c.state].god)}.` });
+  const home = world.peoples.find((x) => x.origin === i);
+  if (home) rows.push({ svg: swatch('tribe', { color: col(home.god) }), head: `Homeland of the ${home.name}`, text: 'Where this people first lived. Peoples spread outward into the best land nearby.' });
+  if (c.faith !== null && c.faith !== undefined) rows.push({ svg: swatch('faith', { color: col(c.faith) }), head: `Faith of ${god(c.faith)}`, text: `The faith of ${god(c.faith)} has spread here from its holy sites.${s && !s.capital && s.god !== c.faith ? ` It may seed a cult in ${s.name}.` : ''}` });
+  if (c.state !== null && states[c.state]) rows.push({ svg: swatch('state', { color: col(states[c.state].god) }), head: states[c.state].name, text: `A state of ${god(states[c.state].god)}.${c.province ? ` Province: ${c.province}.` : ''}` });
+  for (const r of (world.routes || []).filter((x) => x.path.includes(i)).slice(0, 3)) {
+    rows.push({ svg: swatch('route', { type: `${r.kind}${r.cut ? ' cut' : ''}` }), head: `${{ road: 'Road', trail: 'Trail', sea: 'Sea lane' }[r.kind]} between ${world.cells[r.a].settlement?.name || 'a lost town'} and ${world.cells[r.b].settlement?.name || 'a lost town'}`, text: r.cut ? 'Cut for now.' : '' });
+  }
   const f = visibleFeature(c.feature, reveal);
   if (f) {
     const names = { volcano: 'A volcano', chasm: 'A chasm', reef: 'A reef', ruins: f.explored ? 'Explored ruins' : 'Unexplored ruins', wonder: `The ${f.name} (a wonder)`,
       evil: `${f.name}${f.awake ? `, AWAKE, threat ${f.threat}` : f.sealed ? ', sealed' : ' (sealed evil)'}`, monster: `A ${f.name}`, rift: 'A planar rift', pretender: `${f.name}, a would-be god`, throne: `The empty throne of ${f.domain}`,
-      power: `${f.name} (${(LESSER_POWERS[f.kind]?.name || 'lesser power').toLowerCase()})${f.wrath ? ', WRATHFUL' : ''}` };
+      power: `${f.name} (${(LESSER_POWERS[f.kind]?.name || 'lesser power').toLowerCase()})${f.wrath ? ', WRATHFUL' : ''}`, springs: 'Hot springs', battlefield: `The ${f.name}` };
     const notes = { evil: f.awake ? 'Attack it, alone or with other gods: attacks add up.' : '', monster: `Batters settlements within 2 hexes, about every other round${f.tamer !== undefined ? `, sparing ${god(f.tamer)}` : ''}.`,
       pretender: f.domain ? (f.ascended ? `Has seized ${f.domain}. Slay it to take the domain.` : `Reaches for ${f.domain}; ascends at the end of round ${f.ascends} unless slain.`) : '',
       throne: 'A god with a settlement on or next to it may claim this domain.', wonder: `${WONDER_TEXT[f.name] || ''} It works for the god with a settlement on or next to it.`,
       power: `${LESSER_POWERS[f.kind]?.boon || ''} Patron: ${f.patron === null || f.patron === undefined ? 'none yet' : god(f.patron)}. Favour: ${Object.entries(f.favor || {}).filter(([, v]) => v).map(([k, v]) => `${god(+k)} ${v}`).join(', ') || 'none'}. Demands: ${POWER_DEMANDS[f.demand?.kind || 'tribute'].name.toLowerCase()}${f.demand?.kind === 'foe' ? ` (${god(f.demand.foe)})` : ''}.${f.wrath ? ' Wrathful: it batters settlements within 2 hexes until a god courts or slays it.' : ''}`,
+      battlefield: `Fought over in round ${f.round}.`,
       rift: 'Demons, strange peoples or lost relics may come through each round. Attack it to close it (3 Divine Power), or settle beside it as an Infernal or Arcana god to bind it.' };
     rows.push({ svg: FEATURE[f.type] ? swatch('feature', { type: f.type }) : '', head: names[f.type] || f.type, text: notes[f.type] || '' });
   }
