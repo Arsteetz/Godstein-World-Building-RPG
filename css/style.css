@@ -168,6 +168,7 @@ span.sw { display: inline-block; width: 20px; flex: none; }
 .simrep { max-width: 72rem; margin: 1rem auto; }
 .simgrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(18rem, 1fr)); gap: .6rem 1.2rem; }
 .simrep table { width: 100%; }
+.biomechip { display: inline-block; width: .9em; height: .9em; margin-right: .4em; border: 1px solid var(--line); vertical-align: -.1em; }
 progress { width: 100%; }
 
 /* In-game wiki: a codex page over whatever screen is open. */

@@ -398,6 +398,14 @@ const BIOMES = {
   volcanic: { name: 'Volcanic land', color: '#8c5c4b', terrain: 'mountain', defense: 2, note: 'Infernal and Forge bonus; eruptions' },
 };
 
+// World test goals (js/worldtest.js). Share of the land each biome should cover on an average world, in percent (low, high).
+// First guesses loosely after Earth, tuned for play: tune them along with the generator.
+const BIOME_GOALS = { ice: [1, 10], tundra: [5, 12], taiga: [8, 16], forest: [10, 18], grassland: [10, 18], savanna: [8, 16], desert: [8, 16], jungle: [8, 16], swamp: [2, 7], volcanic: [0, 1] };
+// Biomes that look wrong side by side with no mountain between them.
+const BIOME_CLASHES = { desert: ['jungle', 'swamp', 'forest', 'taiga', 'ice'], jungle: ['tundra', 'taiga', 'ice'], savanna: ['tundra', 'taiga', 'ice'], swamp: ['ice'] };
+// Highest acceptable world test scores. stripes: 1 is no stripes, 2 is biomes changing twice as often north to south as west to east.
+const WORLD_GOALS = { stripes: 1.5, clashes: 1, lone: 5 };
+
 const RELIEF = {
   lowland: { name: 'Lowland', defense: 0 },
   hills: { name: 'Hills', defense: 1 },
@@ -814,7 +822,7 @@ const AI_EPITHETS = ['the Unseen', 'the Old', 'of the Long Road', 'the Bright-Ey
   'of Cinder and Oath', 'the Cloud-Crowned', 'Who Dreams in Stone', 'the Sleeping Titan', 'the Wyrm-Throned', 'of the Drowned Court', 'the Sundered Crown', 'the Rimeheart',
   'of the Hollow Halls', 'the Seventh Son', 'the Forgetful', 'the Twelve-Eyed'];
 
-return { DOMAINS, DOMAIN_INFO, NATURAL_DOMAINS, UNCLAIMED_EFFECTS, DOMAIN_POWERS, PEOPLE_TRAITS, PEOPLE_TRAIT_COUNT, RACE_TRAITS, ALL_TRAITS, raceTrait, RACES, ARTIFACT_EFFECTS, RELIC_TYPES, relicType, CURSE_TEXT, CURSE_CHANCE, PRAYER, PRAYERS, POWER_FAVOR, POWER_DEMANDS, LESSER_POWERS, VICTORIES, choicesFor, ALIGNMENTS, GOD_COLORS, BIOMES, RELIEF, WONDERS, WONDER_BASE, AMBITION_POWER, AMBITIONS, WONDER_TEXT, WONDER_LORE, ANCIENT_ARTIFACTS, ANCIENT_EVILS, ACTIONS, MAX_DOMAINS, LEGEND_ROUNDS, LEGEND_KINDS, LEGEND_NAMES, BUILDINGS, MAX_BUILDINGS, maxBuildings, DEVOTION, MORTAL_DEEDS, SETTLE_GAP, DEEDS, CULT_ROUNDS, PEACEFUL, EVENTS, EVENT_DECKS, AI_STRATEGY, FRIENDLY_PAIRS, RIVAL_PAIRS, PACT_KEEPERS, PACT_BREAKERS, AI_GOD_NAMES, AI_EPITHETS };
+return { DOMAINS, DOMAIN_INFO, NATURAL_DOMAINS, UNCLAIMED_EFFECTS, DOMAIN_POWERS, PEOPLE_TRAITS, PEOPLE_TRAIT_COUNT, RACE_TRAITS, ALL_TRAITS, raceTrait, RACES, ARTIFACT_EFFECTS, RELIC_TYPES, relicType, CURSE_TEXT, CURSE_CHANCE, PRAYER, PRAYERS, POWER_FAVOR, POWER_DEMANDS, LESSER_POWERS, VICTORIES, choicesFor, ALIGNMENTS, GOD_COLORS, BIOMES, BIOME_GOALS, BIOME_CLASHES, WORLD_GOALS, RELIEF, WONDERS, WONDER_BASE, AMBITION_POWER, AMBITIONS, WONDER_TEXT, WONDER_LORE, ANCIENT_ARTIFACTS, ANCIENT_EVILS, ACTIONS, MAX_DOMAINS, LEGEND_ROUNDS, LEGEND_KINDS, LEGEND_NAMES, BUILDINGS, MAX_BUILDINGS, maxBuildings, DEVOTION, MORTAL_DEEDS, SETTLE_GAP, DEEDS, CULT_ROUNDS, PEACEFUL, EVENTS, EVENT_DECKS, AI_STRATEGY, FRIENDLY_PAIRS, RIVAL_PAIRS, PACT_KEEPERS, PACT_BREAKERS, AI_GOD_NAMES, AI_EPITHETS };
 })();
 M.names = (() => {
 // Naming styles, one per culture. A people names the land nearest its homeland in its own style.
@@ -4979,6 +4987,88 @@ function summaryMarkdown(s, opts) {
 
 return { setupGame, STALL_STEPS, MAX_MS, startGame, where, stepGame, runGame, DUDS, MORTAL, summarize, secs, raceRows, firedText, summaryMarkdown };
 })();
+M.worldtest = (() => {
+// World test: measures the biomes of many generated worlds against goals, to tune the generator. No DOM here.
+const { BIOMES, BIOME_GOALS, BIOME_CLASHES, WORLD_GOALS } = M.data;
+const { isLand, neighbors } = M.world;
+
+const pct = (a, b) => (b ? (100 * a) / b : 0);
+const mean = (list) => list.reduce((t, x) => t + x, 0) / list.length;
+
+// One freshly generated world. A border is a pair of touching land hexes.
+function measureWorld(world) {
+  const land = world.cells.filter(isLand), hexes = {}, pairs = {};
+  const row = { all: 0, change: 0 }, across = { all: 0, change: 0 }; // borders within a row, and between rows
+  let lone = 0;
+  for (const c of land) {
+    hexes[c.biome] = (hexes[c.biome] || 0) + 1;
+    const near = neighbors(world, c.i).map((n) => world.cells[n]).filter(isLand);
+    if (near.length && !near.some((n) => n.biome === c.biome) && c.biome !== 'volcanic') lone++;
+    for (const n of near) {
+      if (n.i < c.i) continue; // count each border once
+      const dir = n.r === c.r ? row : across;
+      dir.all++;
+      if (n.biome === c.biome) continue;
+      dir.change++;
+      const [a, b] = BIOME_CLASHES[c.biome]?.includes(n.biome) ? [c.biome, n.biome] : [n.biome, c.biome];
+      if (BIOME_CLASHES[a]?.includes(b) && c.relief !== 'mountains' && n.relief !== 'mountains') pairs[`${a}/${b}`] = (pairs[`${a}/${b}`] || 0) + 1;
+    }
+  }
+  const borders = row.all + across.all;
+  for (const k of Object.keys(pairs)) pairs[k] = pct(pairs[k], borders);
+  return {
+    seed: world.seed, pairs, clashes: Object.values(pairs).reduce((t, x) => t + x, 0), lone: pct(lone, land.length),
+    shares: Object.fromEntries(Object.keys(BIOME_GOALS).map((b) => [b, pct(hexes[b] || 0, land.length)])),
+    // How much more often the biome changes going north to south than west to east.
+    stripes: row.change ? pct(across.change, across.all) / pct(row.change, row.all) : 1,
+  };
+}
+
+const LAYOUT = [
+  ['stripes', 'Stripes', 'How much more often biomes change going north to south than west to east. 1 is no stripes.',
+    'Biomes lie in east to west stripes. Look at the rain, which is worked out one row at a time, and at the wet and dry latitude bands in the moisture step (generateWorld in js/world.js).'],
+  ['clashes', 'Clashing borders (%)', 'Borders between biomes that look wrong side by side, such as desert and jungle, with no mountain there.',
+    'Too many clashing biomes touch. Smooth the moisture so a dry biome passes through grassland or savanna first (js/world.js).'],
+  ['lone', 'Lone hexes (%)', 'Land hexes with no neighbour of their own biome.',
+    'Biomes are speckled. Use smoother temperature and moisture noise (js/world.js).'],
+];
+
+// Averages over the worlds, each held against its goal, and what to fix in plain words.
+function summarizeWorlds(rows) {
+  const biomes = Object.entries(BIOME_GOALS).map(([id, goal]) => {
+    const v = rows.map((r) => r.shares[id]), avg = mean(v);
+    return { id, name: BIOMES[id].name, goal, avg, min: Math.min(...v), max: Math.max(...v), missing: v.filter((x) => !x).length, verdict: avg < goal[0] ? 'too little' : avg > goal[1] ? 'too much' : '' };
+  });
+  const layout = LAYOUT.map(([id, name, about, fix]) => {
+    const v = rows.map((r) => r[id]), avg = mean(v);
+    return { name, about, fix, goal: WORLD_GOALS[id], avg, worst: Math.max(...v), verdict: avg > WORLD_GOALS[id] ? 'too high' : '' };
+  });
+  const pairs = {};
+  for (const r of rows) for (const [k, n] of Object.entries(r.pairs)) pairs[k] = (pairs[k] || 0) + n / rows.length;
+  return {
+    worlds: rows.length, biomes, layout, striped: [...rows].sort((a, b) => b.stripes - a.stripes),
+    pairs: Object.entries(pairs).sort((a, b) => b[1] - a[1]).map(([k, n]) => [k.split('/').map((b) => BIOMES[b].name).join(' beside '), n]),
+    findings: [
+      ...layout.filter((m) => m.verdict).map((m) => `${m.name} average ${m.avg.toFixed(2)}, goal up to ${m.goal}. ${m.fix}`),
+      ...biomes.filter((b) => b.verdict).map((b) => `${b.name}: ${b.verdict}, ${b.avg.toFixed(1)}% of the land, goal ${b.goal.join(' to ')}%. Its limits are in biomeFor and the biome step of generateWorld (js/world.js).`),
+    ],
+  };
+}
+
+// The summary as Markdown, for the download button.
+function worldTestMarkdown(s, opts) {
+  return ['# Godstein world test', '', `${s.worlds} worlds · map size for ${opts.gods} gods · domains held: ${opts.held.join(', ') || 'none'} · seed ${opts.seed}`, '',
+    '## What to fix', '', ...(s.findings.length ? s.findings.map((t) => `- ${t}`) : ['Every measure is within its goal.']), '',
+    '## Biomes (percent of the land)', '', '| Biome | Average | Goal | Lowest | Highest | Worlds without it |', '| --- | --- | --- | --- | --- | --- |',
+    ...s.biomes.map((b) => `| ${b.name} | ${b.avg.toFixed(1)} | ${b.goal.join(' to ')} | ${b.min.toFixed(1)} | ${b.max.toFixed(1)} | ${b.missing} |`), '',
+    '## Layout', '', '| Measure | Average | Goal | Worst |', '| --- | --- | --- | --- |', ...s.layout.map((m) => `| ${m.name} | ${m.avg.toFixed(2)} | up to ${m.goal} | ${m.worst.toFixed(2)} |`), '',
+    '## Clashing borders (percent of land borders)', '', ...(s.pairs.length ? s.pairs.map(([k, n]) => `- ${k}: ${n.toFixed(2)}`) : ['None']), '',
+    '## Worlds, most striped first', '', '| Seed | Stripes | Clashing borders | Lone hexes |', '| --- | --- | --- | --- |',
+    ...s.striped.map((r) => `| ${r.seed} | ${r.stripes.toFixed(2)} | ${r.clashes.toFixed(1)} | ${r.lone.toFixed(1)} |`), ''].join('\n');
+}
+
+return { measureWorld, summarizeWorlds, worldTestMarkdown };
+})();
 M.map = (() => {
 // Renders a world as an SVG string. Pointy-top hexes, odd rows shifted right.
 // Visual layers, bottom to top: biome fill → state territory wash → routes → rivers and ley lines → culture and faith edges → state and province borders → relief texture → markers.
@@ -5572,12 +5662,13 @@ M.main = (() => {
 const G = M.game;
 const AI = M.ai;
 const { RELIC_TYPES, VICTORIES, PRAYER, PRAYERS, BUILDINGS, DEVOTION, AMBITIONS, AMBITION_POWER, ALIGNMENTS, ACTIONS, BIOMES, RELIEF, UNCLAIMED_EFFECTS, LEGEND_KINDS, DOMAIN_INFO, DOMAIN_POWERS, PEOPLE_TRAITS, PEOPLE_TRAIT_COUNT,
-  ARTIFACT_EFFECTS, RACES, choicesFor, RACE_TRAITS, ALL_TRAITS, raceTrait } = M.data;
+  ARTIFACT_EFFECTS, RACES, choicesFor, RACE_TRAITS, ALL_TRAITS, raceTrait, NATURAL_DOMAINS } = M.data;
 const { renderMap, describeHex, hexFacts, MAP_KEY } = M.map;
-const { hexLabel } = M.world;
+const { hexLabel, generateWorld } = M.world;
 const { toMarkdown, download } = M.export;
 const { randomSeed } = M.rng;
 const SIM = M.sim;
+const WT = M.worldtest;
 const { guideStep, startGuide, suggestHex, locked, LOCKED } = M.guide;
 const { wikiHtml, keywords, keywordParts } = M.wiki;
 
@@ -5606,7 +5697,7 @@ const TITLES = { draft: 'Domain draft', swap: 'Swap a domain', sheet: 'God sheet
 
 function render() {
   const was = document.activeElement?.id;
-  if (!g) (ui.sim ? renderSim : renderLobby)();
+  if (!g) (ui.sim ? renderSim : ui.worldTest ? renderWorldTest : renderLobby)();
   else ({ draft: renderDraft, swap: renderSwap, sheet: renderSheet, maps: renderMaps, play: renderPlay, end: renderEnd })[g.stage]();
   addGuide();
   document.title = g ? `${TITLES[g.stage]}${g.round && g.stage === 'play' ? `, round ${g.round}` : ''} · Godstein` : 'Godstein';
@@ -5747,6 +5838,15 @@ function renderLobby() {
       ${solo ? '' : '<p class="hint">Hot-seat: pass one device around the table. Each player\'s cards and orders stay hidden behind a "pass the device" screen.</p>'}
       <button class="primary">Start the domain draft</button>`}
     </form>
+    ${aiOnly ? `<form id="worldform">
+      <h2>Test the world generator</h2>
+      <p class="hint">Makes many worlds without playing them, then measures their biomes: how much land each covers, whether they lie in stripes, and which ones clash side by side. After changing the generator, run the same seed again to compare.</p>
+      <div class="row"><label>Worlds <input name="worlds" type="number" min="1" max="500" value="100" required></label>
+      <label>Gods (sets map size) <select name="gods">${[3, 4, 5, 6, 7, 8, 9, 10].map((k) => `<option ${k === 4 ? 'selected' : ''}>${k}</option>`).join('')}</select></label></div>
+      <fieldset><legend>Natural domains held (they push the terrain)</legend><div class="row">${NATURAL_DOMAINS.map((d) => `<label class="check"><input type="checkbox" name="held" value="${d}"> ${d}</label>`).join('')}</div></fieldset>
+      <label>Seed (optional: the same seed makes the same worlds) <input name="seed" maxlength="40" autocomplete="off"></label>
+      <button class="primary">Test the worlds</button>
+    </form>` : ''}
     <p class="loadrow"><label class="filebtn">Load a saved game file <input type="file" id="loadfile" class="sr-only" accept=".json,application/json"></label></p>
     ${ui.msg ? `<p class="error" role="alert">${esc(ui.msg)}</p>` : ''}
   </section>`;
@@ -5773,6 +5873,11 @@ function renderLobby() {
       g = G.migrate(data); ui.msg = ''; render();
     } catch { ui.msg = 'That file is not a Godstein save.'; render(); }
   };
+  document.getElementById('worldform')?.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const f = new FormData(e.target);
+    runWorldTest({ worlds: +f.get('worlds'), gods: +f.get('gods'), held: f.getAll('held'), seed: f.get('seed').trim() || randomSeed() });
+  });
   document.getElementById('lobby').onsubmit = (e) => {
     e.preventDefault();
     const f = new FormData(e.target);
@@ -5865,6 +5970,50 @@ function renderSim() {
   document.getElementById('simback').onclick = () => { ui.sim = null; app.dataset.mode = 'ai'; render(); };
   for (const b of app.querySelectorAll('[data-log]')) b.onclick = () => { const run = runs[+b.dataset.log]; download(`godstein-${run.seed}.md`, toMarkdown(run.g), 'text/markdown'); };
   for (const b of app.querySelectorAll('[data-watch]')) b.onclick = () => watchGame(opts, runs[+b.dataset.watch].seed, false);
+}
+
+// Generates the worlds a few at a time, yielding to the page every ~50 ms.
+function runWorldTest(opts) {
+  const test = ui.worldTest = { opts, rows: [], summary: null };
+  const step = () => {
+    if (ui.worldTest !== test) return;
+    const t0 = performance.now();
+    while (performance.now() - t0 < 50 && test.rows.length < opts.worlds) test.rows.push(WT.measureWorld(generateWorld(`${opts.seed}-${test.rows.length + 1}`, opts.gods, opts.held)));
+    if (test.rows.length < opts.worlds) { renderWorldTest(); setTimeout(step, 0); return; }
+    test.summary = WT.summarizeWorlds(test.rows);
+    render();
+    say(`Tested ${opts.worlds} worlds: ${test.summary.findings.length} things to fix.`);
+  };
+  render();
+  setTimeout(step, 0);
+}
+
+function renderWorldTest() {
+  const { opts, rows, summary: s } = ui.worldTest;
+  if (!s) {
+    app.innerHTML = `<section class="card narrow"><h1 class="screen">Testing the world generator</h1>
+      <p role="status">World ${rows.length + 1} of ${opts.worlds}…</p><progress max="${opts.worlds}" value="${rows.length}"></progress></section>`;
+    return;
+  }
+  const map = (r) => `<figure>${renderMap(generateWorld(r.seed, opts.gods, opts.held))}<figcaption>Seed <code>${esc(r.seed)}</code> · stripes ${r.stripes.toFixed(2)} · clashing borders ${r.clashes.toFixed(1)}%</figcaption></figure>`;
+  app.innerHTML = `<section class="card simrep">
+    <h1 class="screen">World test: ${rows.length} world${rows.length > 1 ? 's' : ''}</h1>
+    <p>Map size for ${opts.gods} gods · domains held: ${opts.held.map(esc).join(', ') || 'none'} · seed <code>${esc(opts.seed)}</code></p>
+    <p class="row"><button id="wtsum" class="primary">Download summary (Markdown)</button><button id="wtagain">Run again with a new seed</button><button id="wtback" class="ghost">Back to the start screen</button></p>
+    <h2>What to fix</h2>${s.findings.length ? `<ul>${s.findings.map((t) => `<li>${esc(t)}</li>`).join('')}</ul>` : '<p>Every measure is within its goal.</p>'}
+    <div class="simgrid">
+      <section><h2>Biomes</h2><p class="hint">Percent of the land. Goals are first guesses, set in BIOME_GOALS in js/data.js.</p>
+        <table class="scores"><thead><tr><th scope="col">Biome</th><th scope="col">Average</th><th scope="col">Goal</th><th scope="col">Lowest to highest</th><th scope="col">Worlds without it</th></tr></thead><tbody>
+        ${s.biomes.map((b) => `<tr><th scope="row"><span class="biomechip" style="background:${BIOMES[b.id].color}"></span>${esc(b.name)}</th><td>${b.avg.toFixed(1)}${b.verdict ? ` <strong>${b.verdict}</strong>` : ''}</td><td>${b.goal.join(' to ')}</td><td>${b.min.toFixed(0)} to ${b.max.toFixed(0)}</td><td>${b.missing}</td></tr>`).join('')}</tbody></table></section>
+      <section><h2>Layout</h2>
+        <table class="scores"><thead><tr><th scope="col">Measure</th><th scope="col">Average</th><th scope="col">Goal</th><th scope="col">Worst</th></tr></thead><tbody>
+        ${s.layout.map((m) => `<tr><th scope="row">${esc(m.name)}<br><span class="hint">${esc(m.about)}</span></th><td>${m.avg.toFixed(2)}${m.verdict ? ` <strong>${m.verdict}</strong>` : ''}</td><td>up to ${m.goal}</td><td>${m.worst.toFixed(2)}</td></tr>`).join('')}</tbody></table>
+        <h3>Clashing borders by pair</h3><ul>${s.pairs.map(([k, n]) => `<li>${esc(k)}: <strong>${n.toFixed(2)}%</strong> of land borders</li>`).join('') || '<li class="hint">None</li>'}</ul></section>
+    </div>
+    <h2>Most striped worlds${rows.length > 3 ? ', then the least striped' : ''}</h2><div class="maps">${[...s.striped.slice(0, 3), ...(rows.length > 3 ? s.striped.slice(-1) : [])].map(map).join('')}</div></section>`;
+  document.getElementById('wtsum').onclick = () => download(`godstein-world-test-${opts.seed}.md`, WT.worldTestMarkdown(s, opts), 'text/markdown');
+  document.getElementById('wtagain').onclick = () => runWorldTest({ ...opts, seed: randomSeed() });
+  document.getElementById('wtback').onclick = () => { ui.worldTest = null; app.dataset.mode = 'ai'; render(); };
 }
 
 // Watch replays an all-AI game from its seed. Autoplay steps it one phase every WATCH_MS; Pause hands control back.
