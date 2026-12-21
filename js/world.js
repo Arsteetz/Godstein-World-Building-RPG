@@ -1,5 +1,6 @@
 // Seeded hex world generation. Pointy-top hexes in "odd-r" offset layout: odd rows shift right half a hex.
 import { makeRng, hashString } from './rng.js';
+import { makeName, styleOf } from './names.js';
 import { WONDERS, WONDER_BASE, LESSER_POWERS, ANCIENT_ARTIFACTS, ANCIENT_EVILS } from './data.js';
 
 // shortcut: map size per player count is a guess (PD open question), tune after playtests.
@@ -273,18 +274,74 @@ export function generateWorld(seed, players, held = []) {
   }
 
   // Starting state: only humans, a northern and a southern population (3 tribe hexes each).
-  const seedPeople = (id, name, rows) => {
+  const seedPeople = (id, name, rows, culture) => {
     const start = free((c) => isLand(c) && rows(c.r) && c.relief !== 'mountains')[0] || free(isLand)[0];
-    world.peoples.push({ id, name, race: 'Human', god: null, origin: start.i, round: 0 });
+    world.peoples.push({ id, name, race: 'Human', culture, god: null, origin: start.i, round: 0 });
     start.people = id;
     neighbors(world, start.i).map((n) => cells[n]).filter((n) => isLand(n) && !n.people).slice(0, 2).forEach((n) => { n.people = id; });
   };
-  seedPeople('humans-north', 'Northern Humans', (r) => r < h / 3);
-  seedPeople('humans-south', 'Southern Humans', (r) => r >= (2 * h) / 3);
+  seedPeople('humans-north', 'Northern Humans', (r) => r < h / 3, 'northern');
+  seedPeople('humans-south', 'Southern Humans', (r) => r >= (2 * h) / 3, 'southern');
+  nameGeography(world);
 
   for (const cell of cells) { delete cell._x; delete cell._y; delete cell._ny; cell.elev = +cell.elev.toFixed(4); }
   return world;
 }
+
+// Names continents, isles, seas, the open ocean, mountain ranges, lakes and rivers: world.regions = [{ kind, name, hexes, at }].
+// Each place is named in the style of the people whose homeland is nearest (names.js), so cultures can restyle it.
+// Its own rng, so naming never shifts the rest of the world.
+// shortcut: names are fixed at generation; land an event raises or drowns keeps its old region, rename on reshape if it jars.
+export function nameGeography(world) {
+  const rng = makeRng(hashString(`${world.seed}:names`)), taken = new Set(), cells = world.cells;
+  const nearest = (i) => world.peoples.reduce((a, b) => (distance(world, i, b.origin) < distance(world, i, a.origin) ? b : a), world.peoples[0]);
+  const groups = (test) => {
+    const seen = new Set(), out = [];
+    for (const c of cells) {
+      if (seen.has(c.i) || !test(c)) continue;
+      const g = [c.i];
+      seen.add(c.i);
+      for (let k = 0; k < g.length; k++) for (const n of neighbors(world, g[k])) if (!seen.has(n) && test(cells[n])) { seen.add(n); g.push(n); }
+      out.push(g);
+    }
+    return out;
+  };
+  const xy = (i) => [cells[i].c + 0.5 * (cells[i].r & 1), cells[i].r * 0.866];
+  // The hex nearest the middle of a group, so its label sits on it.
+  const middle = (g) => {
+    const m = g.map(xy).reduce(([a, b], [x, y]) => [a + x / g.length, b + y / g.length], [0, 0]);
+    return g.reduce((best, i) => (Math.hypot(xy(i)[0] - m[0], xy(i)[1] - m[1]) < Math.hypot(xy(best)[0] - m[0], xy(best)[1] - m[1]) ? i : best));
+  };
+  const regions = (world.regions = []);
+  const add = (kind, hexes, at = middle(hexes)) => regions.push({ kind, name: makeName(rng, styleOf(nearest(at)), kind, taken), hexes, at });
+
+  const lands = groups(isLand).filter((g) => g.length >= 3).sort((a, b) => b.length - a.length);
+  const continents = lands.filter((g) => g.length >= 15);
+  for (const g of lands) add(g.length >= 15 ? 'continent' : 'isle', g);
+  // Each continent's coastal waters, out to 3 hexes, are its sea; water farther out is the open ocean.
+  const near = new Map(), queue = [];
+  continents.forEach((g, k) => g.forEach((i) => { near.set(i, [k, 0]); queue.push(i); }));
+  for (let q = 0; q < queue.length; q++) {
+    const [k, d] = near.get(queue[q]);
+    if (d < 3) for (const n of neighbors(world, queue[q])) if (cells[n].water === 'ocean' && !near.has(n)) { near.set(n, [k, d + 1]); queue.push(n); }
+  }
+  continents.forEach((_, k) => {
+    const sea = cells.filter((c) => c.water === 'ocean' && near.get(c.i)?.[0] === k).map((c) => c.i);
+    if (sea.length) add('sea', sea);
+  });
+  const open = cells.filter((c) => c.water === 'ocean' && !near.has(c.i)).map((c) => c.i);
+  if (open.length) add('ocean', open);
+  for (const g of groups((c) => isLand(c) && c.relief === 'mountains')) if (g.length >= 3) add('range', g);
+  for (const g of groups((c) => c.water === 'lake')) if (g.length >= 2) add('lake', g);
+  // A river is every river hex that drains to the same mouth.
+  const mouth = (i) => { for (let s = 0; s < 300 && cells[i].down !== null && cells[cells[i].down].river; s++) i = cells[i].down; return i; };
+  const rivers = new Map();
+  for (const c of cells) if (c.river && isLand(c)) { const m = mouth(c.i); rivers.set(m, [...(rivers.get(m) || []), c.i]); }
+  for (const g of rivers.values()) if (g.length >= 3) add('river', g);
+}
+
+// The names of every region a hex lies in, biggest first: e.g. ['Skarvald', 'the Grimdal Mountains'].
+export const placeNames = (world, i) => (world.regions || []).filter((r) => r.hexes.includes(i)).map((r) => r.name);
 
 function biomeFor(t, m, twilight) {
   const swampAt = twilight ? 0.72 : 0.8;
