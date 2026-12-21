@@ -55,7 +55,8 @@ function render() {
 function addGuide() {
   const me = g?.phase === 'planning' ? g.planIndex : g?.players.find((p) => !p.ai)?.id;
   const step = g ? guideStep(g, me, ui.selected) : null;
-  if (!step) return;
+  // A solo game skips the pass-the-device screen by calling render() inside render(): the inner call already added the card.
+  if (!step || app.querySelector('.guide')) return;
   const html = ui.guideHidden ? '<p class="guide hidden"><button id="guideshow" class="ghost">Show guide</button></p>'
     : `<section class="card tight guide" aria-labelledby="guidehead"><h2 id="guidehead" tabindex="-1">Guide</h2><p>${esc(step.text)}</p>
       <p class="row">${step.suggest ? '<button id="guidepick" class="primary">Pick a hex for me</button>' : ''}${step.fill ? '<button id="guidefill" class="primary">Fill this in for me</button>' : ''}${step.tip ? '<button id="guideok">Got it</button>' : ''}
