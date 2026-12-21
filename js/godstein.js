@@ -392,6 +392,7 @@ const BIOMES = {
   desert: { name: 'Desert', color: '#ebdaac', terrain: 'plains', defense: 0, note: 'Settling costs 1 extra action unless on a river' },
   jungle: { name: 'Jungle', color: '#4f7a42', terrain: 'forest', defense: 1, note: '+1 defense; settling costs 1 extra action' },
   swamp: { name: 'Swamp', color: '#919072', terrain: 'swamp', defense: 1, note: 'Hard to attack; slow growth' },
+  wastes: { name: 'Wastes', color: '#a9a197', terrain: 'plains', defense: 0, note: 'Blighted by an event: settling costs 1 extra action. Shape the terrain to heal it' },
   volcanic: { name: 'Volcanic land', color: '#8c5c4b', terrain: 'mountain', defense: 2, note: 'Infernal and Forge bonus; eruptions' },
 };
 
@@ -688,7 +689,7 @@ const PEACEFUL = ['Peace']; // these gods' peoples never start wars
 
 // Events rolled at the start of each round after the first. Effects live in game.js (applyEvent).
 const EVENTS = {
-  flood: { name: 'Great Flood', text: 'Rivers burst their banks. Settlements nearby lose 1 fortification.' },
+  flood: { name: 'Great Flood', text: 'Rivers burst their banks. Settlements nearby lose 1 fortification, and the low land around turns to swamp.' },
   monsters: { name: 'Monster Invasion', text: 'A monster horde makes its lair here. Neighbouring settlements lose 1 fortification until it is driven out.' },
   prophet: { name: 'A Prophet Speaks', text: 'A mortal prophet whispers the location of a hidden wonder to one god.' },
   newrace: { name: 'A New People Arises', text: 'An independent people appears, belonging to no god.' },
@@ -696,7 +697,7 @@ const EVENTS = {
   harvest: { name: 'Golden Harvest', text: 'Settlements here and nearby grow strong (+1 fortification).' },
   rift: { name: 'Planar Rift', text: 'A rift to another plane tears open, and things come through until a god closes it.' },
   plague: { name: 'Plague', text: 'Disease sweeps the region. A settlement here is lost if it has no fortifications.' },
-  eruption: { name: 'Eruption', text: 'A volcano erupts, burying the nearest settlement\'s defenses.' },
+  eruption: { name: 'Eruption', text: 'A volcano erupts, burying the nearest settlement\'s defenses, and ash turns the land around it to wastes.' },
   civilwar: { name: 'Civil War', text: 'The largest state, if it has 4 or more settlements, splits in two; half becomes independent.' },
   godlike: { name: 'A Godlike Being', text: 'A dragon or kraken reaches for an empty throne. Slay it within 2 rounds, or it takes the domain.' },
   evil: { name: 'The Seals Weaken', text: 'A sealed ancient evil wakes.' },
@@ -733,15 +734,17 @@ const EVENTS = {
   breach: { name: 'Breach from Beyond', text: 'A rift tears open as for Planar Rift, and each god with a settlement within 2 hexes of it loses 1 Divine Power.' },
   greatrift: { name: 'The Great Rift', text: 'A canyon splits the land: the settlement here, or the nearest within 1 hex, is razed, and the hex becomes a chasm.' },
   plenty: { name: 'Meteor Shower of Plenty', text: 'Up to 2 empty land hexes nearby fill with star-ore: the first god to settle each gains 1 Divine Power.' },
+  drought: { name: 'The Great Drought', text: 'The rains fail: land within 2 hexes turns to desert (river banks and the far cold are spared), and settlements there lose a wall.' },
+  wasting: { name: 'The Wasting', text: 'A blight withers the land: everything within 2 hexes turns to wastes, settlements there lose a wall, and tribes with no settlement scatter.' },
   oathmeet: { name: 'Oathmeet', text: 'Every 4th round, on top of the round\'s event: each god holding a pact gains 1 Devotion, and the world forgives old betrayals.' },
 };
 
 const EVENT_DECKS = {
-  early: ['flood', 'monsters', 'prophet', 'newrace', 'quake', 'harvest', 'rift', 'stars', 'plenty', 'hunt', 'rusting', 'gates', 'hagflood', 'teeth'],
+  early: ['flood', 'monsters', 'prophet', 'newrace', 'quake', 'harvest', 'rift', 'stars', 'plenty', 'hunt', 'rusting', 'gates', 'hagflood', 'teeth', 'drought'],
   middle: ['plague', 'eruption', 'civilwar', 'godlike', 'monsters', 'prophet', 'rift', 'newrace', 'demigod', 'shaking', 'geniewar', 'mirrormages', 'bonetitan',
-    'elffall', 'treaty', 'succession', 'giantrank', 'crash', 'deadfaith', 'ash', 'tithe', 'breach', 'queen'],
+    'elffall', 'treaty', 'succession', 'giantrank', 'crash', 'deadfaith', 'ash', 'tithe', 'breach', 'queen', 'drought', 'wasting'],
   late: ['cataclysm', 'evil', 'godlike', 'civilwar', 'eruption', 'plague', 'monsters', 'longwinter', 'knives', 'skycity', 'bloodnight', 'oldward', 'dragon',
-    'blight', 'godswalk', 'greatrift'],
+    'blight', 'godswalk', 'greatrift', 'wasting'],
 };
 
 // ---------- AI gods (PD section 8). Tune freely. ----------
@@ -876,16 +879,45 @@ function generateWorld(seed, players, held = []) {
   const { w, h } = mapSize(players);
   const world = { seed: String(seed), w, h, cells: [], peoples: [] };
   const cells = world.cells;
-  const en = makeNoise(rng), mn = makeNoise(rng), tn = makeNoise(rng);
+  const en = makeNoise(rng), mn = makeNoise(rng), tn = makeNoise(rng), wn = makeNoise(rng);
   const ox = rng.int(1000), oy = rng.int(1000);
+
+  // Continents: 2 to 4 landmasses, each a warped blob around its own centre, kept apart by sea.
+  // Each gets a mountain range: a ridge line through it, so mountains run in chains.
+  const W = w, H = h * 0.866;
+  const k = 2 + rng.int(2) + (players >= 6 ? 1 : 0);
+  const R = Math.sqrt((W * H * 0.5) / (k * Math.PI));
+  const conts = [];
+  for (let n = 0; n < k; n++) {
+    let best = null;
+    for (let t = 0; t < 30; t++) { // farthest-point sampling spreads the centres out
+      const x = W * (0.12 + rng.next() * 0.76), y = H * (0.18 + rng.next() * 0.64);
+      const d = Math.min(99, ...conts.map((q) => Math.hypot(x - q.x, y - q.y)));
+      if (!best || d > best.d) best = { x, y, d };
+    }
+    const r = R * (0.8 + rng.next() * 0.45), a = rng.next() * Math.PI, len = r * (0.45 + rng.next() * 0.35);
+    const off = (rng.next() - 0.5) * r * 0.5;
+    const mx = best.x - Math.sin(a) * off, my = best.y + Math.cos(a) * off;
+    conts.push({ x: best.x, y: best.y, r, ridge: [mx - Math.cos(a) * len, my - Math.sin(a) * len, mx + Math.cos(a) * len, my + Math.sin(a) * len] });
+  }
+  const segDist = (px, py, [ax, ay, bx, by]) => {
+    const dx = bx - ax, dy = by - ay, t = Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / (dx * dx + dy * dy)));
+    return Math.hypot(px - ax - t * dx, py - ay - t * dy);
+  };
 
   for (let r = 0; r < h; r++) {
     for (let c = 0; c < w; c++) {
-      const x = c + (r & 1) * 0.5 + ox, y = r * 0.866 + oy;
+      const px = c + (r & 1) * 0.5, py = r * 0.866;
+      const x = px + ox, y = py + oy;
       const nx = (c + 0.5) / w, ny = (r + 0.5) / h;
-      const edge = Math.min(nx, 1 - nx, ny, 1 - ny);
-      const falloff = Math.min(1, edge * 6);
-      const elev = (0.65 * en.fbm(x / 9, y / 9, 4) + 0.35 * en.fbm(x / 3.5, y / 3.5, 3)) * (0.35 + 0.65 * falloff);
+      const falloff = Math.min(1, Math.min(nx, 1 - nx, ny, 1 - ny) * 9);
+      // Warp the coordinates so coastlines wander instead of tracing circles.
+      const qx = px + (wn.fbm(x / 7, y / 7, 3) - 0.5) * R * 0.9, qy = py + (wn.fbm(x / 7 + 50, y / 7 + 50, 3) - 0.5) * R * 0.9;
+      const v = conts.map((o) => 1 - Math.hypot(qx - o.x, qy - o.y) / o.r).sort((a, b) => b - a);
+      // Where two continents meet, the land dips into a strait.
+      const base = v[0] - (v.length > 1 ? Math.max(0, 0.25 - (v[0] - v[1])) * 3 : 0);
+      const ridge = Math.max(...conts.map((o) => Math.max(0, 1 - segDist(qx, qy, o.ridge) / 2.6))) * (0.6 + 0.8 * en.fbm(x / 4, y / 4, 2));
+      const elev = (0.6 * Math.max(-0.4, base) + 0.4 * en.fbm(x / 5, y / 5, 4) + 0.35 * ridge * Math.max(0, Math.min(1, base * 4))) * falloff;
       cells.push({ i: cells.length, c, r, elev, water: null, relief: 'lowland', biome: null, river: false, down: null, feature: null, ley: false,
         people: null, settlement: null, state: null, landmark: null, _x: x, _y: y, _ny: ny });
     }
@@ -913,8 +945,25 @@ function generateWorld(seed, players, held = []) {
   }
   for (const cell of cells) if (cell.water) cell.water = ocean.has(cell.i) ? 'ocean' : 'lake';
 
-  // Rivers run downhill from high ground to a lake or the sea. A dead end becomes a lake.
-  const sources = rng.shuffle(cells.filter((c) => isLand(c) && c.relief !== 'lowland')).slice(0, Math.round(land.length / 45) + 2);
+  // Hexes from the ocean: lakes sit inland, and the interior is drier.
+  const inland = cells.map((c) => (c.water === 'ocean' ? 0 : Infinity));
+  const queue = cells.filter((c) => c.water === 'ocean').map((c) => c.i);
+  for (let q = 0; q < queue.length; q++) {
+    for (const n of neighbors(world, queue[q])) if (inland[n] === Infinity) { inland[n] = inland[queue[q]] + 1; queue.push(n); }
+  }
+
+  // Lakes fill inland hollows: from a spot 3 or more hexes from the sea, roll downhill and pool where it stops.
+  const spots = rng.shuffle(cells.filter((c) => isLand(c) && c.relief === 'lowland' && inland[c.i] >= 3 && inland[c.i] < Infinity));
+  for (let c of spots.slice(0, 3 + rng.int(4))) {
+    for (let low; (low = neighbors(world, c.i).map((x) => cells[x]).filter((x) => isLand(x) && inland[x.i] >= 2).sort((a, b) => a.elev - b.elev)[0]) && low.elev < c.elev;) c = low;
+    c.water = 'lake'; c.relief = 'lowland';
+    const shore = rng.shuffle(neighbors(world, c.i).map((x) => cells[x]).filter((x) => isLand(x) && x.relief === 'lowland'));
+    for (const n of shore.slice(0, rng.int(4))) n.water = 'lake';
+  }
+
+  // Rivers run downhill from the mountains (then hills) to a lake or the sea. A dead end becomes a lake.
+  const high = (rel) => rng.shuffle(cells.filter((c) => isLand(c) && c.relief === rel));
+  const sources = [...high('mountains'), ...high('hills')].slice(0, Math.round(land.length / 36) + 3);
   for (const src of sources) {
     let cur = src;
     for (let step = 0; step < 300 && cur && isLand(cur); step++) {
@@ -939,8 +988,9 @@ function generateWorld(seed, players, held = []) {
     let t = 1.05 - lat * 1.1 + (tn.fbm(cell._x / 6, cell._y / 6, 2) - 0.5) * 0.25;
     t -= cell.relief === 'mountains' ? 0.22 : cell.relief === 'hills' ? 0.08 : 0;
     t += (has('Light') ? 0.08 : 0) - (has('Darkness') ? 0.06 : 0) - (has('Frost') ? 0.1 : 0) + (has('Flame') ? 0.05 : 0);
-    let m = (mn.fbm(cell._x / 6, cell._y / 6, 3) - 0.5) * 1.9 + 0.5;
+    let m = (mn.fbm(cell._x / 6, cell._y / 6, 3) - 0.5) * 1.9 + 0.45;
     if (neighbors(world, cell.i).some((n) => cells[n].water) || cell.river) m += 0.15;
+    m -= Math.min(0.24, Math.max(0, inland[cell.i] - 2) * 0.04); // deep inland is dry
     m += (has('Nature') ? 0.1 : 0) + (has('Twilight') ? 0.06 : 0) - (has('Light') ? 0.05 : 0);
     cell.temp = +t.toFixed(3);
     cell.moist = +m.toFixed(3);
@@ -1260,7 +1310,7 @@ function actionCost(g, pid, type, hex) {
   let cost = 1;
   if (type === 'settle') {
     const hard = cell.biome === 'jungle' ? !(has(g, pid, 'Nature') || trait(g, pid, 'wildfolk') || trait(g, pid, 'hardy'))
-      : cell.biome === 'desert' && !cell.river ? !trait(g, pid, 'hardy') : false;
+      : cell.biome === 'wastes' || (cell.biome === 'desert' && !cell.river) ? !trait(g, pid, 'hardy') : false;
     if (hard && !trait(g, pid, 'shapechangers')) cost++;
     if (unclaimed(g, 'Frost') && COLD.includes(cell.biome)) cost++;
     if (unclaimed(g, 'Chaos')) cost++;
@@ -3383,6 +3433,14 @@ function borderClash(g, out, rng, among = g.players, who = 'Peace is unclaimed')
   (g.grudges ||= []).push({ by: winner.id, on: loser.id, round: g.round });
 }
 
+// The Great Flood drowns the low land within 1 hex into swamp.
+function swampify(g, cell, out) {
+  const w = g.world;
+  const wet = [cell, ...neighbors(w, cell.i).map((n) => w.cells[n])].filter((c) => isLand(c) && c.relief === 'lowland' && !['swamp', 'volcanic', ...COLD].includes(c.biome));
+  for (const c of wet) c.biome = 'swamp';
+  if (wet.length) out(`The floodwater lingers: ${wet.length} hex${wet.length > 1 ? 'es' : ''} around ${hexLabel(w, cell.i)} turn to swamp.`);
+}
+
 function applyEvent(g, id, cell, out, rng) {
   const w = g.world;
   const near = (r) => w.cells.filter((c) => c.settlement && distance(w, c.i, cell.i) <= r);
@@ -3392,6 +3450,7 @@ function applyEvent(g, id, cell, out, rng) {
   switch (id) {
     case 'flood': case 'monsters': case 'undead':
       for (const c of near(1)) wallLoss(c);
+      if (id === 'flood') swampify(g, cell, out);
       if (id !== 'flood' && !cell.settlement && !cell.feature && isLand(cell)) { cell.feature = { type: 'monster', name: id === 'undead' ? 'undead host' : 'monster horde' }; out(`A ${cell.feature.name} lairs at ${hexLabel(w, cell.i)}. It batters settlements within 2 hexes until driven out.`); }
       break;
     case 'demigod': {
@@ -3458,6 +3517,19 @@ function applyEvent(g, id, cell, out, rng) {
       if (!v) { v = cell; cell.feature = cell.feature || { type: 'volcano' }; cell.biome = 'volcanic'; }
       g.event.hex = v.i;
       for (const c of w.cells.filter((x) => x.settlement && distance(w, x.i, v.i) <= 1)) if (!spared(g, c, 'eruption', out)) { c.settlement.fort = 0; out(`Ash buries ${c.settlement.name}'s walls.`); }
+      const ash = neighbors(w, v.i).map((n) => w.cells[n]).filter((c) => isLand(c) && !['volcanic', 'wastes'].includes(c.biome));
+      for (const c of ash) c.biome = 'wastes';
+      if (ash.length) out(`Ash turns ${ash.length} hex${ash.length > 1 ? 'es' : ''} around the volcano to wastes.`);
+      break;
+    }
+    case 'drought': case 'wasting': {
+      const to = id === 'drought' ? 'desert' : 'wastes';
+      const hit = w.cells.filter((c) => isLand(c) && distance(w, c.i, cell.i) <= 2 && !['volcanic', to].includes(c.biome) && !(id === 'drought' && (c.river || COLD.includes(c.biome))));
+      if (!hit.length) { out(id === 'drought' ? 'The rains fail, but the land here was dry already.' : 'A blight passes over, but finds nothing left to wither.'); break; }
+      for (const c of hit) c.biome = to;
+      out(`${hit.length} hex${hit.length > 1 ? 'es' : ''} around ${hexLabel(w, cell.i)} turn to ${BIOMES[to].name.toLowerCase()}.`);
+      for (const c of hit.filter((x) => x.settlement)) wallLoss(c);
+      if (id === 'wasting') for (const c of hit.filter((x) => !x.settlement && x.people)) c.people = null;
       break;
     }
     case 'civilwar': {

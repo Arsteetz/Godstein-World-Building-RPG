@@ -1,7 +1,7 @@
 // Run with: npm test
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { generateWorld, isLand } from '../js/world.js';
+import { generateWorld, isLand, neighbors } from '../js/world.js';
 
 test('same seed gives the same world, different seeds differ', () => {
   assert.equal(JSON.stringify(generateWorld('ash-oak-1', 4)), JSON.stringify(generateWorld('ash-oak-1', 4)));
@@ -31,4 +31,27 @@ test('Tempest makes a wetter world', () => {
   const plain = generateWorld('x', 4).cells.filter(isLand).length;
   const storm = generateWorld('x', 4, ['Tempest']).cells.filter(isLand).length;
   assert.ok(storm < plain);
+});
+
+test('worlds are Earth-like: several continents, mountain ranges, lakes and long rivers', () => {
+  for (let s = 0; s < 20; s++) {
+    const w = generateWorld(`earth-${s}`, 3 + (s % 6));
+    const land = w.cells.filter(isLand);
+    // Landmasses: flood-fill the land.
+    const seen = new Set(), sizes = [];
+    for (const c of land) {
+      if (seen.has(c.i)) continue;
+      let n = 0;
+      const st = [c.i];
+      seen.add(c.i);
+      while (st.length) { const i = st.pop(); n++; for (const x of neighbors(w, i)) if (isLand(w.cells[x]) && !seen.has(x)) { seen.add(x); st.push(x); } }
+      sizes.push(n);
+    }
+    assert.ok(sizes.filter((n) => n >= land.length * 0.12).length >= 2, `seed ${s}: at least 2 continents (${sizes.sort((a, b) => b - a).slice(0, 4)})`);
+    // Mountains run in chains: most mountain hexes touch another.
+    const mtn = land.filter((c) => c.relief === 'mountains');
+    assert.ok(mtn.filter((c) => neighbors(w, c.i).some((n) => w.cells[n].relief === 'mountains')).length >= mtn.length * 0.8, `seed ${s}: mountain ranges`);
+    assert.ok(w.cells.some((c) => c.water === 'lake'), `seed ${s}: a lake`);
+    assert.ok(w.cells.filter((c) => c.river).length >= land.length / 12, `seed ${s}: rivers`);
+  }
 });

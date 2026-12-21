@@ -62,16 +62,45 @@ export function generateWorld(seed, players, held = []) {
   const { w, h } = mapSize(players);
   const world = { seed: String(seed), w, h, cells: [], peoples: [] };
   const cells = world.cells;
-  const en = makeNoise(rng), mn = makeNoise(rng), tn = makeNoise(rng);
+  const en = makeNoise(rng), mn = makeNoise(rng), tn = makeNoise(rng), wn = makeNoise(rng);
   const ox = rng.int(1000), oy = rng.int(1000);
+
+  // Continents: 2 to 4 landmasses, each a warped blob around its own centre, kept apart by sea.
+  // Each gets a mountain range: a ridge line through it, so mountains run in chains.
+  const W = w, H = h * 0.866;
+  const k = 2 + rng.int(2) + (players >= 6 ? 1 : 0);
+  const R = Math.sqrt((W * H * 0.5) / (k * Math.PI));
+  const conts = [];
+  for (let n = 0; n < k; n++) {
+    let best = null;
+    for (let t = 0; t < 30; t++) { // farthest-point sampling spreads the centres out
+      const x = W * (0.12 + rng.next() * 0.76), y = H * (0.18 + rng.next() * 0.64);
+      const d = Math.min(99, ...conts.map((q) => Math.hypot(x - q.x, y - q.y)));
+      if (!best || d > best.d) best = { x, y, d };
+    }
+    const r = R * (0.8 + rng.next() * 0.45), a = rng.next() * Math.PI, len = r * (0.45 + rng.next() * 0.35);
+    const off = (rng.next() - 0.5) * r * 0.5;
+    const mx = best.x - Math.sin(a) * off, my = best.y + Math.cos(a) * off;
+    conts.push({ x: best.x, y: best.y, r, ridge: [mx - Math.cos(a) * len, my - Math.sin(a) * len, mx + Math.cos(a) * len, my + Math.sin(a) * len] });
+  }
+  const segDist = (px, py, [ax, ay, bx, by]) => {
+    const dx = bx - ax, dy = by - ay, t = Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / (dx * dx + dy * dy)));
+    return Math.hypot(px - ax - t * dx, py - ay - t * dy);
+  };
 
   for (let r = 0; r < h; r++) {
     for (let c = 0; c < w; c++) {
-      const x = c + (r & 1) * 0.5 + ox, y = r * 0.866 + oy;
+      const px = c + (r & 1) * 0.5, py = r * 0.866;
+      const x = px + ox, y = py + oy;
       const nx = (c + 0.5) / w, ny = (r + 0.5) / h;
-      const edge = Math.min(nx, 1 - nx, ny, 1 - ny);
-      const falloff = Math.min(1, edge * 6);
-      const elev = (0.65 * en.fbm(x / 9, y / 9, 4) + 0.35 * en.fbm(x / 3.5, y / 3.5, 3)) * (0.35 + 0.65 * falloff);
+      const falloff = Math.min(1, Math.min(nx, 1 - nx, ny, 1 - ny) * 9);
+      // Warp the coordinates so coastlines wander instead of tracing circles.
+      const qx = px + (wn.fbm(x / 7, y / 7, 3) - 0.5) * R * 0.9, qy = py + (wn.fbm(x / 7 + 50, y / 7 + 50, 3) - 0.5) * R * 0.9;
+      const v = conts.map((o) => 1 - Math.hypot(qx - o.x, qy - o.y) / o.r).sort((a, b) => b - a);
+      // Where two continents meet, the land dips into a strait.
+      const base = v[0] - (v.length > 1 ? Math.max(0, 0.25 - (v[0] - v[1])) * 3 : 0);
+      const ridge = Math.max(...conts.map((o) => Math.max(0, 1 - segDist(qx, qy, o.ridge) / 2.6))) * (0.6 + 0.8 * en.fbm(x / 4, y / 4, 2));
+      const elev = (0.6 * Math.max(-0.4, base) + 0.4 * en.fbm(x / 5, y / 5, 4) + 0.35 * ridge * Math.max(0, Math.min(1, base * 4))) * falloff;
       cells.push({ i: cells.length, c, r, elev, water: null, relief: 'lowland', biome: null, river: false, down: null, feature: null, ley: false,
         people: null, settlement: null, state: null, landmark: null, _x: x, _y: y, _ny: ny });
     }
@@ -99,8 +128,25 @@ export function generateWorld(seed, players, held = []) {
   }
   for (const cell of cells) if (cell.water) cell.water = ocean.has(cell.i) ? 'ocean' : 'lake';
 
-  // Rivers run downhill from high ground to a lake or the sea. A dead end becomes a lake.
-  const sources = rng.shuffle(cells.filter((c) => isLand(c) && c.relief !== 'lowland')).slice(0, Math.round(land.length / 45) + 2);
+  // Hexes from the ocean: lakes sit inland, and the interior is drier.
+  const inland = cells.map((c) => (c.water === 'ocean' ? 0 : Infinity));
+  const queue = cells.filter((c) => c.water === 'ocean').map((c) => c.i);
+  for (let q = 0; q < queue.length; q++) {
+    for (const n of neighbors(world, queue[q])) if (inland[n] === Infinity) { inland[n] = inland[queue[q]] + 1; queue.push(n); }
+  }
+
+  // Lakes fill inland hollows: from a spot 3 or more hexes from the sea, roll downhill and pool where it stops.
+  const spots = rng.shuffle(cells.filter((c) => isLand(c) && c.relief === 'lowland' && inland[c.i] >= 3 && inland[c.i] < Infinity));
+  for (let c of spots.slice(0, 3 + rng.int(4))) {
+    for (let low; (low = neighbors(world, c.i).map((x) => cells[x]).filter((x) => isLand(x) && inland[x.i] >= 2).sort((a, b) => a.elev - b.elev)[0]) && low.elev < c.elev;) c = low;
+    c.water = 'lake'; c.relief = 'lowland';
+    const shore = rng.shuffle(neighbors(world, c.i).map((x) => cells[x]).filter((x) => isLand(x) && x.relief === 'lowland'));
+    for (const n of shore.slice(0, rng.int(4))) n.water = 'lake';
+  }
+
+  // Rivers run downhill from the mountains (then hills) to a lake or the sea. A dead end becomes a lake.
+  const high = (rel) => rng.shuffle(cells.filter((c) => isLand(c) && c.relief === rel));
+  const sources = [...high('mountains'), ...high('hills')].slice(0, Math.round(land.length / 36) + 3);
   for (const src of sources) {
     let cur = src;
     for (let step = 0; step < 300 && cur && isLand(cur); step++) {
@@ -125,8 +171,9 @@ export function generateWorld(seed, players, held = []) {
     let t = 1.05 - lat * 1.1 + (tn.fbm(cell._x / 6, cell._y / 6, 2) - 0.5) * 0.25;
     t -= cell.relief === 'mountains' ? 0.22 : cell.relief === 'hills' ? 0.08 : 0;
     t += (has('Light') ? 0.08 : 0) - (has('Darkness') ? 0.06 : 0) - (has('Frost') ? 0.1 : 0) + (has('Flame') ? 0.05 : 0);
-    let m = (mn.fbm(cell._x / 6, cell._y / 6, 3) - 0.5) * 1.9 + 0.5;
+    let m = (mn.fbm(cell._x / 6, cell._y / 6, 3) - 0.5) * 1.9 + 0.45;
     if (neighbors(world, cell.i).some((n) => cells[n].water) || cell.river) m += 0.15;
+    m -= Math.min(0.24, Math.max(0, inland[cell.i] - 2) * 0.04); // deep inland is dry
     m += (has('Nature') ? 0.1 : 0) + (has('Twilight') ? 0.06 : 0) - (has('Light') ? 0.05 : 0);
     cell.temp = +t.toFixed(3);
     cell.moist = +m.toFixed(3);
