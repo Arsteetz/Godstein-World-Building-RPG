@@ -332,7 +332,7 @@ export const GOD_COLORS = ['#E69F00', '#56B4E9', '#CC79A7', '#F0E442', '#D55E00'
 export const BIOMES = {
   deep: { name: 'Deep ocean', color: '#5f8aa6', terrain: 'island', defense: 0, water: true },
   coast: { name: 'Coastal sea', color: '#8fb3c8', terrain: 'island', defense: 0, water: true },
-  lake: { name: 'Lake', color: '#9fc2d2', terrain: 'island', defense: 0, water: true },
+  lake: { name: 'Lake', color: '#3f9fa8', terrain: 'island', defense: 0, water: true },
   tundra: { name: 'Tundra', color: '#ece6d4', terrain: 'mountain', defense: 1, note: 'Slow growth; +1 defense' },
   taiga: { name: 'Taiga', color: '#7f9a6e', terrain: 'forest', defense: 1, note: '+1 defense; Nature bonus' },
   forest: { name: 'Temperate forest', color: '#6b9150', terrain: 'forest', defense: 1, note: '+1 defense; Nature bonus' },
@@ -341,6 +341,7 @@ export const BIOMES = {
   desert: { name: 'Desert', color: '#ebdaac', terrain: 'plains', defense: 0, note: 'Settling costs 1 extra action unless on a river' },
   jungle: { name: 'Jungle', color: '#4f7a42', terrain: 'forest', defense: 1, note: '+1 defense; settling costs 1 extra action' },
   swamp: { name: 'Swamp', color: '#919072', terrain: 'swamp', defense: 1, note: 'Hard to attack; slow growth' },
+  wastes: { name: 'Wastes', color: '#a9a197', terrain: 'plains', defense: 0, note: 'Blighted by an event: settling costs 1 extra action. Shape the terrain to heal it' },
   volcanic: { name: 'Volcanic land', color: '#8c5c4b', terrain: 'mountain', defense: 2, note: 'Infernal and Forge bonus; eruptions' },
 };
 
@@ -637,7 +638,7 @@ export const PEACEFUL = ['Peace']; // these gods' peoples never start wars
 
 // Events rolled at the start of each round after the first. Effects live in game.js (applyEvent).
 export const EVENTS = {
-  flood: { name: 'Great Flood', text: 'Rivers burst their banks. Settlements nearby lose 1 fortification.' },
+  flood: { name: 'Great Flood', text: 'Rivers burst their banks. Settlements nearby lose 1 fortification, and the low land around turns to swamp.' },
   monsters: { name: 'Monster Invasion', text: 'A monster horde makes its lair here. Neighbouring settlements lose 1 fortification until it is driven out.' },
   prophet: { name: 'A Prophet Speaks', text: 'A mortal prophet whispers the location of a hidden wonder to one god.' },
   newrace: { name: 'A New People Arises', text: 'An independent people appears, belonging to no god.' },
@@ -645,7 +646,7 @@ export const EVENTS = {
   harvest: { name: 'Golden Harvest', text: 'Settlements here and nearby grow strong (+1 fortification).' },
   rift: { name: 'Planar Rift', text: 'A rift to another plane tears open, and things come through until a god closes it.' },
   plague: { name: 'Plague', text: 'Disease sweeps the region. A settlement here is lost if it has no fortifications.' },
-  eruption: { name: 'Eruption', text: 'A volcano erupts, burying the nearest settlement\'s defenses.' },
+  eruption: { name: 'Eruption', text: 'A volcano erupts, burying the nearest settlement\'s defenses, and ash turns the land around it to wastes.' },
   civilwar: { name: 'Civil War', text: 'The largest state, if it has 4 or more settlements, splits in two; half becomes independent.' },
   godlike: { name: 'A Godlike Being', text: 'A dragon or kraken reaches for an empty throne. Slay it within 2 rounds, or it takes the domain.' },
   evil: { name: 'The Seals Weaken', text: 'A sealed ancient evil wakes.' },
@@ -682,15 +683,17 @@ export const EVENTS = {
   breach: { name: 'Breach from Beyond', text: 'A rift tears open as for Planar Rift, and each god with a settlement within 2 hexes of it loses 1 Divine Power.' },
   greatrift: { name: 'The Great Rift', text: 'A canyon splits the land: the settlement here, or the nearest within 1 hex, is razed, and the hex becomes a chasm.' },
   plenty: { name: 'Meteor Shower of Plenty', text: 'Up to 2 empty land hexes nearby fill with star-ore: the first god to settle each gains 1 Divine Power.' },
+  drought: { name: 'The Great Drought', text: 'The rains fail: land within 2 hexes turns to desert (river banks and the far cold are spared), and settlements there lose a wall.' },
+  wasting: { name: 'The Wasting', text: 'A blight withers the land: everything within 2 hexes turns to wastes, settlements there lose a wall, and tribes with no settlement scatter.' },
   oathmeet: { name: 'Oathmeet', text: 'Every 4th round, on top of the round\'s event: each god holding a pact gains 1 Devotion, and the world forgives old betrayals.' },
 };
 
 export const EVENT_DECKS = {
-  early: ['flood', 'monsters', 'prophet', 'newrace', 'quake', 'harvest', 'rift', 'stars', 'plenty', 'hunt', 'rusting', 'gates', 'hagflood', 'teeth'],
+  early: ['flood', 'monsters', 'prophet', 'newrace', 'quake', 'harvest', 'rift', 'stars', 'plenty', 'hunt', 'rusting', 'gates', 'hagflood', 'teeth', 'drought'],
   middle: ['plague', 'eruption', 'civilwar', 'godlike', 'monsters', 'prophet', 'rift', 'newrace', 'demigod', 'shaking', 'geniewar', 'mirrormages', 'bonetitan',
-    'elffall', 'treaty', 'succession', 'giantrank', 'crash', 'deadfaith', 'ash', 'tithe', 'breach', 'queen'],
+    'elffall', 'treaty', 'succession', 'giantrank', 'crash', 'deadfaith', 'ash', 'tithe', 'breach', 'queen', 'drought', 'wasting'],
   late: ['cataclysm', 'evil', 'godlike', 'civilwar', 'eruption', 'plague', 'monsters', 'longwinter', 'knives', 'skycity', 'bloodnight', 'oldward', 'dragon',
-    'blight', 'godswalk', 'greatrift'],
+    'blight', 'godswalk', 'greatrift', 'wasting'],
 };
 
 // ---------- AI gods (PD section 8). Tune freely. ----------

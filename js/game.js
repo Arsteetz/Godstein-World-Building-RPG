@@ -189,7 +189,7 @@ export function actionCost(g, pid, type, hex) {
   let cost = 1;
   if (type === 'settle') {
     const hard = cell.biome === 'jungle' ? !(has(g, pid, 'Nature') || trait(g, pid, 'wildfolk') || trait(g, pid, 'hardy'))
-      : cell.biome === 'desert' && !cell.river ? !trait(g, pid, 'hardy') : false;
+      : cell.biome === 'wastes' || (cell.biome === 'desert' && !cell.river) ? !trait(g, pid, 'hardy') : false;
     if (hard && !trait(g, pid, 'shapechangers')) cost++;
     if (unclaimed(g, 'Frost') && COLD.includes(cell.biome)) cost++;
     if (unclaimed(g, 'Chaos')) cost++;
@@ -2312,6 +2312,14 @@ function borderClash(g, out, rng, among = g.players, who = 'Peace is unclaimed')
   (g.grudges ||= []).push({ by: winner.id, on: loser.id, round: g.round });
 }
 
+// The Great Flood drowns the low land within 1 hex into swamp.
+function swampify(g, cell, out) {
+  const w = g.world;
+  const wet = [cell, ...neighbors(w, cell.i).map((n) => w.cells[n])].filter((c) => isLand(c) && c.relief === 'lowland' && !['swamp', 'volcanic', ...COLD].includes(c.biome));
+  for (const c of wet) c.biome = 'swamp';
+  if (wet.length) out(`The floodwater lingers: ${wet.length} hex${wet.length > 1 ? 'es' : ''} around ${hexLabel(w, cell.i)} turn to swamp.`);
+}
+
 function applyEvent(g, id, cell, out, rng) {
   const w = g.world;
   const near = (r) => w.cells.filter((c) => c.settlement && distance(w, c.i, cell.i) <= r);
@@ -2321,6 +2329,7 @@ function applyEvent(g, id, cell, out, rng) {
   switch (id) {
     case 'flood': case 'monsters': case 'undead':
       for (const c of near(1)) wallLoss(c);
+      if (id === 'flood') swampify(g, cell, out);
       if (id !== 'flood' && !cell.settlement && !cell.feature && isLand(cell)) { cell.feature = { type: 'monster', name: id === 'undead' ? 'undead host' : 'monster horde' }; out(`A ${cell.feature.name} lairs at ${hexLabel(w, cell.i)}. It batters settlements within 2 hexes until driven out.`); }
       break;
     case 'demigod': {
@@ -2387,6 +2396,19 @@ function applyEvent(g, id, cell, out, rng) {
       if (!v) { v = cell; cell.feature = cell.feature || { type: 'volcano' }; cell.biome = 'volcanic'; }
       g.event.hex = v.i;
       for (const c of w.cells.filter((x) => x.settlement && distance(w, x.i, v.i) <= 1)) if (!spared(g, c, 'eruption', out)) { c.settlement.fort = 0; out(`Ash buries ${c.settlement.name}'s walls.`); }
+      const ash = neighbors(w, v.i).map((n) => w.cells[n]).filter((c) => isLand(c) && !['volcanic', 'wastes'].includes(c.biome));
+      for (const c of ash) c.biome = 'wastes';
+      if (ash.length) out(`Ash turns ${ash.length} hex${ash.length > 1 ? 'es' : ''} around the volcano to wastes.`);
+      break;
+    }
+    case 'drought': case 'wasting': {
+      const to = id === 'drought' ? 'desert' : 'wastes';
+      const hit = w.cells.filter((c) => isLand(c) && distance(w, c.i, cell.i) <= 2 && !['volcanic', to].includes(c.biome) && !(id === 'drought' && (c.river || COLD.includes(c.biome))));
+      if (!hit.length) { out(id === 'drought' ? 'The rains fail, but the land here was dry already.' : 'A blight passes over, but finds nothing left to wither.'); break; }
+      for (const c of hit) c.biome = to;
+      out(`${hit.length} hex${hit.length > 1 ? 'es' : ''} around ${hexLabel(w, cell.i)} turn to ${BIOMES[to].name.toLowerCase()}.`);
+      for (const c of hit.filter((x) => x.settlement)) wallLoss(c);
+      if (id === 'wasting') for (const c of hit.filter((x) => !x.settlement && x.people)) c.people = null;
       break;
     }
     case 'civilwar': {

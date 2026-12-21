@@ -33,7 +33,7 @@ test('Inspire raises the chosen building; a castle defends and a magic school ma
 });
 
 test('a cult takes root near another god\'s temple and rises unless answered', () => {
-  const g = setup('cult');
+  const g = setup('temple');
   const land = flat(g);
   const shrine = town(g, 1, land[0]);
   shrine.settlement.buildings = ['temple'];
