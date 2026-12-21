@@ -61,8 +61,7 @@ test('a cult takes root where another god\'s faith spreads from its temple, and 
   victim.settlement.cult = undefined;
   resolve(g); resolve(g);
   assert.equal(other.settlement.god, 0);
-  assert.match(resolve(g), /cult of God Bo rises/);
-  assert.equal(other.settlement.god, 1);
+  assert.match(resolve(g), /cult of God Bo rises in .*turns to God Bo/); // checked in the log: an apostasy may follow the same round
 });
 
 test('a god can call a cult that worships it to rise in a rival\'s town', () => {

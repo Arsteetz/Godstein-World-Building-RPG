@@ -2,7 +2,7 @@
 import { DOMAINS, DOMAIN_INFO, DOMAIN_POWERS, UNCLAIMED_EFFECTS, NATURAL_DOMAINS, PEOPLE_TRAITS, PEOPLE_TRAIT_COUNT, RACES, ARTIFACT_EFFECTS, ANCIENT_ARTIFACTS, VICTORIES, MORTAL_DEEDS, PRAYER, PRAYERS, LESSER_POWERS, POWER_FAVOR, POWER_DEMANDS, RELIC_TYPES, CURSE_TEXT, CURSE_CHANCE,
   ANCIENT_EVILS, AMBITIONS, AMBITION_POWER, ACTIONS, MAX_DOMAINS, LEGEND_KINDS, LEGEND_ROUNDS, EVENTS, EVENT_DECKS, WONDERS, WONDER_TEXT, WONDER_LORE, BIOMES, RELIEF,
   BUILDINGS, MAX_BUILDINGS, CULT_ROUNDS, RACE_TRAITS, ALL_TRAITS, DEEDS, DEVOTION } from './data.js';
-import { MAX_ACTIONS, MAX_HEXES, YEARS_PER_ROUND, ENDLESS_TARGET, LEGEND_TEXT, POWER, ART_FULL, HOLY_REACH } from './game.js';
+import { MAX_ACTIONS, MAX_HEXES, YEARS_PER_ROUND, ENDLESS_TARGET, LEGEND_TEXT, POWER, ART_FULL, HOLY_REACH, CUTS } from './game.js';
 import { swatch, FEATURE, FEATURE_NOTE } from './map.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch]);
@@ -125,7 +125,9 @@ export function wikiSections() {
     { id: 'terrain', title: 'Terrain', entries: [
       ...Object.values(BIOMES).map((b) => entry(b.name, p(`${b.note || (b.water ? 'Water: no settlements.' : '')}${b.defense ? ` Defense +${b.defense}.` : ''}`), { svg: swatch('biome', { color: b.color }) })),
       ...Object.entries(RELIEF).map(([k, r]) => entry(r.name, p(r.defense ? `Defense +${r.defense}.` : 'No extra defense.'), { svg: k === 'lowland' ? '' : swatch(k) })),
-      ...['ruins', 'reef'].map((t) => entry(FEATURE[t][2], p(FEATURE_NOTE[t]), { svg: feat(t) })),
+      ...['ruins', 'reef', 'springs', 'battlefield'].map((t) => entry(FEATURE[t][2], p(FEATURE_NOTE[t]), { svg: feat(t) })),
+      entry('Roads, trails and sea lanes', p(`After every event and every round, each town links to its 2 nearest towns by land: a road between towns of one god, a trail between towns of different gods or of none. Each port links to its 2 nearest ports by sea lane. A monster lair, a planar rift, a would-be god or an awakened evil on the way cuts a route until it is gone. ${list(Object.keys(CUTS).filter((k) => CUTS[k] === 'land').map((k) => EVENTS[k].name))} cut roads and trails within 2 hexes, and ${list(Object.keys(CUTS).filter((k) => CUTS[k] === 'sea').map((k) => EVENTS[k].name))} cut sea lanes, for that round and the next. ${EVENTS.gates.name} opens every cut route at once.`), { svg: swatch('route', { type: 'road' }) }),
+      entry('Provinces', p('Every town in a state holds a province of the state\'s land, named for the town and the lay of the land. Each hex joins the town that is easiest to reach, and rivers and ridges are hard to cross, so province borders tend to follow them.'), { svg: swatch('province') }),
     ] },
   ];
 }

@@ -298,6 +298,8 @@ export function generateWorld(seed, players, held = []) {
   seedPeople('humans-north', 'Northern Humans', (r) => r < h / 3, 'northern');
   seedPeople('humans-south', 'Southern Humans', (r) => r >= (2 * h) / 3, 'southern');
   nameGeography(world);
+  // Hot springs well up in the high country, most of all beside volcanoes. Placed last so earlier placements keep their seeds.
+  place(1 + rng.int(3), (c) => isLand(c) && !c.people && c.relief !== 'lowland' && neighbors(world, c.i).some((n) => cells[n].feature?.type === 'volcano' || cells[n].relief === 'mountains'), () => ({ type: 'springs' }));
 
   for (const cell of cells) { delete cell._x; delete cell._y; delete cell._ny; cell.elev = +cell.elev.toFixed(4); }
   return world;
@@ -369,4 +371,94 @@ function biomeFor(t, m, twilight) {
 export function hexLabel(world, i) {
   const c = world.cells[i];
   return `(${c.c + 1}, ${c.r + 1})`;
+}
+
+// ---------- Routes and provinces (recomputed by the game after each event and each round) ----------
+
+// What it costs to walk into a land hex; Infinity where no road can go.
+const STEP = { lowland: 1, hills: 2, mountains: 4 };
+const WILD = ['swamp', 'jungle', 'wastes'];
+const blocked = (c, round) => (c.cut ?? -1) >= round || ['monster', 'rift', 'pretender'].includes(c.feature?.type) || (c.feature?.type === 'evil' && c.feature.awake);
+const walk = (c, round, open) => (c.water ? Infinity : !open && blocked(c, round) ? Infinity : STEP[c.relief] + (WILD.includes(c.biome) ? 1 : 0));
+
+// Cheapest paths from one hex, up to max. Costs are small integers, so a bucket queue does.
+function reach(world, from, cost, max) {
+  const dist = new Float64Array(world.cells.length).fill(Infinity), prev = new Int32Array(world.cells.length), buckets = [[from]];
+  dist[from] = 0;
+  for (let d = 0; d < buckets.length && d <= max; d++) {
+    for (const i of buckets[d] || []) {
+      if (dist[i] !== d) continue;
+      for (const n of neighbors(world, i)) {
+        const nd = d + cost(world.cells[n]);
+        if (nd > max || nd >= dist[n]) continue;
+        dist[n] = nd; prev[n] = i;
+        (buckets[nd] ||= []).push(n);
+      }
+    }
+  }
+  return { dist, path: (to) => { const p = [to]; while (p[0] !== from) p.unshift(prev[p[0]]); return p; } };
+}
+
+// Each town links to its 2 nearest towns by land (a road between towns of one god, a trail otherwise)
+// and each port to its 2 nearest ports by sea when no land route joins them. A route whose way is
+// blocked (an event cut it, or a monster lairs on it) is kept, marked cut, until it opens again.
+export function findRoutes(world, round) {
+  const cells = world.cells, towns = cells.filter((c) => c.settlement);
+  const routes = new Map();
+  const add = (a, b, kind, path, cut) => { const key = a < b ? `${a}-${b}` : `${b}-${a}`; if (!routes.has(key)) routes.set(key, { key, kind, a, b, path, cut }); };
+  const LAND = 14, SEA = 16;
+  for (const t of towns) {
+    const open = reach(world, t.i, (c) => walk(c, round, true), LAND);
+    const near = towns.filter((o) => o !== t && open.dist[o.i] < Infinity).sort((x, y) => open.dist[x.i] - open.dist[y.i]).slice(0, 2);
+    for (const o of near) {
+      const same = t.settlement.god !== null && t.settlement.god === o.settlement.god;
+      const path = open.path(o.i);
+      // Towns themselves never block; only the way between them can. A blocked way looks for a detour first.
+      if (!path.slice(1, -1).some((i) => blocked(cells[i], round))) { add(t.i, o.i, same ? 'road' : 'trail', path, false); continue; }
+      const now = reach(world, t.i, (c) => (c === o ? walk(c, round, true) : walk(c, round, false)), Math.ceil(open.dist[o.i] * 1.5) + 3);
+      const cut = now.dist[o.i] === Infinity;
+      add(t.i, o.i, same ? 'road' : 'trail', cut ? path : now.path(o.i), cut);
+    }
+  }
+  const ocean = (c, open) => (c.water === 'ocean' && (open || (c.cut ?? -1) < round) ? 1 : Infinity);
+  const ports = towns.filter((t) => neighbors(world, t.i).some((n) => cells[n].water === 'ocean'));
+  const port = new Set(ports);
+  for (const t of ports) {
+    const cost = (open) => (c) => (port.has(c) ? 1 : ocean(c, open));
+    const open = reach(world, t.i, cost(true), SEA);
+    const near = ports.filter((o) => o !== t && open.dist[o.i] > 2 && open.dist[o.i] < Infinity).sort((x, y) => open.dist[x.i] - open.dist[y.i]).slice(0, 2);
+    for (const o of near) {
+      const path = open.path(o.i);
+      if (path.slice(1, -1).some((i) => cells[i].settlement)) continue; // it calls at another port first
+      add(t.i, o.i, 'sea', path, path.some((i) => (cells[i].cut ?? -1) >= round));
+    }
+  }
+  return [...routes.values()];
+}
+
+// Splits each state into provinces, one per town in it. Each hex joins the town it is cheapest to reach,
+// and crossing a river or climbing a ridge costs a lot, so borders tend to follow rivers and mountains.
+export function findProvinces(world) {
+  const cells = world.cells;
+  for (const c of cells) c.province = null;
+  const seeds = cells.filter((c) => c.settlement && c.state !== null && c.settlement.state === c.state);
+  const best = new Map();
+  for (const s of seeds) {
+    const { dist } = reach(world, s.i, (c) => (c.state !== s.state || c.water ? Infinity : c.relief === 'mountains' ? 5 : c.relief === 'hills' ? 2 : c.river ? 3 : 1), 40);
+    dist.forEach((d, i) => { if (d < Infinity && (!best.has(i) || d < best.get(i).d)) best.set(i, { d, s }); });
+  }
+  const names = new Map(seeds.map((s) => [s, provinceName(world, s, [...best].filter(([, v]) => v.s === s).map(([i]) => cells[i]))]));
+  for (const [i, { s }] of best) cells[i].province = names.get(s);
+  return seeds.length;
+}
+
+// "<town> <lay of the land>", from what most of the province is.
+function provinceName(world, seat, own) {
+  const share = (f) => own.filter(f).length / own.length;
+  const kind = share((c) => c.relief !== 'lowland') >= 0.5 ? 'Highlands'
+    : share((c) => neighbors(world, c.i).some((n) => world.cells[n].water === 'ocean')) >= 0.5 ? 'Coast'
+      : share((c) => ['forest', 'jungle', 'taiga'].includes(c.biome)) >= 0.5 ? 'Weald'
+        : share((c) => ['desert', 'wastes', 'tundra'].includes(c.biome)) >= 0.5 ? 'Reach'
+          : share((c) => c.biome === 'swamp') >= 0.5 ? 'Fens' : 'Vale';
+  return `${seat.settlement.name} ${kind}`;
 }

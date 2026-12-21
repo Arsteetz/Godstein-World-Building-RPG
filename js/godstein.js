@@ -1152,6 +1152,8 @@ function generateWorld(seed, players, held = []) {
   seedPeople('humans-north', 'Northern Humans', (r) => r < h / 3, 'northern');
   seedPeople('humans-south', 'Southern Humans', (r) => r >= (2 * h) / 3, 'southern');
   nameGeography(world);
+  // Hot springs well up in the high country, most of all beside volcanoes. Placed last so earlier placements keep their seeds.
+  place(1 + rng.int(3), (c) => isLand(c) && !c.people && c.relief !== 'lowland' && neighbors(world, c.i).some((n) => cells[n].feature?.type === 'volcano' || cells[n].relief === 'mountains'), () => ({ type: 'springs' }));
 
   for (const cell of cells) { delete cell._x; delete cell._y; delete cell._ny; cell.elev = +cell.elev.toFixed(4); }
   return world;
@@ -1225,14 +1227,104 @@ function hexLabel(world, i) {
   return `(${c.c + 1}, ${c.r + 1})`;
 }
 
-return { mapSize, neighbors, distance, isLand, habitability, travelCost, generateWorld, nameGeography, placeNames, hexLabel };
+// ---------- Routes and provinces (recomputed by the game after each event and each round) ----------
+
+// What it costs to walk into a land hex; Infinity where no road can go.
+const STEP = { lowland: 1, hills: 2, mountains: 4 };
+const WILD = ['swamp', 'jungle', 'wastes'];
+const blocked = (c, round) => (c.cut ?? -1) >= round || ['monster', 'rift', 'pretender'].includes(c.feature?.type) || (c.feature?.type === 'evil' && c.feature.awake);
+const walk = (c, round, open) => (c.water ? Infinity : !open && blocked(c, round) ? Infinity : STEP[c.relief] + (WILD.includes(c.biome) ? 1 : 0));
+
+// Cheapest paths from one hex, up to max. Costs are small integers, so a bucket queue does.
+function reach(world, from, cost, max) {
+  const dist = new Float64Array(world.cells.length).fill(Infinity), prev = new Int32Array(world.cells.length), buckets = [[from]];
+  dist[from] = 0;
+  for (let d = 0; d < buckets.length && d <= max; d++) {
+    for (const i of buckets[d] || []) {
+      if (dist[i] !== d) continue;
+      for (const n of neighbors(world, i)) {
+        const nd = d + cost(world.cells[n]);
+        if (nd > max || nd >= dist[n]) continue;
+        dist[n] = nd; prev[n] = i;
+        (buckets[nd] ||= []).push(n);
+      }
+    }
+  }
+  return { dist, path: (to) => { const p = [to]; while (p[0] !== from) p.unshift(prev[p[0]]); return p; } };
+}
+
+// Each town links to its 2 nearest towns by land (a road between towns of one god, a trail otherwise)
+// and each port to its 2 nearest ports by sea when no land route joins them. A route whose way is
+// blocked (an event cut it, or a monster lairs on it) is kept, marked cut, until it opens again.
+function findRoutes(world, round) {
+  const cells = world.cells, towns = cells.filter((c) => c.settlement);
+  const routes = new Map();
+  const add = (a, b, kind, path, cut) => { const key = a < b ? `${a}-${b}` : `${b}-${a}`; if (!routes.has(key)) routes.set(key, { key, kind, a, b, path, cut }); };
+  const LAND = 14, SEA = 16;
+  for (const t of towns) {
+    const open = reach(world, t.i, (c) => walk(c, round, true), LAND);
+    const near = towns.filter((o) => o !== t && open.dist[o.i] < Infinity).sort((x, y) => open.dist[x.i] - open.dist[y.i]).slice(0, 2);
+    for (const o of near) {
+      const same = t.settlement.god !== null && t.settlement.god === o.settlement.god;
+      const path = open.path(o.i);
+      // Towns themselves never block; only the way between them can. A blocked way looks for a detour first.
+      if (!path.slice(1, -1).some((i) => blocked(cells[i], round))) { add(t.i, o.i, same ? 'road' : 'trail', path, false); continue; }
+      const now = reach(world, t.i, (c) => (c === o ? walk(c, round, true) : walk(c, round, false)), Math.ceil(open.dist[o.i] * 1.5) + 3);
+      const cut = now.dist[o.i] === Infinity;
+      add(t.i, o.i, same ? 'road' : 'trail', cut ? path : now.path(o.i), cut);
+    }
+  }
+  const ocean = (c, open) => (c.water === 'ocean' && (open || (c.cut ?? -1) < round) ? 1 : Infinity);
+  const ports = towns.filter((t) => neighbors(world, t.i).some((n) => cells[n].water === 'ocean'));
+  const port = new Set(ports);
+  for (const t of ports) {
+    const cost = (open) => (c) => (port.has(c) ? 1 : ocean(c, open));
+    const open = reach(world, t.i, cost(true), SEA);
+    const near = ports.filter((o) => o !== t && open.dist[o.i] > 2 && open.dist[o.i] < Infinity).sort((x, y) => open.dist[x.i] - open.dist[y.i]).slice(0, 2);
+    for (const o of near) {
+      const path = open.path(o.i);
+      if (path.slice(1, -1).some((i) => cells[i].settlement)) continue; // it calls at another port first
+      add(t.i, o.i, 'sea', path, path.some((i) => (cells[i].cut ?? -1) >= round));
+    }
+  }
+  return [...routes.values()];
+}
+
+// Splits each state into provinces, one per town in it. Each hex joins the town it is cheapest to reach,
+// and crossing a river or climbing a ridge costs a lot, so borders tend to follow rivers and mountains.
+function findProvinces(world) {
+  const cells = world.cells;
+  for (const c of cells) c.province = null;
+  const seeds = cells.filter((c) => c.settlement && c.state !== null && c.settlement.state === c.state);
+  const best = new Map();
+  for (const s of seeds) {
+    const { dist } = reach(world, s.i, (c) => (c.state !== s.state || c.water ? Infinity : c.relief === 'mountains' ? 5 : c.relief === 'hills' ? 2 : c.river ? 3 : 1), 40);
+    dist.forEach((d, i) => { if (d < Infinity && (!best.has(i) || d < best.get(i).d)) best.set(i, { d, s }); });
+  }
+  const names = new Map(seeds.map((s) => [s, provinceName(world, s, [...best].filter(([, v]) => v.s === s).map(([i]) => cells[i]))]));
+  for (const [i, { s }] of best) cells[i].province = names.get(s);
+  return seeds.length;
+}
+
+// "<town> <lay of the land>", from what most of the province is.
+function provinceName(world, seat, own) {
+  const share = (f) => own.filter(f).length / own.length;
+  const kind = share((c) => c.relief !== 'lowland') >= 0.5 ? 'Highlands'
+    : share((c) => neighbors(world, c.i).some((n) => world.cells[n].water === 'ocean')) >= 0.5 ? 'Coast'
+      : share((c) => ['forest', 'jungle', 'taiga'].includes(c.biome)) >= 0.5 ? 'Weald'
+        : share((c) => ['desert', 'wastes', 'tundra'].includes(c.biome)) >= 0.5 ? 'Reach'
+          : share((c) => c.biome === 'swamp') >= 0.5 ? 'Fens' : 'Vale';
+  return `${seat.settlement.name} ${kind}`;
+}
+
+return { mapSize, neighbors, distance, isLand, habitability, travelCost, generateWorld, nameGeography, placeNames, hexLabel, findRoutes, findProvinces };
 })();
 M.game = (() => {
 // Game rules: setup, orders, simultaneous resolution, events and scoring. No DOM here.
 const { makeRng, hashString } = M.rng;
 const { DOMAINS, NATURAL_DOMAINS, GOD_COLORS, BIOMES, RELIEF, ACTIONS, LEGEND_KINDS, EVENTS, EVENT_DECKS, MAX_DOMAINS, LEGEND_ROUNDS, ARTIFACT_EFFECTS, AMBITIONS, AMBITION_POWER,
   BUILDINGS, MAX_BUILDINGS, maxBuildings, CULT_ROUNDS, PEACEFUL, LEGEND_NAMES, DEVOTION, MORTAL_DEEDS, SETTLE_GAP, DEEDS, VICTORIES, PRAYER, PRAYERS, LESSER_POWERS, POWER_FAVOR, POWER_DEMANDS, RELIC_TYPES, CURSE_CHANCE, ANCIENT_ARTIFACTS, relicType, raceTrait } = M.data;
-const { generateWorld, neighbors, distance, isLand, hexLabel, habitability, travelCost } = M.world;
+const { generateWorld, neighbors, distance, isLand, hexLabel, habitability, travelCost, findRoutes, findProvinces } = M.world;
 
 const MAX_ACTIONS = 3;
 const MAX_HEXES = 3;
@@ -1680,6 +1772,7 @@ const resolveRound = playing((g) => {
   for (const [hex, list] of beasts) fightBeast(g, hex, list, out, rng);
   endOfRound(g, out, rng);
   stakeClaims(g, out);
+  mapRoutes(g, out);
   for (const p of g.players) p.prayer = prayerFor(g, p.id, rng);
   g.rng = rng.state();
   g.orders = {};
@@ -2296,6 +2389,7 @@ function resolveAttack(g, a, out, rng) {
     return;
   }
   out(`${name} conquers ${target} ${s.name} (${atk} vs ${def}).${war}`, 'war');
+  battlefield(g, a.hex, s.name, out);
   tally(g, a.pid, 'conquered');
   if (s.god !== null) { g.players[a.pid].favor++; g.players[s.god].favor--; out(`${name} takes 1 Divine Power from ${godName(g, s.god)} in the conquest.`); }
   if (s.god !== null && has(g, a.pid, 'Blood') && (g.grudges || []).some((x) => x.by === s.god && x.on === a.pid && x.round >= g.round - 2)) { g.players[a.pid].favor += 3; out(`The blood feud is paid: ${name} gains 3 more Divine Power.`); }
@@ -3579,6 +3673,7 @@ const rollEvent = playing((g) => {
   }
   if (unclaimed(g, 'Peace') && g.round % 2 === 0) borderClash(g, out, rng); // every other round
   if (g.round % 4 === 0) { out(`${EVENTS.oathmeet.name}: ${EVENTS.oathmeet.text}`); applyEvent(g, 'oathmeet', w.cells[hex], out, rng); }
+  mapRoutes(g, out);
   g.rng = rng.state();
 });
 
@@ -3595,7 +3690,39 @@ function borderClash(g, out, rng, among = g.players, who = 'Peace is unclaimed')
   const [loser, winner, town] = ra < rb ? [a, b, best.x] : [b, a, best.y];
   if (town.settlement.fort > 0) { town.settlement.fort--; out(`${who}: a border clash between ${godName(g, a.id)} and ${godName(g, b.id)} (${ra} vs ${rb}). ${town.settlement.name} loses a wall.`); }
   else { loser.favor--; winner.favor++; out(`${who}: a border clash between ${godName(g, a.id)} and ${godName(g, b.id)} (${ra} vs ${rb}). ${godName(g, winner.id)} takes 1 Divine Power from ${godName(g, loser.id)}.`); }
+  battlefield(g, town.i, town.settlement.name, out);
   (g.grudges ||= []).push({ by: winner.id, on: loser.id, round: g.round });
+}
+
+// A battle leaves its field on an empty hex beside the town, unless one lies within 2 hexes already.
+function battlefield(g, hex, town, out) {
+  const w = g.world;
+  if (w.cells.some((c) => c.feature?.type === 'battlefield' && distance(w, c.i, hex) <= 2)) return;
+  const c = neighbors(w, hex).map((n) => w.cells[n]).find((x) => isLand(x) && !x.settlement && !x.feature && !x.landmark);
+  if (!c) return;
+  c.feature = { type: 'battlefield', name: `Field of ${town}`, round: g.round };
+  out(`The dead of the fight for ${town} lie on the ${c.feature.name} at ${hexLabel(w, c.i)}.`, 'war');
+}
+
+// Events that close roads and trails (land) or sea lanes (sea) within 2 hexes, for this round and the next.
+const CUTS = { flood: 'land', quake: 'land', eruption: 'land', cataclysm: 'land', wasting: 'land', ash: 'land', plague: 'land', longwinter: 'land', hagflood: 'land', teeth: 'sea', tithe: 'sea' };
+function cutRoutes(g, id, cell) {
+  const w = g.world;
+  for (const c of w.cells) if (distance(w, c.i, cell.i) <= 2 && (CUTS[id] === 'sea' ? c.water === 'ocean' : isLand(c))) c.cut = g.round + 1;
+}
+
+// Redraws the roads, trails, sea lanes and provinces, and tells of routes that were cut or opened again.
+function mapRoutes(g, out) {
+  const w = g.world;
+  const was = new Map((w.routes || []).map((r) => [r.key, r]));
+  w.routes = findRoutes(w, g.round);
+  findProvinces(w);
+  const name = (r) => `${{ road: 'road', trail: 'trail', sea: 'sea lane' }[r.kind]} between ${w.cells[r.a].settlement.name} and ${w.cells[r.b].settlement.name}`;
+  for (const r of w.routes) {
+    const old = was.get(r.key);
+    if (r.cut && !old?.cut) out(`The ${name(r)} is cut.`, 'note');
+    else if (!r.cut && old?.cut) out(`The ${name(r)} is open again.`, 'note');
+  }
 }
 
 // The Great Flood drowns the low land within 1 hex into swamp.
@@ -3608,6 +3735,7 @@ function swampify(g, cell, out) {
 
 function applyEvent(g, id, cell, out, rng) {
   const w = g.world;
+  if (CUTS[id] && id !== 'eruption') cutRoutes(g, id, cell);
   const near = (r) => w.cells.filter((c) => c.settlement && distance(w, c.i, cell.i) <= r);
   const wallLoss = (c) => { if (!spared(g, c, id === 'undead' ? 'undead' : 'event', out) && c.settlement.fort > 0) { c.settlement.fort--; out(`${c.settlement.name} loses a fortification.`); } };
   const nearest = (type) => w.cells.filter((c) => c.feature?.type === type).sort((a, b) => distance(w, a.i, cell.i) - distance(w, b.i, cell.i))[0];
@@ -3685,6 +3813,9 @@ function applyEvent(g, id, cell, out, rng) {
       const ash = neighbors(w, v.i).map((n) => w.cells[n]).filter((c) => isLand(c) && !['volcanic', 'wastes'].includes(c.biome));
       for (const c of ash) c.biome = 'wastes';
       if (ash.length) out(`Ash turns ${ash.length} hex${ash.length > 1 ? 'es' : ''} around the volcano to wastes.`);
+      cutRoutes(g, id, v);
+      const spring = !w.cells.some((c) => c.feature?.type === 'springs' && distance(w, c.i, v.i) <= 3) && ash.find((c) => !c.settlement && !c.feature && !c.landmark);
+      if (spring) { spring.feature = { type: 'springs' }; out(`Hot springs well up at ${hexLabel(w, spring.i)}.`); }
       break;
     }
     case 'drought': case 'wasting': {
@@ -3880,6 +4011,7 @@ function applyEvent(g, id, cell, out, rng) {
       break;
     }
     case 'gates': {
+      if (w.cells.some((c) => (c.cut ?? -1) >= g.round)) { for (const c of w.cells) c.cut = null; out('The gates open new ways: every cut road, trail and sea lane is open again.'); }
       if (unclaimed(g, 'Commerce')) { out('Gates flicker open, but Commerce is unclaimed and no trade flows.'); break; }
       const a = near(99).filter((x) => x.settlement.god !== null).sort((x, y) => distance(w, x.i, cell.i) - distance(w, y.i, cell.i))[0];
       const b = a && near(99).filter((x) => x.settlement.god !== null && x.settlement.god !== a.settlement.god).sort((x, y) => distance(w, y.i, a.i) - distance(w, x.i, a.i))[0];
@@ -4138,7 +4270,7 @@ function checkVictory(g) {
   return { id: best.id, path: 'divine power', text: `${godName(g, best.id)} ends the Age of Gods with the most Divine Power (${best.power}${by}).` };
 }
 
-return { MAX_ACTIONS, MAX_HEXES, YEARS_PER_ROUND, ART_FULL, POWER, HEGEMONY, hegemonyShare, CONCORD, WONDERS_WIN, FAITH, concordPacts, newGame, migrate, keepDomains, finishKeep, resolveSwap, finishDraft, heldNatural, previewWorld, mapPicker, chooseMap, ENDLESS_TARGET, era, years, godName, has, trait, coastal, isBeast, hasArt, wonderHolder, powers, riteDomains, actionCost, maxHexes, maxActions, ordersFor, budget, actionsFor, checkOrder, addOrder, findClashes, rollOff, hasPact, makePact, breakPact, resolveRound, AMBITION_MEASURE, longGame, ambitionSteps, ambitions, previewOrder, LEGEND_TEXT, legendName, defense, fullMoon, hasBuilding, buildingWeights, deedCount, devotion, deedWeights, HOLY_REACH, holySites, spreadFaith, demandMet, rollEvent, nextPhase, scores, endAge, prayerFor, answers, claimPaths, checkVictory };
+return { MAX_ACTIONS, MAX_HEXES, YEARS_PER_ROUND, ART_FULL, POWER, HEGEMONY, hegemonyShare, CONCORD, WONDERS_WIN, FAITH, concordPacts, newGame, migrate, keepDomains, finishKeep, resolveSwap, finishDraft, heldNatural, previewWorld, mapPicker, chooseMap, ENDLESS_TARGET, era, years, godName, has, trait, coastal, isBeast, hasArt, wonderHolder, powers, riteDomains, actionCost, maxHexes, maxActions, ordersFor, budget, actionsFor, checkOrder, addOrder, findClashes, rollOff, hasPact, makePact, breakPact, resolveRound, AMBITION_MEASURE, longGame, ambitionSteps, ambitions, previewOrder, LEGEND_TEXT, legendName, defense, fullMoon, hasBuilding, buildingWeights, deedCount, devotion, deedWeights, HOLY_REACH, holySites, spreadFaith, demandMet, rollEvent, CUTS, nextPhase, scores, endAge, prayerFor, answers, claimPaths, checkVictory };
 })();
 M.ai = (() => {
 // AI gods for solo play (PD section 8): hidden domains, a 2+1 action split from the domain priority table,
@@ -4768,7 +4900,7 @@ return { setupGame, STALL_STEPS, MAX_MS, startGame, where, stepGame, runGame, DU
 })();
 M.map = (() => {
 // Renders a world as an SVG string. Pointy-top hexes, odd rows shifted right.
-// Visual layers, bottom to top: biome fill → state territory wash → rivers and ley lines → culture and faith edges → state borders → relief texture → markers.
+// Visual layers, bottom to top: biome fill → state territory wash → routes → rivers and ley lines → culture and faith edges → state and province borders → relief texture → markers.
 // Every marker is drawn by one function (MARK) so the map, the map key and the hex card all show the same symbol.
 const { BIOMES, RELIEF, ARTIFACT_EFFECTS, ALL_TRAITS, WONDER_TEXT, BUILDINGS, CULT_ROUNDS, LESSER_POWERS, POWER_DEMANDS } = M.data;
 const { hexLabel, neighbors, placeNames } = M.world;
@@ -4783,8 +4915,9 @@ const poly = (p, k = 1) => CORNERS.map((_, j) => pt(p, k, j)).join(' ');
 const EDGE = [[[1, 0], [0, 1], [-1, 1], [-1, 0], [-1, -1], [0, -1]], [[1, 0], [1, 1], [0, 1], [-1, 0], [0, -1], [1, -1]]];
 
 const FEATURE = { volcano: ['▲', '#b3261e', 'Volcano'], chasm: ['✕', INK, 'Chasm'], reef: ['❋', '#a8466f', 'Reef'], ruins: ['Ω', '#4a3b2a', 'Ruins'],
-  wonder: ['★', '#9a6b00', 'Wonder'], evil: ['☠', '#a3261b', 'Ancient evil'], monster: ['⚔', '#a3261b', 'Monsters'], rift: ['◎', '#6b3fa0', 'Planar rift'],
-  pretender: ['♛', '#a34f00', 'Would-be god'], throne: ['♔', '#5a3d8a', 'Empty throne'], power: ['✺', '#1f6b5a', 'Lesser power'] };
+  wonder: ['★', '#9a6b00', 'Wonder'], evil: ['☠', '#a3261b', 'Ancient evil'], monster: ['⚔', '#a3261b', 'Monster lair'], rift: ['◎', '#6b3fa0', 'Planar rift'],
+  pretender: ['♛', '#a34f00', 'Would-be god'], throne: ['♔', '#5a3d8a', 'Empty throne'], power: ['✺', '#1f6b5a', 'Lesser power'],
+  springs: ['♨', '#a4471c', 'Hot springs'], battlefield: ['⚑', '#5c4630', 'Battlefield'] };
 
 // Marker drawers, each centred on (x, y). col = god colour.
 const MARK = {
@@ -4831,6 +4964,7 @@ function renderMap(world, opts = {}) {
         const nc = c.c + dc, nr = c.r + dr;
         const n = nc >= 0 && nc < world.w && nr >= 0 && nr < world.h ? world.cells[nr * world.w + nc] : null;
         if (n?.state !== c.state) borders.push(`<path d="M${pt(p, 0.9, j)}L${pt(p, 0.9, (j + 1) % 6)}" stroke="${col}" />`);
+        else if (n.province !== c.province && n.i > c.i) borders.push(`<path class="prov" d="M${pt(p, 1, j)}L${pt(p, 1, (j + 1) % 6)}" />`);
       });
     }
     // Culture edges (dotted ink) where one people's land meets another's; faith edges (dashed, god colour) where a faith ends.
@@ -4858,6 +4992,7 @@ function renderMap(world, opts = {}) {
     if (dim?.has(c.i)) shade.push(`<polygon points="${poly(p)}" />`);
     if (marked.has(c.i)) marks.push(`<polygon points="${poly(p, 0.92)}" fill="none" stroke="#8b2e1f" stroke-width="1.5" stroke-dasharray="2 1.5" />`);
   }
+  const routes = (world.routes || []).map((r) => `<polyline class="route ${r.kind}${r.cut ? ' cut' : ''}" points="${r.path.map((i) => center(world.cells[i]).map((v) => v.toFixed(1)).join(',')).join(' ')}" />`);
   // Black halo under each ring so one of the two colours reaches 3:1 on every biome.
   // Place names over everything but the rings; big regions centred on their hex, small ones under its markers.
   const esc = (t) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;');
@@ -4872,7 +5007,7 @@ function renderMap(world, opts = {}) {
   const ring = (i, cls) => { if (i === null || i === undefined) return ''; const pts = poly(center(world.cells[i]), 1); return `<polygon class="halo" points="${pts}" /><polygon class="${cls}" points="${pts}" />`; };
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${vw.toFixed(1)} ${vh.toFixed(1)}" class="map" aria-hidden="true">
 <style>${MAP_CSS}</style>
-<g>${base.join('')}</g><g class="wash">${wash.join('')}</g><g>${lines.join('')}</g><g>${edges.join('')}</g><g class="borders">${borders.join('')}</g><g>${relief.join('')}</g><g class="shade">${shade.join('')}</g><g>${marks.join('')}</g><g>${tops.join('')}</g><g>${labels.join('')}</g>
+<g>${base.join('')}</g><g class="wash">${wash.join('')}</g><g>${routes.join('')}</g><g>${lines.join('')}</g><g>${edges.join('')}</g><g class="borders">${borders.join('')}</g><g>${relief.join('')}</g><g class="shade">${shade.join('')}</g><g>${marks.join('')}</g><g>${tops.join('')}</g><g>${labels.join('')}</g>
 ${ring(event, 'evt')}${ring(cursor, 'cur')}${ring(selected, 'sel')}
 </svg>`;
 }
@@ -4882,6 +5017,9 @@ const MAP_CSS = `.map polygon[data-i]{stroke:rgba(60,40,20,.22);stroke-width:.5}
 .map .bld{font:3.4px serif;text-anchor:middle;fill:#2b1d0e}.map .letter{font:bold 6px serif;text-anchor:middle;fill:#111}.map .river{stroke:#4d7590;stroke-width:1.8;stroke-linecap:round}
 .map .ley{stroke:#7d4ab0;stroke-width:.9;stroke-dasharray:1.2 1.6;stroke-linecap:round;opacity:.85}
 .map .wash{opacity:.32}.map .folk{stroke:rgba(43,29,14,.7);stroke-width:.7;stroke-dasharray:.4 1;stroke-linecap:round;fill:none}.map .faith{stroke-width:1;stroke-dasharray:1.6 1.1;fill:none}.map .borders path{stroke-width:1.4;stroke-linecap:round;fill:none}
+.map .borders .prov{stroke:rgba(43,29,14,.55);stroke-width:.7;stroke-dasharray:1.6 1.2}
+.map .route{fill:none;stroke-linecap:round;stroke-linejoin:round}.map .road{stroke:#6e4a24;stroke-width:1.2}.map .trail{stroke:#6e4a24;stroke-width:.8;stroke-dasharray:2.2 1.6}
+.map .sea{stroke:#1d3a57;stroke-width:.8;stroke-dasharray:.4 1.8;opacity:.8}.map .route.cut{stroke:#a3261b;opacity:.55;stroke-dasharray:1 3}
 .map .sel{fill:none;stroke:#fff;stroke-width:2}.map .cur{fill:none;stroke:#fff;stroke-width:1.2;stroke-dasharray:2 2}.map .evt{fill:none;stroke:#a3261b;stroke-width:1.6}
 .map .nm{text-anchor:middle;font-family:Georgia,serif;font-style:italic;paint-order:stroke;stroke:rgba(245,236,215,.8);stroke-width:1.4px;stroke-linejoin:round}
 .map .nm.continent{font-size:10px;font-style:normal;letter-spacing:2px;text-transform:uppercase;fill:#2b1d0e;opacity:.6}
@@ -4899,6 +5037,8 @@ function swatch(kind, { color = NOGOD, letter = '', type } = {}) {
     river: () => '<line class="river" x1="1" y1="9" x2="11" y2="3" />', ley: () => '<line class="ley" x1="1" y1="9" x2="11" y2="3" />',
     faith: () => `<polygon points="${poly([6, 6], 0.55)}" fill="none" stroke="${color}" stroke-width="1.1" stroke-dasharray="1.6 1.1" />`,
     folk: () => '<path class="folk" d="M1 9L11 3" />',
+    route: () => `<polyline class="route ${type}" points="1,9 11,3" />`,
+    province: () => `<path class="prov" d="M1 9L11 3" style="fill:none;stroke:rgba(43,29,14,.55);stroke-width:.7;stroke-dasharray:1.6 1.2" />`,
     state: () => `<polygon points="${poly([6, 6], 0.55)}" fill="${color}" fill-opacity=".32" stroke="${color}" stroke-width="1.4" />`,
     biome: () => `<polygon points="${poly([6, 6], 0.55)}" fill="${color}" stroke="rgba(60,40,20,.4)" stroke-width=".5" />`,
   }[kind]();
@@ -4910,7 +5050,8 @@ const FEATURE_NOTE = { volcano: 'May erupt', chasm: 'A deep crack in the land', 
   wonder: 'Hidden until a settlement is founded on it; works for the god settled on or next to it', evil: 'Sealed; may awaken', monster: 'Attack to drive it out',
   rift: 'Things come through until a god attacks it to close it, or an Infernal or Arcana god binds it',
   pretender: 'Reaches for an empty throne; slay it to take the domain', throne: 'Settle on or next to it, then claim its domain',
-  power: 'A neutral being: court it to win its favour; the god with the most favour, 3 or more, is its patron' };
+  power: 'A neutral being: court it to win its favour; the god with the most favour, 3 or more, is its patron',
+  springs: 'Warm water from deep in the earth; an eruption may raise more', battlefield: 'Left where a town was conquered or a border clash was won' };
 const sym = (kind, label, note, o = {}) => ({ svg: swatch(kind, { color: NOGOD, ...o }), label, note });
 const MAP_KEY = [
   { group: 'Peoples and powers', items: [
@@ -4929,6 +5070,10 @@ const MAP_KEY = [
   { group: 'Land', items: [
     sym('mountains', 'Mountains', `+${RELIEF.mountains.defense} defense`), sym('hills', 'Hills', `+${RELIEF.hills.defense} defense`),
     sym('river', 'River', 'Lets desert hexes be settled normally'), sym('ley', 'Ley line', 'A current of magic')] },
+  { group: 'Routes and provinces', items: [
+    sym('route', 'Road', 'Joins nearby towns of one god', { type: 'road' }), sym('route', 'Trail', 'Joins nearby towns of different gods, or of none', { type: 'trail' }),
+    sym('route', 'Sea lane', 'Joins nearby ports across the sea', { type: 'sea' }), sym('route', 'Cut route', 'Closed by an event or a lair on the way; opens again when it passes', { type: 'trail cut' }),
+    sym('province', 'Province border', 'Each town of a state holds a province; borders follow rivers and ridges')] },
   { group: 'Places and dangers', items: Object.entries(FEATURE).map(([type, [, , name]]) => sym('feature', name, FEATURE_NOTE[type], { type })) },
   { group: 'Terrain colours', items: Object.values(BIOMES).map((b) => sym('biome', b.name, b.note || (b.water ? 'Water' : ''), { color: b.color })) },
 ];
@@ -4949,16 +5094,20 @@ function hexFacts(world, i, { players = [], states = [], artifacts = [], legends
   const home = world.peoples.find((x) => x.origin === i);
   if (home) rows.push({ svg: swatch('tribe', { color: col(home.god) }), head: `Homeland of the ${home.name}`, text: 'Where this people first lived. Peoples spread outward into the best land nearby.' });
   if (c.faith !== null && c.faith !== undefined) rows.push({ svg: swatch('faith', { color: col(c.faith) }), head: `Faith of ${god(c.faith)}`, text: `The faith of ${god(c.faith)} has spread here from its holy sites.${s && !s.capital && s.god !== c.faith ? ` It may seed a cult in ${s.name}.` : ''}` });
-  if (c.state !== null && states[c.state]) rows.push({ svg: swatch('state', { color: col(states[c.state].god) }), head: states[c.state].name, text: `A state of ${god(states[c.state].god)}.` });
+  if (c.state !== null && states[c.state]) rows.push({ svg: swatch('state', { color: col(states[c.state].god) }), head: states[c.state].name, text: `A state of ${god(states[c.state].god)}.${c.province ? ` Province: ${c.province}.` : ''}` });
+  for (const r of (world.routes || []).filter((x) => x.path.includes(i)).slice(0, 3)) {
+    rows.push({ svg: swatch('route', { type: `${r.kind}${r.cut ? ' cut' : ''}` }), head: `${{ road: 'Road', trail: 'Trail', sea: 'Sea lane' }[r.kind]} between ${world.cells[r.a].settlement?.name || 'a lost town'} and ${world.cells[r.b].settlement?.name || 'a lost town'}`, text: r.cut ? 'Cut for now.' : '' });
+  }
   const f = visibleFeature(c.feature, reveal);
   if (f) {
     const names = { volcano: 'A volcano', chasm: 'A chasm', reef: 'A reef', ruins: f.explored ? 'Explored ruins' : 'Unexplored ruins', wonder: `The ${f.name} (a wonder)`,
       evil: `${f.name}${f.awake ? `, AWAKE, threat ${f.threat}` : f.sealed ? ', sealed' : ' (sealed evil)'}`, monster: `A ${f.name}`, rift: 'A planar rift', pretender: `${f.name}, a would-be god`, throne: `The empty throne of ${f.domain}`,
-      power: `${f.name} (${(LESSER_POWERS[f.kind]?.name || 'lesser power').toLowerCase()})${f.wrath ? ', WRATHFUL' : ''}` };
+      power: `${f.name} (${(LESSER_POWERS[f.kind]?.name || 'lesser power').toLowerCase()})${f.wrath ? ', WRATHFUL' : ''}`, springs: 'Hot springs', battlefield: `The ${f.name}` };
     const notes = { evil: f.awake ? 'Attack it, alone or with other gods: attacks add up.' : '', monster: `Batters settlements within 2 hexes, about every other round${f.tamer !== undefined ? `, sparing ${god(f.tamer)}` : ''}.`,
       pretender: f.domain ? (f.ascended ? `Has seized ${f.domain}. Slay it to take the domain.` : `Reaches for ${f.domain}; ascends at the end of round ${f.ascends} unless slain.`) : '',
       throne: 'A god with a settlement on or next to it may claim this domain.', wonder: `${WONDER_TEXT[f.name] || ''} It works for the god with a settlement on or next to it.`,
       power: `${LESSER_POWERS[f.kind]?.boon || ''} Patron: ${f.patron === null || f.patron === undefined ? 'none yet' : god(f.patron)}. Favour: ${Object.entries(f.favor || {}).filter(([, v]) => v).map(([k, v]) => `${god(+k)} ${v}`).join(', ') || 'none'}. Demands: ${POWER_DEMANDS[f.demand?.kind || 'tribute'].name.toLowerCase()}${f.demand?.kind === 'foe' ? ` (${god(f.demand.foe)})` : ''}.${f.wrath ? ' Wrathful: it batters settlements within 2 hexes until a god courts or slays it.' : ''}`,
+      battlefield: `Fought over in round ${f.round}.`,
       rift: 'Demons, strange peoples or lost relics may come through each round. Attack it to close it (3 Divine Power), or settle beside it as an Infernal or Arcana god to bind it.' };
     rows.push({ svg: FEATURE[f.type] ? swatch('feature', { type: f.type }) : '', head: names[f.type] || f.type, text: notes[f.type] || '' });
   }
@@ -4994,7 +5143,7 @@ M.wiki = (() => {
 const { DOMAINS, DOMAIN_INFO, DOMAIN_POWERS, UNCLAIMED_EFFECTS, NATURAL_DOMAINS, PEOPLE_TRAITS, PEOPLE_TRAIT_COUNT, RACES, ARTIFACT_EFFECTS, ANCIENT_ARTIFACTS, VICTORIES, MORTAL_DEEDS, PRAYER, PRAYERS, LESSER_POWERS, POWER_FAVOR, POWER_DEMANDS, RELIC_TYPES, CURSE_TEXT, CURSE_CHANCE,
   ANCIENT_EVILS, AMBITIONS, AMBITION_POWER, ACTIONS, MAX_DOMAINS, LEGEND_KINDS, LEGEND_ROUNDS, EVENTS, EVENT_DECKS, WONDERS, WONDER_TEXT, WONDER_LORE, BIOMES, RELIEF,
   BUILDINGS, MAX_BUILDINGS, CULT_ROUNDS, RACE_TRAITS, ALL_TRAITS, DEEDS, DEVOTION } = M.data;
-const { MAX_ACTIONS, MAX_HEXES, YEARS_PER_ROUND, ENDLESS_TARGET, LEGEND_TEXT, POWER, ART_FULL, HOLY_REACH } = M.game;
+const { MAX_ACTIONS, MAX_HEXES, YEARS_PER_ROUND, ENDLESS_TARGET, LEGEND_TEXT, POWER, ART_FULL, HOLY_REACH, CUTS } = M.game;
 const { swatch, FEATURE, FEATURE_NOTE } = M.map;
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch]);
@@ -5117,7 +5266,9 @@ function wikiSections() {
     { id: 'terrain', title: 'Terrain', entries: [
       ...Object.values(BIOMES).map((b) => entry(b.name, p(`${b.note || (b.water ? 'Water: no settlements.' : '')}${b.defense ? ` Defense +${b.defense}.` : ''}`), { svg: swatch('biome', { color: b.color }) })),
       ...Object.entries(RELIEF).map(([k, r]) => entry(r.name, p(r.defense ? `Defense +${r.defense}.` : 'No extra defense.'), { svg: k === 'lowland' ? '' : swatch(k) })),
-      ...['ruins', 'reef'].map((t) => entry(FEATURE[t][2], p(FEATURE_NOTE[t]), { svg: feat(t) })),
+      ...['ruins', 'reef', 'springs', 'battlefield'].map((t) => entry(FEATURE[t][2], p(FEATURE_NOTE[t]), { svg: feat(t) })),
+      entry('Roads, trails and sea lanes', p(`After every event and every round, each town links to its 2 nearest towns by land: a road between towns of one god, a trail between towns of different gods or of none. Each port links to its 2 nearest ports by sea lane. A monster lair, a planar rift, a would-be god or an awakened evil on the way cuts a route until it is gone. ${list(Object.keys(CUTS).filter((k) => CUTS[k] === 'land').map((k) => EVENTS[k].name))} cut roads and trails within 2 hexes, and ${list(Object.keys(CUTS).filter((k) => CUTS[k] === 'sea').map((k) => EVENTS[k].name))} cut sea lanes, for that round and the next. ${EVENTS.gates.name} opens every cut route at once.`), { svg: swatch('route', { type: 'road' }) }),
+      entry('Provinces', p('Every town in a state holds a province of the state\'s land, named for the town and the lay of the land. Each hex joins the town that is easiest to reach, and rivers and ridges are hard to cross, so province borders tend to follow them.'), { svg: swatch('province') }),
     ] },
   ];
 }
@@ -5183,6 +5334,8 @@ function toMarkdown(g) {
   const place = (c) => `${BIOMES[c.biome].name.toLowerCase()}${c.relief !== 'lowland' ? `, ${RELIEF[c.relief].name.toLowerCase()}` : ''}${c.river ? ', on a river' : ''}`;
   const people = (id) => w.peoples.find((p) => p.id === id)?.name || 'unknown people';
   const sc = scores(g);
+  const provinces = (id) => { const n = [...new Set(w.cells.filter((c) => c.state === id && c.province).map((c) => c.province))]; return n.length > 1 ? ` Provinces: ${n.join(', ')}.` : ''; };
+  const town = (i) => w.cells[i].settlement?.name || `a lost town at ${at(i)}`;
   const L = [];
   L.push(`# The World of ${w.seed}`, '', `A Godstein setting. ${g.round} rounds of ${50} years: about ${g.round * 50} years of history. Map seed: \`${w.seed}\` (${w.w}×${w.h} hexes). Hex coordinates are (column, row).`, '');
   if (g.winner) L.push(`**Outcome:** ${g.winner.text}`, '');
@@ -5219,7 +5372,7 @@ function toMarkdown(g) {
   L.push('## Peoples and states', '');
   for (const p of w.peoples) L.push(`- **${p.name}**: ${p.god === null ? 'belong to no god' : `made by ${godName(g, p.god)}`}, first seen at ${at(p.origin)}${p.round ? ` in round ${p.round}` : ' at the dawn of the world'}.${p.traits?.length ? ` Traits: ${p.traits.map((t) => ALL_TRAITS[t]?.name).join(', ')}.` : ''}`);
   L.push('');
-  for (const s of g.states) L.push(`- **${s.name}** (state of the ${people(s.people)}): founded round ${s.founded} ${s.god === null ? 'as an independent state' : `under ${godName(g, s.god)}`}, capital at ${at(s.capital)}${s.fallen ? `; fell in round ${s.fallen}` : ''}.`);
+  for (const s of g.states) L.push(`- **${s.name}** (state of the ${people(s.people)}): founded round ${s.founded} ${s.god === null ? 'as an independent state' : `under ${godName(g, s.god)}`}, capital at ${at(s.capital)}${s.fallen ? `; fell in round ${s.fallen}` : ''}.${provinces(s.id)}`);
   L.push('');
 
   L.push('## Places', '');
@@ -5231,7 +5384,14 @@ function toMarkdown(g) {
   for (const c of w.cells.filter((x) => x.feature?.type === 'wonder' && !x.feature.hidden)) L.push(`- **The ${c.feature.name}** ${at(c.i)}: a wonder, found by ${godName(g, c.feature.foundBy)}. ${WONDER_TEXT[c.feature.name] || ''}`);
   for (const c of w.cells.filter((x) => x.feature?.type === 'power')) L.push(`- **${c.feature.name}** ${at(c.i)}: a ${LESSER_POWERS[c.feature.kind].name.toLowerCase()}, a lesser power${c.feature.patron !== null ? `, patron of ${godName(g, c.feature.patron)}` : ' with no patron'}. ${LESSER_POWERS[c.feature.kind].boon}`);
   for (const c of w.cells.filter((x) => x.feature?.type === 'ruins')) L.push(`- **Ruins${c.feature.of ? ` of ${c.feature.of}` : ''}** ${at(c.i)}: ${place(c)}.`);
+  for (const c of w.cells.filter((x) => x.feature?.type === 'springs')) L.push(`- **Hot springs** ${at(c.i)}: ${place(c)}.`);
+  for (const c of w.cells.filter((x) => x.feature?.type === 'battlefield')) L.push(`- **The ${c.feature.name}** ${at(c.i)}: a battlefield from round ${c.feature.round}.`);
   L.push('');
+  if (w.routes?.length) {
+    L.push('## Roads and sea lanes', '');
+    for (const r of w.routes) L.push(`- ${{ road: 'Road', trail: 'Trail', sea: 'Sea lane' }[r.kind]} from **${town(r.a)}** to **${town(r.b)}**, ${r.path.length - 1} hexes${r.cut ? ' (cut for now)' : ''}.`);
+    L.push('');
+  }
 
   L.push('## Artifacts and legends', '');
   for (const a of g.artifacts) L.push(`- **${a.name}**${RELIC_TYPES[a.type] ? ` (${RELIC_TYPES[a.type].name}${a.cursed ? ', cursed' : ''})` : ''}: ${a.origin}.${ARTIFACT_EFFECTS[a.effect] ? ` ${ARTIFACT_EFFECTS[a.effect].name}: ${ARTIFACT_EFFECTS[a.effect].text}` : ''} ${a.lost ? 'Lost when its home fell.' : a.hex === null ? 'Never brought into the world.' : `Now held by ${godName(g, a.god)} at ${at(a.hex)}.`}`);

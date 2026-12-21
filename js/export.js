@@ -9,6 +9,8 @@ export function toMarkdown(g) {
   const place = (c) => `${BIOMES[c.biome].name.toLowerCase()}${c.relief !== 'lowland' ? `, ${RELIEF[c.relief].name.toLowerCase()}` : ''}${c.river ? ', on a river' : ''}`;
   const people = (id) => w.peoples.find((p) => p.id === id)?.name || 'unknown people';
   const sc = scores(g);
+  const provinces = (id) => { const n = [...new Set(w.cells.filter((c) => c.state === id && c.province).map((c) => c.province))]; return n.length > 1 ? ` Provinces: ${n.join(', ')}.` : ''; };
+  const town = (i) => w.cells[i].settlement?.name || `a lost town at ${at(i)}`;
   const L = [];
   L.push(`# The World of ${w.seed}`, '', `A Godstein setting. ${g.round} rounds of ${50} years: about ${g.round * 50} years of history. Map seed: \`${w.seed}\` (${w.w}×${w.h} hexes). Hex coordinates are (column, row).`, '');
   if (g.winner) L.push(`**Outcome:** ${g.winner.text}`, '');
@@ -45,7 +47,7 @@ export function toMarkdown(g) {
   L.push('## Peoples and states', '');
   for (const p of w.peoples) L.push(`- **${p.name}**: ${p.god === null ? 'belong to no god' : `made by ${godName(g, p.god)}`}, first seen at ${at(p.origin)}${p.round ? ` in round ${p.round}` : ' at the dawn of the world'}.${p.traits?.length ? ` Traits: ${p.traits.map((t) => ALL_TRAITS[t]?.name).join(', ')}.` : ''}`);
   L.push('');
-  for (const s of g.states) L.push(`- **${s.name}** (state of the ${people(s.people)}): founded round ${s.founded} ${s.god === null ? 'as an independent state' : `under ${godName(g, s.god)}`}, capital at ${at(s.capital)}${s.fallen ? `; fell in round ${s.fallen}` : ''}.`);
+  for (const s of g.states) L.push(`- **${s.name}** (state of the ${people(s.people)}): founded round ${s.founded} ${s.god === null ? 'as an independent state' : `under ${godName(g, s.god)}`}, capital at ${at(s.capital)}${s.fallen ? `; fell in round ${s.fallen}` : ''}.${provinces(s.id)}`);
   L.push('');
 
   L.push('## Places', '');
@@ -57,7 +59,14 @@ export function toMarkdown(g) {
   for (const c of w.cells.filter((x) => x.feature?.type === 'wonder' && !x.feature.hidden)) L.push(`- **The ${c.feature.name}** ${at(c.i)}: a wonder, found by ${godName(g, c.feature.foundBy)}. ${WONDER_TEXT[c.feature.name] || ''}`);
   for (const c of w.cells.filter((x) => x.feature?.type === 'power')) L.push(`- **${c.feature.name}** ${at(c.i)}: a ${LESSER_POWERS[c.feature.kind].name.toLowerCase()}, a lesser power${c.feature.patron !== null ? `, patron of ${godName(g, c.feature.patron)}` : ' with no patron'}. ${LESSER_POWERS[c.feature.kind].boon}`);
   for (const c of w.cells.filter((x) => x.feature?.type === 'ruins')) L.push(`- **Ruins${c.feature.of ? ` of ${c.feature.of}` : ''}** ${at(c.i)}: ${place(c)}.`);
+  for (const c of w.cells.filter((x) => x.feature?.type === 'springs')) L.push(`- **Hot springs** ${at(c.i)}: ${place(c)}.`);
+  for (const c of w.cells.filter((x) => x.feature?.type === 'battlefield')) L.push(`- **The ${c.feature.name}** ${at(c.i)}: a battlefield from round ${c.feature.round}.`);
   L.push('');
+  if (w.routes?.length) {
+    L.push('## Roads and sea lanes', '');
+    for (const r of w.routes) L.push(`- ${{ road: 'Road', trail: 'Trail', sea: 'Sea lane' }[r.kind]} from **${town(r.a)}** to **${town(r.b)}**, ${r.path.length - 1} hexes${r.cut ? ' (cut for now)' : ''}.`);
+    L.push('');
+  }
 
   L.push('## Artifacts and legends', '');
   for (const a of g.artifacts) L.push(`- **${a.name}**${RELIC_TYPES[a.type] ? ` (${RELIC_TYPES[a.type].name}${a.cursed ? ', cursed' : ''})` : ''}: ${a.origin}.${ARTIFACT_EFFECTS[a.effect] ? ` ${ARTIFACT_EFFECTS[a.effect].name}: ${ARTIFACT_EFFECTS[a.effect].text}` : ''} ${a.lost ? 'Lost when its home fell.' : a.hex === null ? 'Never brought into the world.' : `Now held by ${godName(g, a.god)} at ${at(a.hex)}.`}`);
