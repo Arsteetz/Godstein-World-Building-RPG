@@ -203,7 +203,7 @@ const INTENTS = {
   fortify: (x) => ({ type: 'fortify', cands: x.own, goal: (c) => (x.targetsNear(c, 2) ? 2 : 0) - c.settlement.fort }),
   fortifyBorder: (x) => ({ type: 'fortify', cands: x.own, goal: (c) => x.targetsNear(c, 3) * 2 - c.settlement.fort }),
   fortifyEvent: (x) => ({ type: 'fortify', cands: x.own, goal: (c) => -Math.min(...dangers(x).map((d) => distance(x.w, d, c.i)), 9) - c.settlement.fort }),
-  state: (x) => ({ type: 'state', cands: x.own.filter((c) => c.settlement.state === null), goal: (c) => x.own.filter((o) => o.settlement.state === null && distance(x.w, o.i, c.i) <= 3).length }),
+  state: (x) => ({ type: 'state', cands: x.own.filter((c) => c.settlement.state === null), goal: (c) => (G.trait(x.g, x.pid, 'delvers') ? G.stateMembers(x.g, c.i, x.pid).length : x.own.filter((o) => o.settlement.state === null && distance(x.w, o.i, c.i) <= 3).length) }),
   // Safe towns first, but only where some effect would do something there.
   artifact: (x) => ({ type: 'artifact', cands: x.own, goal: (c) => (pickEffect(x, c) ? 10 + G.defense(x.g, c.i) : 0), min: 1,
     detail: (c) => { const e = pickEffect(x, c); const [type, nm] = relicFor(x.p, x.rng); return `${e}|${nm}|${type}`; } }),
@@ -243,6 +243,7 @@ const INTENTS = {
     return attack(x, worst && worst[1] >= 2 ? x.of([+worst[0]]) : []);
   },
   attackCoast: (x) => attack(x, x.targets.filter((c) => nearWater(x.w, c))),
+  raidCoast: (x) => attack(x, x.targets.filter((c) => c.settlement.god !== null && G.coastal(x.w, c)), (c) => -G.defense(x.g, c.i)),
   attackArtifact: (x) => attack(x, x.targets.filter((c) => x.g.artifacts.some((a) => a.hex === c.i))),
   stampCult: (x) => ({ type: 'cult', cands: x.own.filter((c) => c.settlement.cult), goal: (c) => (c.settlement.state !== null ? 2 : 1) }),
   callCult: (x) => ({ type: 'cult', cands: x.w.cells.filter((c) => c.settlement?.cult?.god === x.pid), goal: () => 1 }),
@@ -286,7 +287,7 @@ function settleIntent(x, extra) {
   return {
     type: 'settle',
     cands: x.w.cells.filter((c) => isLand(c) && !c.settlement && c.relief !== 'mountains' && !mine.has(c.i) && !doomed(c)),
-    goal: (c) => extra(c) + (x.own.length && x.dist(c.i) >= 2 ? 1 : 0) - (nearFoe(c) ? 2 : 0) - (G.actionCost(x.g, x.pid, 'settle', c.i) - 1) * 2,
+    goal: (c) => extra(c) + (G.trait(x.g, x.pid, 'wildfolk') && ['forest', 'taiga', 'jungle', 'swamp'].includes(c.biome) ? 2 : 0) + (x.own.length && x.dist(c.i) >= 2 ? 1 : 0) - (nearFoe(c) ? 2 : 0) - (G.actionCost(x.g, x.pid, 'settle', c.i) - 1) * 2,
   };
 }
 
@@ -301,7 +302,7 @@ function dangers(x) {
 const isThrone = (x, c) => c.feature?.type === 'throne' && (!c.feature.hidden || x.p.known.includes(c.i));
 
 // Effects that work once per god however many it holds, so a second copy is wasted.
-const ONCE_EFFECTS = ['hourglass', 'compass', 'dice', 'lawcode', 'orb', 'scales', 'sunblade', 'heartwood'];
+const ONCE_EFFECTS = ['hourglass', 'compass', 'dice', 'lawcode', 'orb', 'sunblade', 'heartwood'];
 
 // How much an artifact effect would do in this town; 0 means it would be wasted there.
 function effectUse(x, e, c) {
@@ -317,6 +318,7 @@ function effectUse(x, e, c) {
     case 'horn': return ring(3, (y) => foe(y) && G.coastal(x.w, y));
     case 'crystal': return ring(2, foe);
     case 'bonebanner': return ring(3, (y) => y.feature?.type === 'ruins' && !y.settlement);
+    case 'scales': return Math.min(3, G.routesAt(x.w, c.i));
     case 'planarkey': return ring(3, (y) => y.feature?.type === 'rift');
     case 'harvest': case 'seed': return ring(1, (y) => isLand(y) && !y.settlement && !y.people) ? 1 : 0;
     default: return 1;
@@ -431,6 +433,10 @@ export function planTurn(g, pid) {
   // A god with towns outside any state unites them: its first state, or another once it has 6 or more towns.
   const unstated = x.own.filter((c) => c.settlement.state === null).length;
   if (unstated >= 2 && (x.own.length >= 6 || !g.states.some((st) => st.god === pid && st.fallen === null))) tryIntent(x, 'state');
+  // Stormriders gain Divine Power from one coastal raid a round, win or lose.
+  if (G.trait(g, pid, 'stormriders') && !g.unclaimed.includes('War') && rng.die(2) === 1) tryIntent(x, 'raidCoast');
+  // Dragonblooded peoples breathe fire for 1 action, so their god does it far more often.
+  if (G.trait(g, pid, 'dragonblooded') && rng.die(2) === 1) tryIntent(x, 'power', 'Draconic');
   const lead = leader(g);
   if (tryIntent(x, 'breakApotheosis')) tryIntent(x, 'breakApotheosis');
   if (lead !== null && lead !== pid && tryIntent(x, 'attackLeader') && g.claims?.length) tryIntent(x, 'attackLeader');

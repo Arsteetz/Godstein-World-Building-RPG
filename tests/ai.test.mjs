@@ -84,7 +84,7 @@ test('pact keepers never attack a pact partner; anti-runaway targets the leader'
 });
 
 test('AI gods make artifacts that do something and unite a second state', () => {
-  const ONCE = ['hourglass', 'compass', 'dice', 'lawcode', 'orb', 'scales', 'sunblade', 'heartwood'];
+  const ONCE = ['hourglass', 'compass', 'dice', 'lawcode', 'orb', 'sunblade', 'heartwood'];
   let made = 0, second = 0;
   for (const seed of ['art-1', 'art-2', 'art-3']) {
     const run = SIM.startGame({ gods: 6, rounds: 16, seed });
