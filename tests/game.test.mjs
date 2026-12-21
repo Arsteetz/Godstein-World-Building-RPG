@@ -84,7 +84,7 @@ test('attacks can conquer a settlement', () => {
     g.orders = { 0: [{ type: 'attack', hex, detail: '', cost: 1 }, { type: 'attack', hex, detail: '', cost: 1 }, { type: 'attack', hex, detail: '', cost: 1 }] };
     g.clashes = [];
     G.resolveRound(g);
-    won = w.cells[hex].settlement?.god === 0;
+    won = /conquers .*'s Target/.test(g.lastResults.join('\n')); // an unclaimed domain may raze it right after
   }
   assert.ok(won, 'a triple attack on an open settlement wins within 20 tries');
 });
