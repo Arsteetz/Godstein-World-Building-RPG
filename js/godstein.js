@@ -814,9 +814,47 @@ const AI_EPITHETS = ['the Unseen', 'the Old', 'of the Long Road', 'the Bright-Ey
 
 return { DOMAINS, DOMAIN_INFO, NATURAL_DOMAINS, UNCLAIMED_EFFECTS, DOMAIN_POWERS, PEOPLE_TRAITS, PEOPLE_TRAIT_COUNT, RACE_TRAITS, ALL_TRAITS, raceTrait, RACES, ARTIFACT_EFFECTS, RELIC_TYPES, relicType, CURSE_TEXT, CURSE_CHANCE, PRAYER, PRAYERS, POWER_FAVOR, POWER_DEMANDS, LESSER_POWERS, VICTORIES, choicesFor, ALIGNMENTS, GOD_COLORS, BIOMES, RELIEF, WONDERS, WONDER_BASE, AMBITION_POWER, AMBITIONS, WONDER_TEXT, WONDER_LORE, ANCIENT_ARTIFACTS, ANCIENT_EVILS, ACTIONS, MAX_DOMAINS, LEGEND_ROUNDS, LEGEND_KINDS, LEGEND_NAMES, BUILDINGS, MAX_BUILDINGS, maxBuildings, DEVOTION, MORTAL_DEEDS, SETTLE_GAP, DEEDS, CULT_ROUNDS, PEACEFUL, EVENTS, EVENT_DECKS, AI_STRATEGY, FRIENDLY_PAIRS, RIVAL_PAIRS, PACT_KEEPERS, PACT_BREAKERS, AI_GOD_NAMES, AI_EPITHETS };
 })();
+M.names = (() => {
+// Naming styles, one per culture. A people names the land nearest its homeland in its own style.
+// To give a culture its own names: add a style here and set that people's `culture` to the style's key.
+const NAME_STYLES = {
+  northern: { start: ['Skar', 'Hal', 'Vin', 'Brek', 'Ulf', 'Grim', 'Fros', 'Kolv', 'Rau', 'Sten', 'Yr', 'Ask', 'Hel', 'Var', 'Tjor', 'Eik'],
+    mid: ['a', 'e', 'i', 'o'], end: ['heim', 'vald', 'mark', 'fjall', 'rik', 'dal', 'borg', 'strand', 'vik', 'holm', 'gard', 'sund'] },
+  southern: { start: ['Am', 'Tes', 'Lyr', 'Cal', 'Sor', 'Mel', 'Ner', 'Ost', 'Pal', 'Ver', 'Cor', 'Bas', 'Ser', 'Thal', 'Az', 'Lev'],
+    mid: ['a', 'i', 'e', 'o', 'ar', 'en'], end: ['ia', 'os', 'ara', 'ene', 'ion', 'ica', 'essa', 'era', 'um', 'eus', 'ora', 'ano'] },
+  elvish: { start: ['Ael', 'Sil', 'Ith', 'Lor', 'Cael', 'Ny', 'Eir', 'Tha', 'Fen', 'Mir', 'El', 'Quel'],
+    mid: ['a', 'e', 'i', 'ae', 'ia', 'ith'], end: ['andor', 'iel', 'wen', 'thas', 'orien', 'eth', 'alin', 'irith', 'aris', 'ion', 'ella', 'ador'] },
+  dwarvish: { start: ['Kaz', 'Dur', 'Bar', 'Grun', 'Tor', 'Bal', 'Dvar', 'Kor', 'Brom', 'Thrak', 'Hurn', 'Bof'],
+    mid: ['a', 'u', 'o', 'ag', 'im'], end: ['dun', 'grim', 'hold', 'bar', 'zek', 'rak', 'dum', 'gol', 'mund', 'thrum', 'drak', 'hun'] },
+  orcish: { start: ['Gor', 'Ugr', 'Krag', 'Mog', 'Zar', 'Grak', 'Rukh', 'Snag', 'Thul', 'Vor', 'Ghaz', 'Lug'],
+    mid: ['a', 'u', 'o', 'ug', 'ash'], end: ['nak', 'gash', 'mok', 'ruk', 'dush', 'gul', 'zog', 'thak', 'bur', 'grim', 'lok', 'mash'] },
+};
+const RACE_STYLE = { Elves: 'elvish', Drow: 'elvish', 'Shadar-kai': 'elvish', Dwarves: 'dwarvish', Gnomes: 'dwarvish', Goliaths: 'dwarvish', Orcs: 'orcish', Goblins: 'orcish', Gnolls: 'orcish' };
+
+const styleOf = (people) => (NAME_STYLES[people?.culture] ? people.culture : RACE_STYLE[people?.race] || 'northern');
+
+// How each kind of place wears its name; {} is the generated word.
+const FORMS = { continent: ['{}'], isle: ['{} Isle', 'Isle of {}'], sea: ['the {} Sea', 'the Sea of {}'], ocean: ['the {} Ocean'],
+  range: ['the {} Mountains', 'the {} Peaks', 'the {} Range'], lake: ['Lake {}'], river: ['the {} River', 'the River {}'] };
+
+// A fresh name in a style; `taken` keeps names unique across one world.
+function makeName(rng, style, kind, taken) {
+  const s = NAME_STYLES[style] || NAME_STYLES.northern;
+  let word;
+  for (let t = 0; t < 12; t++) {
+    word = rng.pick(s.start) + (rng.next() < 0.35 ? rng.pick(s.mid) : '') + rng.pick(s.end);
+    if (!taken.has(word)) break;
+  }
+  taken.add(word);
+  return rng.pick(FORMS[kind]).replace('{}', word);
+}
+
+return { NAME_STYLES, styleOf, makeName };
+})();
 M.world = (() => {
 // Seeded hex world generation. Pointy-top hexes in "odd-r" offset layout: odd rows shift right half a hex.
 const { makeRng, hashString } = M.rng;
+const { makeName, styleOf } = M.names;
 const { WONDERS, WONDER_BASE, LESSER_POWERS, ANCIENT_ARTIFACTS, ANCIENT_EVILS } = M.data;
 
 // shortcut: map size per player count is a guess (PD open question), tune after playtests.
@@ -1090,18 +1128,74 @@ function generateWorld(seed, players, held = []) {
   }
 
   // Starting state: only humans, a northern and a southern population (3 tribe hexes each).
-  const seedPeople = (id, name, rows) => {
+  const seedPeople = (id, name, rows, culture) => {
     const start = free((c) => isLand(c) && rows(c.r) && c.relief !== 'mountains')[0] || free(isLand)[0];
-    world.peoples.push({ id, name, race: 'Human', god: null, origin: start.i, round: 0 });
+    world.peoples.push({ id, name, race: 'Human', culture, god: null, origin: start.i, round: 0 });
     start.people = id;
     neighbors(world, start.i).map((n) => cells[n]).filter((n) => isLand(n) && !n.people).slice(0, 2).forEach((n) => { n.people = id; });
   };
-  seedPeople('humans-north', 'Northern Humans', (r) => r < h / 3);
-  seedPeople('humans-south', 'Southern Humans', (r) => r >= (2 * h) / 3);
+  seedPeople('humans-north', 'Northern Humans', (r) => r < h / 3, 'northern');
+  seedPeople('humans-south', 'Southern Humans', (r) => r >= (2 * h) / 3, 'southern');
+  nameGeography(world);
 
   for (const cell of cells) { delete cell._x; delete cell._y; delete cell._ny; cell.elev = +cell.elev.toFixed(4); }
   return world;
 }
+
+// Names continents, isles, seas, the open ocean, mountain ranges, lakes and rivers: world.regions = [{ kind, name, hexes, at }].
+// Each place is named in the style of the people whose homeland is nearest (names.js), so cultures can restyle it.
+// Its own rng, so naming never shifts the rest of the world.
+// shortcut: names are fixed at generation; land an event raises or drowns keeps its old region, rename on reshape if it jars.
+function nameGeography(world) {
+  const rng = makeRng(hashString(`${world.seed}:names`)), taken = new Set(), cells = world.cells;
+  const nearest = (i) => world.peoples.reduce((a, b) => (distance(world, i, b.origin) < distance(world, i, a.origin) ? b : a), world.peoples[0]);
+  const groups = (test) => {
+    const seen = new Set(), out = [];
+    for (const c of cells) {
+      if (seen.has(c.i) || !test(c)) continue;
+      const g = [c.i];
+      seen.add(c.i);
+      for (let k = 0; k < g.length; k++) for (const n of neighbors(world, g[k])) if (!seen.has(n) && test(cells[n])) { seen.add(n); g.push(n); }
+      out.push(g);
+    }
+    return out;
+  };
+  const xy = (i) => [cells[i].c + 0.5 * (cells[i].r & 1), cells[i].r * 0.866];
+  // The hex nearest the middle of a group, so its label sits on it.
+  const middle = (g) => {
+    const m = g.map(xy).reduce(([a, b], [x, y]) => [a + x / g.length, b + y / g.length], [0, 0]);
+    return g.reduce((best, i) => (Math.hypot(xy(i)[0] - m[0], xy(i)[1] - m[1]) < Math.hypot(xy(best)[0] - m[0], xy(best)[1] - m[1]) ? i : best));
+  };
+  const regions = (world.regions = []);
+  const add = (kind, hexes, at = middle(hexes)) => regions.push({ kind, name: makeName(rng, styleOf(nearest(at)), kind, taken), hexes, at });
+
+  const lands = groups(isLand).filter((g) => g.length >= 3).sort((a, b) => b.length - a.length);
+  const continents = lands.filter((g) => g.length >= 15);
+  for (const g of lands) add(g.length >= 15 ? 'continent' : 'isle', g);
+  // Each continent's coastal waters, out to 3 hexes, are its sea; water farther out is the open ocean.
+  const near = new Map(), queue = [];
+  continents.forEach((g, k) => g.forEach((i) => { near.set(i, [k, 0]); queue.push(i); }));
+  for (let q = 0; q < queue.length; q++) {
+    const [k, d] = near.get(queue[q]);
+    if (d < 3) for (const n of neighbors(world, queue[q])) if (cells[n].water === 'ocean' && !near.has(n)) { near.set(n, [k, d + 1]); queue.push(n); }
+  }
+  continents.forEach((_, k) => {
+    const sea = cells.filter((c) => c.water === 'ocean' && near.get(c.i)?.[0] === k).map((c) => c.i);
+    if (sea.length) add('sea', sea);
+  });
+  const open = cells.filter((c) => c.water === 'ocean' && !near.has(c.i)).map((c) => c.i);
+  if (open.length) add('ocean', open);
+  for (const g of groups((c) => isLand(c) && c.relief === 'mountains')) if (g.length >= 3) add('range', g);
+  for (const g of groups((c) => c.water === 'lake')) if (g.length >= 2) add('lake', g);
+  // A river is every river hex that drains to the same mouth.
+  const mouth = (i) => { for (let s = 0; s < 300 && cells[i].down !== null && cells[cells[i].down].river; s++) i = cells[i].down; return i; };
+  const rivers = new Map();
+  for (const c of cells) if (c.river && isLand(c)) { const m = mouth(c.i); rivers.set(m, [...(rivers.get(m) || []), c.i]); }
+  for (const g of rivers.values()) if (g.length >= 3) add('river', g);
+}
+
+// The names of every region a hex lies in, biggest first: e.g. ['Skarvald', 'the Grimdal Mountains'].
+const placeNames = (world, i) => (world.regions || []).filter((r) => r.hexes.includes(i)).map((r) => r.name);
 
 function biomeFor(t, m, twilight) {
   const swampAt = twilight ? 0.72 : 0.8;
@@ -1116,7 +1210,7 @@ function hexLabel(world, i) {
   return `(${c.c + 1}, ${c.r + 1})`;
 }
 
-return { mapSize, neighbors, distance, isLand, generateWorld, hexLabel };
+return { mapSize, neighbors, distance, isLand, generateWorld, nameGeography, placeNames, hexLabel };
 })();
 M.game = (() => {
 // Game rules: setup, orders, simultaneous resolution, events and scoring. No DOM here.
@@ -4606,7 +4700,7 @@ M.map = (() => {
 // Visual layers, bottom to top: biome fill → state territory wash → rivers and ley lines → state borders → relief texture → markers.
 // Every marker is drawn by one function (MARK) so the map, the map key and the hex card all show the same symbol.
 const { BIOMES, RELIEF, ARTIFACT_EFFECTS, ALL_TRAITS, WONDER_TEXT, BUILDINGS, CULT_ROUNDS, LESSER_POWERS, POWER_DEMANDS } = M.data;
-const { hexLabel, neighbors } = M.world;
+const { hexLabel, neighbors, placeNames } = M.world;
 
 const S = 10, HW = Math.sqrt(3) * S;
 const INK = '#2b1d0e', PAPER = '#f5ecd7', NOGOD = '#a39a8a';
@@ -4686,10 +4780,20 @@ function renderMap(world, opts = {}) {
     if (marked.has(c.i)) marks.push(`<polygon points="${poly(p, 0.92)}" fill="none" stroke="#8b2e1f" stroke-width="1.5" stroke-dasharray="2 1.5" />`);
   }
   // Black halo under each ring so one of the two colours reaches 3:1 on every biome.
+  // Place names over everything but the rings; big regions centred on their hex, small ones under its markers.
+  const esc = (t) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;');
+  // A small label that would crowd one already placed is left to the hex card.
+  const placed = [];
+  const labels = (world.regions || []).map((g) => {
+    const [x, y] = center(world.cells[g.at]), big = ['continent', 'sea', 'ocean'].includes(g.kind), ly = big ? y + 3 : y + 8.5;
+    if (!big && placed.some(([px, py]) => Math.abs(px - x) < 40 && Math.abs(py - ly) < 9)) return '';
+    placed.push([x, ly]);
+    return `<text class="nm ${g.kind}" x="${x}" y="${ly}">${esc(g.name)}</text>`;
+  });
   const ring = (i, cls) => { if (i === null || i === undefined) return ''; const pts = poly(center(world.cells[i]), 1); return `<polygon class="halo" points="${pts}" /><polygon class="${cls}" points="${pts}" />`; };
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${vw.toFixed(1)} ${vh.toFixed(1)}" class="map" aria-hidden="true">
 <style>${MAP_CSS}</style>
-<g>${base.join('')}</g><g class="wash">${wash.join('')}</g><g>${lines.join('')}</g><g class="borders">${borders.join('')}</g><g>${relief.join('')}</g><g class="shade">${shade.join('')}</g><g>${marks.join('')}</g><g>${tops.join('')}</g>
+<g>${base.join('')}</g><g class="wash">${wash.join('')}</g><g>${lines.join('')}</g><g class="borders">${borders.join('')}</g><g>${relief.join('')}</g><g class="shade">${shade.join('')}</g><g>${marks.join('')}</g><g>${tops.join('')}</g><g>${labels.join('')}</g>
 ${ring(event, 'evt')}${ring(cursor, 'cur')}${ring(selected, 'sel')}
 </svg>`;
 }
@@ -4700,6 +4804,10 @@ const MAP_CSS = `.map polygon[data-i]{stroke:rgba(60,40,20,.22);stroke-width:.5}
 .map .ley{stroke:#7d4ab0;stroke-width:.9;stroke-dasharray:1.2 1.6;stroke-linecap:round;opacity:.85}
 .map .wash{opacity:.32}.map .borders path{stroke-width:1.4;stroke-linecap:round;fill:none}
 .map .sel{fill:none;stroke:#fff;stroke-width:2}.map .cur{fill:none;stroke:#fff;stroke-width:1.2;stroke-dasharray:2 2}.map .evt{fill:none;stroke:#a3261b;stroke-width:1.6}
+.map .nm{text-anchor:middle;font-family:Georgia,serif;font-style:italic;paint-order:stroke;stroke:rgba(245,236,215,.8);stroke-width:1.4px;stroke-linejoin:round}
+.map .nm.continent{font-size:10px;font-style:normal;letter-spacing:2px;text-transform:uppercase;fill:#2b1d0e;opacity:.6}
+.map .nm.isle,.map .nm.range{font-size:4.6px;fill:#3b2a14}.map .nm.sea,.map .nm.ocean{font-size:7px;fill:#1d4466;stroke:rgba(220,235,245,.6);letter-spacing:1px}
+.map .nm.lake,.map .nm.river{font-size:4.2px;fill:#1d4466}
 .map .halo{fill:none;stroke:#000;stroke-width:3.2}.map .shade{fill:#1b1208;opacity:.45}
 .map g+g *,.map .halo,.map .sel,.map .cur,.map .evt{pointer-events:none}`;
 
@@ -4778,7 +4886,8 @@ function hexFacts(world, i, { players = [], states = [], artifacts = [], legends
   for (const b of s?.buildings || []) rows.push({ svg: swatch('building', { type: b }), head: BUILDINGS[b].name, text: BUILDINGS[b].text });
   if (s?.cult) rows.push({ svg: swatch('cult', { color: col(s.cult.god) }), head: `Cult of ${s.cult.name}`, text: `Took root in round ${s.cult.round}. It rises at the end of round ${s.cult.round + CULT_ROUNDS} unless ${god(s.god)} answers it${s.cult.god !== null ? `, or ${god(s.cult.god)} may call it to rise sooner` : ''}.` });
   for (const l of legends.filter((x) => x.alive && x.hex === i)) rows.push({ svg: swatch('legend', { color: col(l.god) }), head: `The ${l.kind} ${l.name}`, text: `A legend of ${god(l.god)}'s people${l.unbidden ? ' who rose unbidden' : ''}, until round ${l.dies}.` });
-  return { title: s ? s.name : b.name, sub: `Hex ${hexLabel(world, i)} · ${terrain}`, note: b.note || '', biome: swatch('biome', { color: b.color }), rows };
+  const where = placeNames(world, i).join(', ');
+  return { title: s ? s.name : b.name, sub: `Hex ${hexLabel(world, i)} · ${terrain}${where ? ` · ${where}` : ''}`, note: b.note || '', biome: swatch('biome', { color: b.color }), rows };
 }
 
 const traitText = (world, id) => {

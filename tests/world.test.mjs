@@ -55,3 +55,19 @@ test('worlds are Earth-like: several continents, mountain ranges, lakes and long
     assert.ok(w.cells.filter((c) => c.river).length >= land.length / 12, `seed ${s}: rivers`);
   }
 });
+
+test('worlds name their continents, seas, ranges, lakes and rivers, each in its nearest people\'s style', () => {
+  for (const seed of ['ash-oak-1', 'tide-moon-7', 'iron-vale-42']) {
+    const w = generateWorld(seed, 4);
+    const kinds = new Set(w.regions.map((r) => r.kind));
+    for (const k of ['continent', 'sea', 'range', 'river']) assert.ok(kinds.has(k), `${seed} has a named ${k}`);
+    const names = w.regions.map((r) => r.name);
+    assert.equal(new Set(names).size, names.length, 'names are unique');
+    for (const r of w.regions) {
+      assert.ok(r.hexes.includes(r.at), 'label sits on its own region');
+      const ok = { continent: isLand, isle: isLand, range: (c) => c.relief === 'mountains', river: (c) => c.river, lake: (c) => c.water === 'lake', sea: (c) => c.water === 'ocean', ocean: (c) => c.water === 'ocean' }[r.kind];
+      assert.ok(r.hexes.every((i) => ok(w.cells[i])), `${r.name} covers only ${r.kind} hexes`);
+    }
+    assert.deepEqual(generateWorld(seed, 4).regions, w.regions, 'same seed, same names');
+  }
+});
