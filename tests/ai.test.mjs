@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import * as G from '../js/game.js';
 import * as AI from '../js/ai.js';
 import * as SIM from '../js/sim.js';
-import { DOMAINS, DOMAIN_TITLES } from '../js/data.js';
+import { ACTIONS, DOMAINS, DOMAIN_TITLES } from '../js/data.js';
 
 function soloGame(ais, seed) {
   const g = G.newGame({ names: ['Me'], ais, rounds: 8, skipTimers: true, seed });
@@ -121,4 +121,11 @@ test('an AI god\'s title comes from its thrones after the swap, and a claimed th
     thirds.push(...g.players.filter((p) => p.domains.length === 3));
   }
   assert.ok(thirds.length, 'some god claimed a third throne');
+});
+
+test('AI gods use the actions of their domains, not only the common ones', () => {
+  const { orders } = SIM.runGame({ gods: 4, rounds: 6, seed: 'domain-actions' });
+  const sum = (keys) => keys.reduce((t, k) => t + orders[k], 0);
+  const share = sum(Object.keys(orders).filter((k) => ACTIONS[k].domain)) / sum(Object.keys(orders));
+  assert.ok(share >= 0.1, `domain actions are ${(100 * share).toFixed(1)}% of orders`);
 });

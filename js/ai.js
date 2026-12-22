@@ -244,7 +244,7 @@ const INTENTS = {
   settleFar: (x) => settleIntent(x, (c) => Math.min(6, x.dist(c.i))),
   settleStar: (x) => settleIntent(x, (c) => (c.feature?.star ? 6 : neighbors(x.w, c.i).some((n) => x.w.cells[n].feature?.type === 'rift') ? 3 : 0)),
   settleHigh: (x) => settleIntent(x, (c) => (c.relief !== 'lowland' ? 3 : 0)),
-  settleCold: (x) => settleIntent(x, (c) => (['tundra', 'taiga'].includes(c.biome) ? 3 : 0)),
+  settleCold: (x) => settleIntent(x, (c) => (['tundra', 'taiga', 'ice'].includes(c.biome) ? 3 : 0)),
   settleNew: (x) => { const have = new Set(x.own.map((c) => c.biome)); return settleIntent(x, (c) => (have.has(c.biome) ? 0 : 5)); },
   settleAlone: (x) => settleIntent(x, (c) => (x.w.cells.some((y) => y.settlement && y.settlement.god !== null && y.settlement.god !== x.pid && distance(x.w, y.i, c.i) <= 3) ? 0 : 5)),
   settlePower: (x) => settleToward(x, G.powers(x.g), 3),
@@ -446,7 +446,7 @@ const POWER_GOAL = {
   dragonfire: (x, c) => (c.settlement.god === null ? 0 : Math.max(1, c.settlement.fort)),
   upthrust: (x, c) => (c.relief === 'mountains' || !c.settlement ? 0 : c.settlement.god === x.pid ? 2 : c.settlement.fort > 0 ? 1 : 0),
   wildfire: (x, c) => { const area = [c, ...neighbors(x.w, c.i).map((n) => x.w.cells[n])]; return area.filter((y) => y.settlement && y.settlement.god !== x.pid && y.settlement.fort > 0).length + Math.floor(area.filter((y) => ['forest', 'taiga', 'jungle'].includes(y.biome)).length / 2); },
-  glacier: (x, c) => [c, ...neighbors(x.w, c.i).map((n) => x.w.cells[n])].reduce((t, y) => t + (y.settlement?.god === x.pid && !['tundra', 'taiga', 'volcanic'].includes(y.biome) ? 2 : y.settlement && y.settlement.fort > 0 && y.settlement.god !== x.pid ? 1 : 0), 0),
+  glacier: (x, c) => [c, ...neighbors(x.w, c.i).map((n) => x.w.cells[n])].reduce((t, y) => t + (y.settlement?.god === x.pid && !['tundra', 'taiga', 'ice', 'volcanic'].includes(y.biome) ? 2 : y.settlement && y.settlement.fort > 0 && y.settlement.god !== x.pid ? 1 : 0), 0),
   inter: (x, c) => (c.feature?.type === 'ruins' ? 3 : 1),
   madden: (x, c) => (G.fullMoon(x.g) ? 3 : c.settlement.fort > 0 ? 1 : 0),
   dream: (x, c) => [c, ...neighbors(x.w, c.i).map((n) => x.w.cells[n])].filter((y) => !y.settlement && y.people && x.w.peoples.find((q) => q.id === y.people)?.god === c.settlement.god).length,
@@ -495,7 +495,9 @@ export function planTurn(g, pid) {
   // A Time god saves an action in the early and middle eras, then spends its savings.
   const spend = p.domains[0] === 'Time' && G.era(g) !== 'late' ? max - 1 : max;
   const room = p.domains.length < MAX_DOMAINS;
-  // Until its secret Tarot card is fulfilled, an AI god gives its first order every round to the card, and its first two in the late era.
+  // Its first order each round is the action of one of its domains, each in turn, if any is worth doing.
+  if (x.own.length) tryIntent(x, 'power', p.domains[g.round % p.domains.length]);
+  // Until its secret Tarot card is fulfilled, an AI god gives its next order every round to the card, and its next two in the late era.
   // A godly child looks for its throne before anything else, ranging far until it senses one.
   if (p.child) tryIntent(x, 'claimThrone') || tryIntent(x, 'seekThrone') || tryIntent(x, 'settleFar');
   const card = G.tarot(g, pid);
