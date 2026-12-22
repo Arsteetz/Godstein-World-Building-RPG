@@ -709,7 +709,7 @@ export const DEEDS = {
   purge: { family: 'Faith', bad: true, name: 'Counter-Intel Purge', text: 'A hunt for spies turns on its own: −1 Devotion, but every cult in its towns is rooted out.', domains: ['Order', 'Darkness', 'Psychic'], traits: [] },
 };
 
-// The Lesser powers bot (a trial, off unless a game is started with it): one bot plays every lesser power in turn, one free move each at the end of a round.
+// The Lesser powers bot: one bot plays every lesser power in turn, one free move each at the end of a round.
 // rethink: rounds a goal lasts. need: the might that lifts a power to the edge of godhood; it takes a throne a round later unless a god pulls it back under.
 // flock: towns within `near` hexes that make a round of worship worth 1 more. reach: how far it looks for a god to have a child with. child and risen: might from
 // a demigod born to it, and more when that demigod becomes a god. strike and bind: might a god's failed attack, or a court by its patron, takes from it. ward: the most it adds to its defense.

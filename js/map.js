@@ -4,7 +4,7 @@
 import { BIOMES, RELIEF, ARTIFACT_EFFECTS, ALL_TRAITS, WONDER_TEXT, BUILDINGS, CULT_ROUNDS, SCHISM, LESSER_POWERS, POWER_DEMANDS, QUESTS, POWER_WILL, POWER_GOALS } from './data.js';
 import { hexLabel, neighbors, placeNames } from './world.js';
 
-// How near a lesser power is to godhood and what it wants now, in games with the Lesser powers bot.
+// How near a lesser power is to godhood and what it wants now.
 export const willText = (f) => `Might ${f.might || 0} of ${POWER_WILL.need} toward godhood.${(f.might || 0) >= POWER_WILL.need ? ' It takes a throne as soon as it can: strike it, or court it as its patron, to pull it back.' : f.goal ? ` It wants to ${POWER_GOALS[f.goal.kind].wants}.` : ''}`;
 
 const S = 10, HW = Math.sqrt(3) * S;

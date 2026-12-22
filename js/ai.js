@@ -534,8 +534,8 @@ export function planTurn(g, pid) {
   tryIntent(x, 'stampCult');
   // Two times in three, it answers its peoples' prayer.
   if (rng.die(3) > 1) tryIntent(x, 'prayer');
-  // Peace, Spirit and Order gods court lesser powers every round; the rest now and then.
-  if (p.domains.some((d) => ['Peace', 'Spirit', 'Order'].includes(d)) || rng.die(3) === 1) tryIntent(x, 'court');
+  // Peace, Spirit and Order gods court lesser powers every round, as does a god that one with no patron favours, to bind it to its service; the rest now and then.
+  if (p.domains.some((d) => ['Peace', 'Spirit', 'Order'].includes(d)) || G.willful(g).some((c) => c.feature.patron === null && c.feature.favor[pid] > 0) || rng.die(3) === 1) tryIntent(x, 'court');
   if (rng.die(2) === 1) tryIntent(x, 'callCult');
   if (g.round >= 2 && rng.die(4) === 1) tryIntent(x, 'inspire');
   if (g.round >= 2 && x.own.length >= 2 && !g.legends.some((l) => l.alive && l.god === pid && !l.unbidden) && rng.die(6) <= 2) tryIntent(x, 'legend');

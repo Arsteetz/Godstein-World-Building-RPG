@@ -37,12 +37,12 @@ const newPlayer = (id, name, ai) => ({ id, name, color: GOD_COLORS[id], letter: 
   lore: '', chosen: null, raceTraits: [], secrets: [], known: [], favor: 0, tally: {}, ambitions: {}, banked: 0, devotion: DEVOTION.start, swap: null, ai });
 
 // ais: number of AI gods added after the human players (solo mode, PD section 8).
-export function newGame({ names, ais = 0, rounds = 8, diplomacyMin = 5, planningMin = 3, skipTimers = false, seed, powersBot = false }) {
+export function newGame({ names, ais = 0, rounds = 8, diplomacyMin = 5, planningMin = 3, skipTimers = false, seed }) {
   if (names.length + ais < 1 || names.length + ais > 10) throw new Error('Godstein needs 1 to 10 gods.');
   names = [...names, ...Array(ais).fill('AI')];
   const g = {
     version: 1, rng: hashString(seed || String(Date.now())), stage: 'draft', draftIndex: 0,
-    rounds, diplomacyMin, planningMin, skipTimers, solo: ais > 0, powersBot, pacts: [], pantheons: [], grudges: [], round: 0, phase: null, event: null, omen: null,
+    rounds, diplomacyMin, planningMin, skipTimers, solo: ais > 0, pacts: [], pantheons: [], grudges: [], round: 0, phase: null, event: null, omen: null,
     players: names.map((name, id) => newPlayer(id, name, id >= names.length - ais)),
     pool: [], unclaimed: [], world: null, mapSeeds: [], orders: {}, planIndex: 0, clashes: [], log: [], artifacts: [], states: [], legends: [], evilsDefeated: [],
   };
@@ -64,7 +64,6 @@ export function migrate(g) {
     p.color = TWIN_COLORS[p.twin] || GOD_COLORS[p.id]; p.letter = String(g.players[p.twin]?.letter || p.letter || p.id + 1).slice(0, 1); // a twin shares its original's letter
   }
   g.pool ||= []; g.pantheons ||= [];
-  if (g.mortals) { g.powersBot = true; delete g.mortals; } // the bot used to play the states
   for (const a of g.artifacts || []) a.type ||= relicType(a.name);
   if (g.stage === 'draft' && g.players.every((p) => p.domains.length === 2 && p.godName)) g.stage = 'maps';
   return g;
@@ -694,8 +693,8 @@ export const resolveRound = playing((g) => {
     else resolveAttack(g, a, out, rng);
   }
   for (const [hex, list] of beasts) fightBeast(g, hex, list, out, rng);
+  powersBot(g, out, rng); // before endOfRound, so an offer counts before neglect turns a power wrathful
   endOfRound(g, out, rng);
-  powersBot(g, out, rng);
   heroesQuest(g, out, rng);
   childrenSeek(g, out, rng);
   stakeClaims(g, out);
@@ -2595,10 +2594,10 @@ function march(g, pid, from, prey, strength, why, out, rng) {
   return true;
 }
 
-// ---------- The Lesser powers bot (trial): every lesser power has a will of its own ----------
+// ---------- The Lesser powers bot: every lesser power has a will of its own ----------
 
 // The powers it plays. Demigods walk their own road to godhood (heroesQuest).
-export const willful = (g) => (g.powersBot ? powers(g).filter((c) => c.feature.kind !== 'demigod') : []);
+export const willful = (g) => powers(g).filter((c) => c.feature.kind !== 'demigod');
 export const atBrink = (c) => (c.feature.might || 0) >= POWER_WILL.need;
 
 // What a power could do for each goal: whether it can gather worship or ward itself, and the gods it could offer a child, nearest first.
@@ -2633,8 +2632,9 @@ function powersBot(g, out, rng) {
       log(g, `${f.name} draws worshippers of its own (might ${f.might} of ${POWER_WILL.need}).`, 'power');
     } else if (kind === 'child') {
       const p = moves.child[0];
+      const calm = f.wrath ? ' Its wrath is calmed.' : '';
       f.favor[p.id] = 1; f.wrath = false; f.courted = g.round;
-      (p.ai ? (t, k) => log(g, t, k) : out)(`${f.name} offers ${godName(g, p.id)} a child (favour 1): with Raise a demigod, the two can have one.`, 'power');
+      (p.ai ? (t, k) => log(g, t, k) : out)(`${f.name} offers ${godName(g, p.id)} a child (favour 1): with Raise a demigod, the two can have one.${calm}`, 'power');
     } else {
       f.ward = (f.ward || 0) + 1;
       log(g, `${f.name} wards itself against the gods (defense +${f.ward}).`, 'power');
@@ -2793,13 +2793,6 @@ function powersAct(g, out, rng) {
     if (f?.type !== 'power') continue; // slain earlier this round
     if (!f.wrath && !(f.kind === 'demigod' && f.patron !== null) && g.round - (f.courted ?? f.born ?? 0) >= POWER_FAVOR.neglect) { f.wrath = true; out(`${f.name} has gone ${POWER_FAVOR.neglect} rounds uncourted and turns wrathful! Court it to calm it, or slay it.`, 'power'); }
     if (f.wrath) {
-      const opts = riteDomains(g);
-      if (!g.powersBot && era(g) === 'late' && opts.length && rng.die(6) === 6) {
-        const d = rng.pick(opts);
-        c.feature = { type: 'pretender', name: f.name, domain: d, ascends: g.round + 2 };
-        out(`In its wrath, ${f.name} reaches for the empty throne of ${d}! Slay it before round ${g.round + 2} ends, or it ascends.`, 'throne');
-        continue;
-      }
       const victim = w.cells.filter((x) => x.settlement && distance(w, x.i, c.i) <= 2).sort((a, b) => a.settlement.fort - b.settlement.fort)[0];
       if (victim && rng.die(6) >= 4 && !pinned(g, c.i)) batter(g, victim, 'beast', `The wrathful ${f.name}`, out, rng, 6);
     }

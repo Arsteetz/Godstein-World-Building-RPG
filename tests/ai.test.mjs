@@ -110,7 +110,7 @@ test('an AI god\'s title comes from its thrones after the swap, and a claimed th
   for (const seed of ['title-1', 'title-2', 'title-3', 'title-4']) {
     const g = SIM.setupGame({ gods: 8, rounds: 8, seed });
     const check = () => {
-      for (const p of g.players.filter((q) => !q.parents && q.twin === undefined)) {
+      for (const p of g.players.filter((q) => !q.parents && !q.risen && q.twin === undefined)) {
         const [a, b, c] = p.domains;
         assert.equal(p.godName.slice(p.godName.indexOf(' ')), ` the ${DOMAIN_TITLES[a][0]}-${DOMAIN_TITLES[b][1]}${c ? ` and ${DOMAIN_TITLES[c][1]}` : ''}`);
       }

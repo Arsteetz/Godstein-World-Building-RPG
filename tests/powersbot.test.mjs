@@ -1,4 +1,4 @@
-// The Lesser powers bot (trial): powers that seek godhood and children, and gods that hold them down. Run with: npm test
+// The Lesser powers bot: powers that seek godhood and children, and gods that hold them down. Run with: npm test
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as G from '../js/game.js';
@@ -9,14 +9,14 @@ import { LESSER_POWERS, POWER_GOALS, POWER_WILL } from '../js/data.js';
 import { toMarkdown } from '../js/export.js';
 import { godTree, godTreeText } from '../js/tree.js';
 
-const play = (powersBot, seed = 'will') => {
-  const run = startGame({ gods: 6, rounds: 8, seed, powersBot });
+const play = (seed = 'will') => {
+  const run = startGame({ gods: 6, rounds: 8, seed });
   while (stepGame(run));
   return run.g;
 };
 // A game with one titan as its only power, and a town of god 0 beside it.
 function titanBeside(seed) {
-  const g = setupGame({ gods: 3, rounds: 10, seed, powersBot: true });
+  const g = setupGame({ gods: 3, rounds: 10, seed });
   for (const c of G.powers(g)) c.feature = null;
   const c = g.world.cells.find((x) => isLand(x) && x.relief === 'lowland' && !x.feature && !x.settlement && neighbors(g.world, x.i).every((n) => isLand(g.world.cells[n]) && !g.world.cells[n].settlement && !g.world.cells[n].feature));
   c.feature = { type: 'power', kind: 'titan', name: 'the Old Titan', favor: {}, patron: null, courted: 3, might: 0 };
@@ -28,7 +28,7 @@ function titanBeside(seed) {
 const resolve = (g) => { g.clashes = G.findClashes(g); for (const c of g.clashes) c.winner = 'all'; const out = G.resolveRound(g).join('\n'); g.round++; g.phase = 'planning'; return out; };
 
 test('one bot moves the powers toward goals of their own, and one line leads the results', () => {
-  const seen = new Set(), run = startGame({ gods: 6, rounds: 8, seed: 'will', powersBot: true });
+  const seen = new Set(), run = startGame({ gods: 6, rounds: 8, seed: 'will' });
   while (stepGame(run)) {
     const { g } = run;
     for (const c of G.willful(g)) if (c.feature.goal) { seen.add(c.feature.goal.kind); assert.ok(c.feature.goal.until <= g.round + POWER_WILL.rethink); }
@@ -38,10 +38,8 @@ test('one bot moves the powers toward goals of their own, and one line leads the
   assert.ok(run.g.log.some((e) => e.text.startsWith('The powers\' round: ')));
 });
 
-test('games without the bot have none of it, and the same seed with it plays the same', () => {
-  const off = play(false);
-  assert.ok(!off.world.cells.some((c) => c.feature?.might !== undefined || c.feature?.goal) && !off.log.some((e) => e.text.startsWith('The powers\' round: ')));
-  assert.deepEqual(play(true).log, play(true).log);
+test('the same seed plays the same', () => {
+  assert.deepEqual(play().log, play().log);
 });
 
 test('a power at the edge of godhood gives the gods a round, then becomes a full god that owes nobody', () => {

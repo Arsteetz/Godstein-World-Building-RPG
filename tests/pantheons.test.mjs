@@ -9,7 +9,7 @@ import { toMarkdown } from '../js/export.js';
 import { isLand, distance } from '../js/world.js';
 import { PANTHEON } from '../js/data.js';
 
-const start = (gods = 6) => { const g = SIM.setupGame({ gods, rounds: 8, seed: 'pantheon' }); g.pacts = []; g.pantheons = []; g.orders = {}; return g; };
+const start = (gods = 6) => { const g = SIM.setupGame({ gods, rounds: 8, seed: 'pantheon' }); g.pacts = []; g.pantheons = []; g.orders = {}; for (const c of G.powers(g)) c.feature = null; return g; }; // no lesser powers: they act on their own
 const town = (g, pid, i, fort = 0) => { g.world.cells[i].settlement = { name: `T${i}`, god: pid, people: null, fort, state: null, capital: false, founded: 0 }; };
 // An open spot with a legal cradle 2 hexes away.
 const spots = (g) => {
