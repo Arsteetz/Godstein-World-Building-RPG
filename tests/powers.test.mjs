@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as G from '../js/game.js';
-import { ACTIONS, DOMAINS, DOMAIN_POWERS, UNCLAIMED_EFFECTS, PEOPLE_TRAITS, ARTIFACT_EFFECTS } from '../js/data.js';
+import { ACTIONS, DOMAINS, HIDDEN_THRONES, DOMAIN_POWERS, UNCLAIMED_EFFECTS, PEOPLE_TRAITS, ARTIFACT_EFFECTS } from '../js/data.js';
 import { isLand, neighbors } from '../js/world.js';
 
 function setup(seed = 'powers', domains) {
@@ -30,7 +30,7 @@ test('the rules data covers every domain', () => {
   }
 });
 
-test('two gods picking the same pool domain lose it to the world as a hidden throne', () => {
+test('two gods picking the same pool domain both miss it, and half the empty thrones are hidden at the start', () => {
   const g = G.newGame({ names: ['Ana', 'Bo', 'Cy'], seed: 'swap' });
   g.players.forEach((p, k) => G.keepDomains(g, k, p.hand.slice(0, 2)));
   G.finishKeep(g);
@@ -41,15 +41,17 @@ test('two gods picking the same pool domain lose it to the world as a hidden thr
   g.players[2].swap = { take: other, give: g.players[2].domains[0] };
   const before = [...g.players[2].domains];
   G.resolveSwap(g);
-  assert.deepEqual(g.lost, [prize]);
   assert.ok(!g.players[0].domains.includes(prize) && !g.players[1].domains.includes(prize));
   assert.ok(g.players[2].domains.includes(other) && !g.players[2].domains.includes(before[0]));
   assert.ok(g.pool.includes(before[0]), 'the traded-away domain returns to the pool');
   G.finishDraft(g);
   G.chooseMap(g, g.mapSeeds[0]);
-  const throne = g.world.cells.find((c) => c.feature?.type === 'throne');
-  assert.equal(throne.feature.domain, prize);
-  assert.ok(throne.feature.hidden);
+  assert.ok(g.unclaimed.includes(prize));
+  const thrones = g.world.cells.filter((c) => c.feature?.type === 'throne');
+  assert.equal(thrones.length, Math.round(g.unclaimed.length * HIDDEN_THRONES));
+  assert.ok(thrones.every((c) => c.feature.hidden && g.unclaimed.includes(c.feature.domain)));
+  assert.equal(new Set(thrones.map((c) => c.feature.domain)).size, thrones.length);
+  const [throne] = thrones, d = throne.feature.domain;
   // Settle next to it: the throne is found, then claimed.
   g.phase = 'planning';
   const spot = neighbors(g.world, throne.i).map((n) => g.world.cells[n]).find((c) => isLand(c) && !c.feature && c.relief !== 'mountains');
@@ -57,7 +59,7 @@ test('two gods picking the same pool domain lose it to the world as a hidden thr
   g.players[0].known.push(throne.i);
   assert.equal(G.addOrder(g, 0, 'claim', throne.i), null);
   resolve(g);
-  assert.ok(g.players[0].domains.includes(prize) && !g.unclaimed.includes(prize));
+  assert.ok(g.players[0].domains.includes(d) && !g.unclaimed.includes(d));
   assert.equal(G.scores(g)[0].thrones, 1);
 });
 

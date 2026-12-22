@@ -8,7 +8,7 @@ This version brings the definition in line with the web player on main (pull req
 
 - **Web player (section 9):** browser-only and hot-seat, it opens straight from a file. It has an illuminated-codex look, keyboard and screen-reader support, colour-blind-safe god colours, hover cards and a map key on the map, an in-game wiki, autosave, save files and a setting export.
 - **Modes (sections 2 and 8):** group play for 3 to 10 players, solo against 2 to 9 AI gods with no timers, endless mode with no round limit, and AI Player Mode for batch test games.
-- **God creation (section 3):** draw 3 and keep 2, then a secret swap from the pool of discards (a card two gods reach for is lost to the world as a hidden throne), then the god sheet with the chosen-people and artifact builders. The strongest and weakest terrain fields are gone.
+- **God creation (section 3):** draw 3 and keep 2, then a secret swap from the pool of discards (a card two gods reach for goes to neither and becomes an empty throne), then the god sheet with the chosen-people and artifact builders. The strongest and weakest terrain fields are gone.
 - **30 domains (section 3):** each has a passive, a unique action, an unclaimed effect, a people trait, an artifact effect, an AI archetype and an Ambition. The 10 new ones are Astral, Blood, Draconic, Earth, Flame, Frost, Grave, Moon, Psychic and Travel.
 - **Ambitions (section 2):** a public 3-step goal for each domain a god holds, worth 3 Divine Power a step, with order previews on the planning screen.
 - **Peoples (section 5):** every race has a trait of its own. Peoples act on their own each round: they raise buildings, legends rise unbidden, cults take root and peoples start wars. The Archmage is a fifth kind of legend.
@@ -182,7 +182,7 @@ Each round covers **50 in-world years (400 to 500 years of history in a full gam
 **Domain deck (30 cards, drawn without replacement):** Arcana, Astral, Blood, Chaos, Commerce, Darkness, Death, Draconic, Earth, Flame, Forge, Frost, Grave, Infernal, Knowledge, Life, Light, Moon, Nature, Order, Peace, Prophecy, Psychic, Spirit, Tempest, Time, Travel, Trickery, Twilight, War. The cards come from the PHB, other 5e books and some homebrew. With 30 cards, every god in a game of up to 10 draws 3 and keeps 2, so the swap pool always works.
 
 1. **Draw 3, keep 2.** Each player draws 3 domain cards in secret and keeps 2. The third is discarded.
-2. **Swap pool.** The discards form a shared pool. Each god may secretly offer one of its kept domains for one pool card. Picks are revealed at the same time. If two or more gods reach for the same card, nobody gets it: it is **lost to the world**, and its throne is hidden on a random land hex when the map is chosen. Traded-away cards go back into the pool.
+2. **Swap pool.** The discards form a shared pool. Each god may secretly offer one of its kept domains for one pool card. Picks are revealed at the same time. If two or more gods reach for the same card, nobody gets it, and it becomes an empty throne. Traded-away cards go back into the pool.
 3. **God sheet.** Each player fills in the god sheet below.
 4. **Any pair is allowed.** Odd pairs are encouraged as creative challenges (for example, Chaos and Order as a Jekyll-and-Hyde god or a god of balance).
 5. **Hidden-information rule:** players may *tell* each other their domains but may never *show* their cards. This means a player can lie about their domains. (If Trickery is unclaimed, every god's domains are known to all.)
@@ -207,7 +207,7 @@ Any domain that no god holds shapes the world from round 1 (its **unclaimed effe
 
 Every unclaimed domain is also an **empty throne**. A god can hold up to **3 domains** and can claim a throne three ways:
 
-- **Find a hidden throne:** a domain lost to the world in the swap has its throne hidden on the map. Settling on or next to it (or revealing it with Knowledge, Light, Arcana or a Beacon) uncovers it, and a god with a settlement on or next to it may **Claim the throne** for 1 action.
+- **Find a hidden throne:** when the map is chosen, about half of the empty thrones, picked at random, are hidden on random land hexes. Settling on or next to it (or revealing it with Knowledge, Light, Arcana or a Beacon) uncovers it, and a god with a settlement on or next to it may **Claim the throne** for 1 action.
 - **Slay a would-be god:** the "Godlike Being" event raises a dragon or kraken that reaches for an empty throne. Gods can attack it together (defense d6 + 4). If it falls within 2 rounds, the god with the strongest roll takes the domain. Otherwise it ascends: the domain counts as held, and only the god who slays it (now defense d6 + 6) can take it.
 - **Ascension rite:** a god spends its whole turn (3 actions) in one of its settlements that holds two of its artifacts or a living legend, and reaches for an unclaimed domain whose throne isn't on the map. The gods above answer on a 4+ (d6); otherwise the turn is spent for nothing.
 

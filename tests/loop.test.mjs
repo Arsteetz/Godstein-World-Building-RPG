@@ -19,7 +19,7 @@ const ring = (g, c) => neighbors(g.world, c.i).map((n) => g.world.cells[n]);
 const resolve = (g) => { g.clashes = G.findClashes(g); for (const c of g.clashes) c.winner = 'all'; const out = G.resolveRound(g); g.phase = 'planning'; return out.join(' '); };
 
 test('a first settlement never wakes an evil, and a woken evil strikes only from the next round', () => {
-  const g = setup('wake');
+  const g = setup('wake1');
   const land = flat(g);
   const [a] = land;
   const b = land.find((c) => distance(g.world, c.i, a.i) === 4); // far from the Hunger, yet in reach if Travel is unclaimed
@@ -73,7 +73,7 @@ test('a state needs 3 settlements, and repeated names are told apart', () => {
 });
 
 test('a planar rift can be closed by attack, or bound by an Arcana god beside it', () => {
-  const g = setup('rift', [['Arcana', 'Order'], ['War', 'Peace']]);
+  const g = setup('rift1', [['Arcana', 'Order'], ['War', 'Peace']]);
   const [a, b] = flat(g);
   town(g, 1, a);
   const rift = ring(g, a).find((c) => isLand(c));

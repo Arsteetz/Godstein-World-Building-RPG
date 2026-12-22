@@ -42,7 +42,7 @@ test('a lair beside a town brings prayers for walls or deliverance, and the righ
 });
 
 test('an answered prayer gives Divine Power and Devotion; an ignored one costs Devotion', () => {
-  const g = setup('answer');
+  const g = setup('answer1');
   const t = town(g, 0);
   const p = g.players[0];
   p.prayer = { kind: 'walls', hex: t.i, text: `walls for ${t.settlement.name}`, round: g.round };

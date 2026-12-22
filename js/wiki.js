@@ -1,6 +1,6 @@
 // The in-game wiki: every rule a player can look up, built from the rules tables so it changes when they do.
 import { DOMAINS, DOMAIN_INFO, DOMAIN_POWERS, UNCLAIMED_EFFECTS, NATURAL_DOMAINS, PEOPLE_TRAITS, PEOPLE_TRAIT_COUNT, RACES, ARTIFACT_EFFECTS, ANCIENT_ARTIFACTS, PANTHEON, QUEST, QUESTS, VICTORIES, MORTAL_DEEDS, MORTAL_MOVES, PRAYER, PRAYERS, LESSER_POWERS, POWER_FAVOR, POWER_DEMANDS, RELIC_TYPES, CURSE_TEXT, CURSE_CHANCE,
-  ANCIENT_EVILS, AMBITIONS, AMBITION_POWER, TAROT, ACTIONS, MAX_DOMAINS, LEGEND_KINDS, LEGEND_ROUNDS, EVENTS, EVENT_DECKS, WONDERS, WONDER_TEXT, WONDER_LORE, BIOMES, RELIEF,
+  ANCIENT_EVILS, AMBITIONS, AMBITION_POWER, TAROT, ACTIONS, MAX_DOMAINS, HIDDEN_THRONES, LEGEND_KINDS, LEGEND_ROUNDS, EVENTS, EVENT_DECKS, WONDERS, WONDER_TEXT, WONDER_LORE, BIOMES, RELIEF,
   BUILDINGS, MAX_BUILDINGS, CULT_ROUNDS, RACE_TRAITS, ALL_TRAITS, DEEDS, DEVOTION, SCHISM, LINEAGE, LINEAGE_TRAITS, MORTALS, GOALS } from './data.js';
 import { MAX_ACTIONS, MAX_HEXES, YEARS_PER_ROUND, ENDLESS_TARGET, LEGEND_TEXT, POWER, ART_FULL, HOLY_REACH, CUTS } from './game.js';
 import { swatch, FEATURE, FEATURE_NOTE } from './map.js';
@@ -145,6 +145,7 @@ export function wikiSections(tree = []) {
       ...['monster', 'rift', 'volcano', 'chasm'].map((t) => entry(FEATURE[t][2], p(FEATURE_NOTE[t]), { svg: feat(t) })),
     ] },
     { id: 'thrones', title: 'Thrones', entries: [
+      entry('Hidden thrones', p(`When the world is made, ${Math.round(HIDDEN_THRONES * 100)}% of the empty thrones are hidden on the map, picked at random. The rest have no place on it: they go to Ascension rites, would-be gods, godly children and demigods.`)),
       entry(FEATURE.throne[2], p(`${FEATURE_NOTE.throne}. A god holds at most ${MAX_DOMAINS} domains; a throne past that gives 1 Divine Power and vanishes, hidden somewhere else on the map to be found again.`), { svg: feat('throne') }),
       entry(ACTIONS.claim.name, p(ACTIONS.claim.help)),
       entry(ACTIONS.ascend.name, p(ACTIONS.ascend.help)),

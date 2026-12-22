@@ -642,6 +642,7 @@ const ACTIONS = {
 };
 
 const MAX_DOMAINS = 3; // a god holds 2, and may claim one empty throne
+const HIDDEN_THRONES = 0.5; // share of the empty thrones hidden on the map at the start; the rest wait for rites, would-be gods, children and demigods
 const LEGEND_ROUNDS = 3;
 
 const LEGEND_KINDS = ['hero', 'builder', 'prophet', 'archmage', 'tyrant', 'sage', 'merchant', 'explorer'];
@@ -926,7 +927,7 @@ const DOMAIN_TITLES = {
   Frost: ['Ice', 'Winterlord'], Grave: ['Tomb', 'Gravewarden'], Moon: ['Lunar', 'Moonchild'], Psychic: ['Mind', 'Dreamer'], Travel: ['Road', 'Wanderer'],
 };
 
-return { DOMAINS, DOMAIN_INFO, NATURAL_DOMAINS, UNCLAIMED_EFFECTS, DOMAIN_POWERS, PEOPLE_TRAITS, PEOPLE_TRAIT_COUNT, RACE_TRAITS, LINEAGE, LINEAGE_TRAITS, ALL_TRAITS, DOMAIN_VIEWS, LANDS, raceTrait, baseRace, RACES, ARTIFACT_EFFECTS, RELIC_TYPES, relicType, CURSE_TEXT, CURSE_CHANCE, PRAYER, PRAYERS, POWER_FAVOR, POWER_DEMANDS, LESSER_POWERS, VICTORIES, SCHISM, PANTHEON, QUEST, QUESTS, PANTHEON_NAMES, choicesFor, ALIGNMENTS, GOD_COLORS, TWIN_COLORS, BIOMES, BIOME_GOALS, BIOME_CLASHES, WORLD_GOALS, RELIEF, WONDERS, WONDER_BASE, AMBITION_POWER, AMBITIONS, WONDER_TEXT, WONDER_LORE, ANCIENT_ARTIFACTS, ANCIENT_EVILS, ACTIONS, MAX_DOMAINS, LEGEND_ROUNDS, LEGEND_KINDS, LEGEND_NAMES, BUILDINGS, MAX_BUILDINGS, maxBuildings, DEVOTION, MORTAL_MOVES, MORTAL_DEEDS, SETTLE_GAP, DEEDS, MORTALS, GOALS, CULT_ROUNDS, PEACEFUL, EVENTS, EVENT_DECKS, AI_STRATEGY, TAROT, FRIENDLY_PAIRS, RIVAL_PAIRS, PACT_KEEPERS, PACT_BREAKERS, AI_GOD_NAMES, DOMAIN_TITLES };
+return { DOMAINS, DOMAIN_INFO, NATURAL_DOMAINS, UNCLAIMED_EFFECTS, DOMAIN_POWERS, PEOPLE_TRAITS, PEOPLE_TRAIT_COUNT, RACE_TRAITS, LINEAGE, LINEAGE_TRAITS, ALL_TRAITS, DOMAIN_VIEWS, LANDS, raceTrait, baseRace, RACES, ARTIFACT_EFFECTS, RELIC_TYPES, relicType, CURSE_TEXT, CURSE_CHANCE, PRAYER, PRAYERS, POWER_FAVOR, POWER_DEMANDS, LESSER_POWERS, VICTORIES, SCHISM, PANTHEON, QUEST, QUESTS, PANTHEON_NAMES, choicesFor, ALIGNMENTS, GOD_COLORS, TWIN_COLORS, BIOMES, BIOME_GOALS, BIOME_CLASHES, WORLD_GOALS, RELIEF, WONDERS, WONDER_BASE, AMBITION_POWER, AMBITIONS, WONDER_TEXT, WONDER_LORE, ANCIENT_ARTIFACTS, ANCIENT_EVILS, ACTIONS, MAX_DOMAINS, HIDDEN_THRONES, LEGEND_ROUNDS, LEGEND_KINDS, LEGEND_NAMES, BUILDINGS, MAX_BUILDINGS, maxBuildings, DEVOTION, MORTAL_MOVES, MORTAL_DEEDS, SETTLE_GAP, DEEDS, MORTALS, GOALS, CULT_ROUNDS, PEACEFUL, EVENTS, EVENT_DECKS, AI_STRATEGY, TAROT, FRIENDLY_PAIRS, RIVAL_PAIRS, PACT_KEEPERS, PACT_BREAKERS, AI_GOD_NAMES, DOMAIN_TITLES };
 })();
 M.names = (() => {
 // Naming styles, one per culture. A people names the land nearest its homeland in its own style.
@@ -1515,7 +1516,7 @@ return { mapSize, neighbors, distance, isLand, habitability, travelCost, generat
 M.game = (() => {
 // Game rules: setup, orders, simultaneous resolution, events and scoring. No DOM here.
 const { makeRng, hashString } = M.rng;
-const { DOMAINS, NATURAL_DOMAINS, GOD_COLORS, TWIN_COLORS, BIOMES, RELIEF, ACTIONS, LEGEND_KINDS, EVENTS, EVENT_DECKS, DOMAIN_TITLES, MAX_DOMAINS, LEGEND_ROUNDS, ARTIFACT_EFFECTS, AMBITIONS, AMBITION_POWER, TAROT,
+const { DOMAINS, NATURAL_DOMAINS, GOD_COLORS, TWIN_COLORS, BIOMES, RELIEF, ACTIONS, LEGEND_KINDS, EVENTS, EVENT_DECKS, DOMAIN_TITLES, MAX_DOMAINS, HIDDEN_THRONES, LEGEND_ROUNDS, ARTIFACT_EFFECTS, AMBITIONS, AMBITION_POWER, TAROT,
   BUILDINGS, MAX_BUILDINGS, maxBuildings, CULT_ROUNDS, PEACEFUL, LEGEND_NAMES, DEVOTION, MORTAL_DEEDS, MORTAL_MOVES, SETTLE_GAP, DEEDS, MORTALS, GOALS, VICTORIES, PRAYER, PRAYERS, LESSER_POWERS, POWER_FAVOR, POWER_DEMANDS, PANTHEON, SCHISM, LINEAGE, LINEAGE_TRAITS, DOMAIN_VIEWS, LANDS, RIVAL_PAIRS, baseRace, PANTHEON_NAMES, QUEST, QUESTS, AI_GOD_NAMES, PEOPLE_TRAITS, ALIGNMENTS, choicesFor, RELIC_TYPES, CURSE_CHANCE, ANCIENT_ARTIFACTS, relicType, raceTrait } = M.data;
 const { generateWorld, neighbors, distance, isLand, hexLabel, habitability, travelCost, findRoutes, findProvinces } = M.world;
 
@@ -1558,7 +1559,7 @@ function newGame({ names, ais = 0, rounds = 8, diplomacyMin = 5, planningMin = 3
     version: 1, rng: hashString(seed || String(Date.now())), stage: 'draft', draftIndex: 0,
     rounds, diplomacyMin, planningMin, skipTimers, solo: ais > 0, mortals, pacts: [], pantheons: [], grudges: [], round: 0, phase: null, event: null, omen: null,
     players: names.map((name, id) => newPlayer(id, name, id >= names.length - ais)),
-    pool: [], lost: [], unclaimed: [], world: null, mapSeeds: [], orders: {}, planIndex: 0, clashes: [], log: [], artifacts: [], states: [], legends: [], evilsDefeated: [],
+    pool: [], unclaimed: [], world: null, mapSeeds: [], orders: {}, planIndex: 0, clashes: [], log: [], artifacts: [], states: [], legends: [], evilsDefeated: [],
   };
   const rng = rngOf(g);
   const deck = rng.shuffle(DOMAINS);
@@ -1577,7 +1578,7 @@ function migrate(g) {
     // A save file is untrusted, and colours and letters go into HTML and SVG as they are: keep them to what newGame makes.
     p.color = TWIN_COLORS[p.twin] || GOD_COLORS[p.id]; p.letter = String(p.letter || p.id + 1).slice(0, 1);
   }
-  g.pool ||= []; g.lost ||= []; g.pantheons ||= [];
+  g.pool ||= []; g.pantheons ||= [];
   for (const a of g.artifacts || []) a.type ||= relicType(a.name);
   if (g.stage === 'draft' && g.players.every((p) => p.domains.length === 2 && p.godName)) g.stage = 'maps';
   return g;
@@ -1597,21 +1598,20 @@ function finishKeep(g) {
   g.draftIndex = 0;
 }
 
-// Picks are secret and simultaneous. A pool domain picked by two or more gods is lost to the world: hidden on the map as an empty throne.
+// Picks are secret and simultaneous. A pool domain picked by two or more gods goes to none of them and stays an empty throne.
 function resolveSwap(g) {
   const takes = g.players.map((p) => p.swap?.take).filter(Boolean);
   const lost = [...new Set(takes.filter((d) => takes.filter((x) => x === d).length > 1))];
   for (const p of g.players) {
     const sw = p.swap;
     if (!sw?.take || !g.pool.includes(sw.take) || !p.domains.includes(sw.give)) { p.swapNote = 'You kept your domains.'; continue; }
-    if (lost.includes(sw.take)) { p.swapNote = `Another god also reached for ${sw.take}: it is lost to the world. You keep ${p.domains.join(' and ')}.`; continue; }
+    if (lost.includes(sw.take)) { p.swapNote = `Another god also reached for ${sw.take}, so neither of you gets it. You keep ${p.domains.join(' and ')}.`; continue; }
     p.domains = p.domains.map((d) => (d === sw.give ? sw.take : d));
     g.pool = g.pool.filter((d) => d !== sw.take).concat(sw.give);
     p.swapNote = `You traded ${sw.give} for ${sw.take}.`;
   }
-  g.lost = lost;
   g.pool = g.pool.filter((d) => !lost.includes(d));
-  for (const d of lost) log(g, `Two gods reached for ${d} at once, and it slipped from them both. Its throne lies hidden somewhere in the world.`, 'throne');
+  for (const d of lost) log(g, `Two gods reached for ${d} at once, and it slipped from them both. Its throne stands empty.`, 'throne');
   const traded = g.players.filter((p) => p.swapNote?.startsWith('You traded')).length;
   if (traded) log(g, `${traded} god${traded > 1 ? 's' : ''} traded a domain from the pool of discarded cards.`, 'note');
   g.stage = 'sheet';
@@ -1640,7 +1640,7 @@ function chooseMap(g, seed) {
   g.phase = 'diplomacy'; // no event in round 1
   const rng = rngOf(g);
   const spots = rng.shuffle(g.world.cells.filter((c) => isLand(c) && !c.feature && c.relief !== 'mountains' && !c.people));
-  for (const d of g.lost) spots.pop().feature = { type: 'throne', domain: d, hidden: true };
+  for (const d of rng.shuffle(g.unclaimed).slice(0, Math.round(g.unclaimed.length * HIDDEN_THRONES))) spots.pop().feature = { type: 'throne', domain: d, hidden: true };
   g.rng = rng.state();
   for (const p of g.players) addArtifact(g, { name: p.artifact || `${p.godName}'s relic`, effect: p.artifactEffect || 'crown', type: p.artifactType, god: p.id, hex: null, origin: 'Starting artifact', round: 0 });
   log(g, `The world of seed "${seed}" is chosen. Humans stir in the north and the south.`, 'world');
@@ -6236,7 +6236,7 @@ return { FEATURE, MARK, visibleFeature, renderMap, swatch, FEATURE_NOTE, MAP_KEY
 M.wiki = (() => {
 // The in-game wiki: every rule a player can look up, built from the rules tables so it changes when they do.
 const { DOMAINS, DOMAIN_INFO, DOMAIN_POWERS, UNCLAIMED_EFFECTS, NATURAL_DOMAINS, PEOPLE_TRAITS, PEOPLE_TRAIT_COUNT, RACES, ARTIFACT_EFFECTS, ANCIENT_ARTIFACTS, PANTHEON, QUEST, QUESTS, VICTORIES, MORTAL_DEEDS, MORTAL_MOVES, PRAYER, PRAYERS, LESSER_POWERS, POWER_FAVOR, POWER_DEMANDS, RELIC_TYPES, CURSE_TEXT, CURSE_CHANCE,
-  ANCIENT_EVILS, AMBITIONS, AMBITION_POWER, TAROT, ACTIONS, MAX_DOMAINS, LEGEND_KINDS, LEGEND_ROUNDS, EVENTS, EVENT_DECKS, WONDERS, WONDER_TEXT, WONDER_LORE, BIOMES, RELIEF,
+  ANCIENT_EVILS, AMBITIONS, AMBITION_POWER, TAROT, ACTIONS, MAX_DOMAINS, HIDDEN_THRONES, LEGEND_KINDS, LEGEND_ROUNDS, EVENTS, EVENT_DECKS, WONDERS, WONDER_TEXT, WONDER_LORE, BIOMES, RELIEF,
   BUILDINGS, MAX_BUILDINGS, CULT_ROUNDS, RACE_TRAITS, ALL_TRAITS, DEEDS, DEVOTION, SCHISM, LINEAGE, LINEAGE_TRAITS, MORTALS, GOALS } = M.data;
 const { MAX_ACTIONS, MAX_HEXES, YEARS_PER_ROUND, ENDLESS_TARGET, LEGEND_TEXT, POWER, ART_FULL, HOLY_REACH, CUTS } = M.game;
 const { swatch, FEATURE, FEATURE_NOTE } = M.map;
@@ -6381,6 +6381,7 @@ function wikiSections(tree = []) {
       ...['monster', 'rift', 'volcano', 'chasm'].map((t) => entry(FEATURE[t][2], p(FEATURE_NOTE[t]), { svg: feat(t) })),
     ] },
     { id: 'thrones', title: 'Thrones', entries: [
+      entry('Hidden thrones', p(`When the world is made, ${Math.round(HIDDEN_THRONES * 100)}% of the empty thrones are hidden on the map, picked at random. The rest have no place on it: they go to Ascension rites, would-be gods, godly children and demigods.`)),
       entry(FEATURE.throne[2], p(`${FEATURE_NOTE.throne}. A god holds at most ${MAX_DOMAINS} domains; a throne past that gives 1 Divine Power and vanishes, hidden somewhere else on the map to be found again.`), { svg: feat('throne') }),
       entry(ACTIONS.claim.name, p(ACTIONS.claim.help)),
       entry(ACTIONS.ascend.name, p(ACTIONS.ascend.help)),
@@ -6495,7 +6496,7 @@ function toMarkdown(g) {
   }
   if (g.unclaimed.length) {
     L.push('### Unclaimed domains (empty thrones)', '');
-    for (const d of g.unclaimed) L.push(`- **${d}**${UNCLAIMED_EFFECTS[d] ? `: ${UNCLAIMED_EFFECTS[d]}` : ''}${g.lost?.includes(d) ? ' Lost to the world when two gods reached for it.' : ''}`);
+    for (const d of g.unclaimed) L.push(`- **${d}**${UNCLAIMED_EFFECTS[d] ? `: ${UNCLAIMED_EFFECTS[d]}` : ''}`);
     L.push('');
   }
 
@@ -7194,7 +7195,7 @@ function renderSwap() {
   app.innerHTML = `<section class="card narrow wide">
     <h1 class="screen">${esc(p.name)}: swap a domain?</h1>
     <p>You hold <strong>${p.domains.map(esc).join(' and ')}</strong>. These cards were discarded by the gods. Take one in place of one of yours, or keep what you have.</p>
-    <p class="hint"><strong>Beware:</strong> picks are secret. If another god reaches for the same card, you both lose it <em>to the world</em>: it is hidden somewhere on the map as an empty throne, and you keep your own domains.</p>
+    <p class="hint"><strong>Beware:</strong> picks are secret. If another god reaches for the same card, neither of you gets it: it becomes an empty throne, and you keep your own domains.</p>
     <form id="swap">
       <fieldset><legend>Take from the pool</legend>
         <div class="cards">${['', ...pool].map((d) => d ? domainCard(d, `<input type="radio" name="take" value="${esc(d)}">`)
@@ -7277,8 +7278,8 @@ function renderMaps() {
     <h1 class="screen">The pantheon is formed</h1>
     <p>${g.players.map((p) => `${chip(p)} <strong>${esc(p.godName)}</strong> (${esc(p.name)})`).join(' · ')}</p>
     <h3>Unclaimed domains shape the world</h3>
-    <ul class="unclaimed">${g.unclaimed.map((d) => `<li><strong>${esc(d)}</strong>: ${esc(UNCLAIMED_EFFECTS[d] || '')}${g.lost.includes(d) ? ' <em>Lost to the world: its throne is hidden on the map.</em>' : ''}</li>`).join('')}</ul>
-    <p class="hint">Every unclaimed domain is an empty throne. A god can claim one (up to 3 domains) by finding a hidden throne and settling beside it, by slaying a would-be god that reaches for one, or by an Ascension rite in a settlement holding an artifact or a living legend.</p>
+    <ul class="unclaimed">${g.unclaimed.map((d) => `<li><strong>${esc(d)}</strong>: ${esc(UNCLAIMED_EFFECTS[d] || '')}</li>`).join('')}</ul>
+    <p class="hint">Every unclaimed domain is an empty throne, and about half of them are hidden on the map. A god can claim one (up to 3 domains) by finding a hidden throne and settling beside it, by slaying a would-be god that reaches for one, or by an Ascension rite in a settlement holding an artifact or a living legend.</p>
     ${g.unclaimed.includes('Time') && g.rounds ? `<p><strong>Time is unclaimed:</strong> this Age of Gods lasts ${g.rounds} rounds.</p>` : ''}
     <h3>Choose a world</h3>
     <p>${picker?.ai ? `${esc(picker.godName)} holds Nature and has chosen a world. <button class="primary" id="aipick">See the chosen world</button>`
