@@ -1,7 +1,7 @@
 // The in-game wiki: every rule a player can look up, built from the rules tables so it changes when they do.
 import { DOMAINS, DOMAIN_INFO, DOMAIN_POWERS, UNCLAIMED_EFFECTS, NATURAL_DOMAINS, PEOPLE_TRAITS, PEOPLE_TRAIT_COUNT, RACES, ARTIFACT_EFFECTS, ANCIENT_ARTIFACTS, PANTHEON, QUEST, QUESTS, VICTORIES, MORTAL_DEEDS, MORTAL_MOVES, PRAYER, PRAYERS, LESSER_POWERS, POWER_FAVOR, POWER_DEMANDS, RELIC_TYPES, CURSE_TEXT, CURSE_CHANCE,
   ANCIENT_EVILS, AMBITIONS, AMBITION_POWER, TAROT, ACTIONS, MAX_DOMAINS, LEGEND_KINDS, LEGEND_ROUNDS, EVENTS, EVENT_DECKS, WONDERS, WONDER_TEXT, WONDER_LORE, BIOMES, RELIEF,
-  BUILDINGS, MAX_BUILDINGS, CULT_ROUNDS, RACE_TRAITS, ALL_TRAITS, DEEDS, DEVOTION, SCHISM } from './data.js';
+  BUILDINGS, MAX_BUILDINGS, CULT_ROUNDS, RACE_TRAITS, ALL_TRAITS, DEEDS, DEVOTION, SCHISM, MORTALS, GOALS } from './data.js';
 import { MAX_ACTIONS, MAX_HEXES, YEARS_PER_ROUND, ENDLESS_TARGET, LEGEND_TEXT, POWER, ART_FULL, HOLY_REACH, CUTS } from './game.js';
 import { swatch, FEATURE, FEATURE_NOTE } from './map.js';
 
@@ -118,6 +118,7 @@ export function wikiSections() {
       entry('Devotion', p(`Each god's Devotion runs from 0 to ${DEVOTION.max} and starts at ${DEVOTION.start}. Temples, landmarks, living prophets, festivals, saints, sealed evils and answered prayers raise it; lost or razed towns, ignored prayers, broken pacts and risen cults lower it. At ${DEVOTION.fervent} or more (Fervent), its peoples do ${MORTAL_MOVES} more deeds a round and rarely make trouble. At ${DEVOTION.restless} or less (Restless), trouble is far likelier and rebellions can break out. At 0, its least-defended town (not a capital) forsakes it, and Devotion steadies at ${DEVOTION.apostasyReset}.`)),
       entry('Mortal deeds', p(`Every round, each god's peoples do ${MORTAL_MOVES} deeds of their own, plus ${MORTAL_MOVES} for every ${MORTAL_DEEDS.per} settlements (up to ${MORTAL_MOVES * MORTAL_DEEDS.max}), and ${MORTAL_MOVES} more when Fervent. Each is picked by weight from what their god\'s domains and their traits lean toward, and only where it can happen.`)),
       ...Object.values(DEEDS).map((d) => entry(d.name, p(`${d.text}${d.bad ? ' A trouble.' : ''}${d.domains.length ? ` ${d.only ? 'Only for' : 'Likelier for'} ${list(d.domains)}${d.only && d.traits.length ? `, or peoples with ${list(d.traits.map((t) => ALL_TRAITS[t]?.name || t))}` : ''}.` : ''}`))),
+      entry('The Mortals bot (trial)', p(`Only in games started with it. Every state picks a goal of its own and makes one free move toward it at the end of each round, whatever its god wants. It rethinks after ${MORTALS.rethink} rounds, or sooner if the goal can't be followed. Point at a state on the map to see its goal.`) + dl(Object.values(GOALS).map((x) => [x.name, esc(x.text)]))),
       entry('Wars peoples start', p('War camps, War or Chaos gods, Warlike or Berserker peoples and fresh grudges make a people likelier to attack the weakest town within 2 hexes. They never march on a god their god holds a pact with, and Peace gods\' peoples never start wars.')),
     ] },
     { id: 'events', title: 'Events', entries: Object.entries(EVENTS).map(([k, e]) => entry(e.name, p(e.text) + `<p class="hint">${eras(k).length ? `${list(eras(k).map(cap))} era${eras(k).length > 1 ? 's' : ''}` : 'Only when a domain is unclaimed'}</p>`)) },

@@ -194,7 +194,7 @@ export function hexFacts(world, i, { players = [], states = [], artifacts = [], 
   const home = world.peoples.find((x) => x.origin === i);
   if (home) rows.push({ svg: swatch('tribe', { color: col(home.god) }), head: `Homeland of the ${home.name}`, text: 'Where this people first lived. Peoples spread outward into the best land nearby.' });
   if (c.faith !== null && c.faith !== undefined) rows.push({ svg: swatch('faith', { color: col(c.faith) }), head: `Faith of ${god(c.faith)}`, text: `The faith of ${god(c.faith)} has spread here from its holy sites.${s && !s.capital && s.god !== c.faith ? ` It may seed a cult in ${s.name}.` : ''}` });
-  if (c.state !== null && states[c.state]) rows.push({ svg: swatch('state', { color: col(states[c.state].god) }), head: states[c.state].name, text: `A state of ${god(states[c.state].god)}.${stateText(world, states[c.state], god)}${c.province ? ` Province: ${c.province}.` : ''}` });
+  if (c.state !== null && states[c.state]) rows.push({ svg: swatch('state', { color: col(states[c.state].god) }), head: states[c.state].name, text: `A state of ${god(states[c.state].god)}.${states[c.state].goal ? ` Its people want to ${states[c.state].goal.kind}.` : ''}${stateText(world, states[c.state], god)}${c.province ? ` Province: ${c.province}.` : ''}` });
   for (const r of (world.routes || []).filter((x) => x.path.includes(i)).slice(0, 3)) {
     rows.push({ svg: swatch('route', { type: `${r.kind}${r.cut ? ' cut' : ''}` }), head: `${{ road: 'Road', trail: 'Trail', sea: 'Sea lane' }[r.kind]} between ${world.cells[r.a].settlement?.name || 'a lost town'} and ${world.cells[r.b].settlement?.name || 'a lost town'}`, text: r.cut ? 'Cut for now.' : '' });
   }
