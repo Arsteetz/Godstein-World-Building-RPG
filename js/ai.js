@@ -282,7 +282,7 @@ const INTENTS = {
   // A child's first town: near its parent, on good ground with room to grow.
   beget: (x) => ({ type: 'beget', cands: x.w.cells.filter((c) => isLand(c) && x.dist(c.i) <= 2), goal: (c) => neighbors(x.w, c.i).filter((n) => isLand(x.w.cells[n]) && !x.w.cells[n].settlement).length,
     detail: () => x.rng.pick(G.mates(x.g, x.pid))[0] }),
-  sire: (x) => ({ type: 'sire', cands: x.own, goal: () => 0, detail: () => x.rng.pick(G.sireMates(x.g, x.pid))[0] }),
+  sire: (x) => ({ type: 'sire', cands: x.own, goal: () => 0, detail: () => G.sireMates(x.g, x.pid).at(-1)[0] }), // with a lesser power if one favours it
   // Helps its own demigod through a trial.
   aid: (x) => ({ type: 'court', cands: G.powers(x.g, 'demigod').filter((c) => c.feature.patron === x.pid && c.feature.quest && !c.feature.quest.done && c.feature.quest.key !== 'labour' && distance(x.w, c.i, c.feature.quest.site) <= 1), goal: () => 0 }),
   claimThrone: (x) => ({ type: 'claim', cands: x.w.cells.filter((c) => c.feature?.type === 'throne'), goal: () => 5 }),
@@ -330,6 +330,7 @@ const INTENTS = {
   // Courts the nearest lesser power, most of all one whose kind suits its domains or that it is close to winning.
   court: (x) => ({ type: 'court', cands: G.powers(x.g).filter((c) => x.own.some((o) => distance(x.w, o.i, c.i) <= 3)),
     goal: (c) => (LESSER_POWERS[c.feature.kind].domains.some((d) => x.p.domains.includes(d)) ? 3 : 0) + (c.feature.favor[x.pid] || 0) + (G.demandMet(x.g, x.pid, c) ? 2 : 0) + (c.feature.wrath ? 2 : 0) - (c.feature.favor[x.pid] >= 5 ? 9 : 0) }),
+  woo: (x) => { const it = INTENTS.court(x); return { ...it, cands: it.cands.filter((c) => c.feature.kind !== 'demigod') }; },
   // Answers its peoples' prayer (peace is answered in diplomacy instead).
   prayer: (x) => {
     const pr = x.p.prayer?.round === x.g.round ? x.p.prayer : null;
@@ -509,9 +510,12 @@ export function planTurn(g, pid) {
   if (room) tryIntent(x, 'claimThrone') || tryIntent(x, 'settleThrone');
   const threat = x.w.cells.filter((c) => G.isBeast(c) && c.feature.type !== 'monster' && x.dist(c.i) <= 4);
   if (threat.length) { tryIntent(x, 'fightEvil'); if (threat.some((c) => x.dist(c.i) <= 2) || ['Light', 'Twilight'].some((d) => p.domains.includes(d))) tryIntent(x, 'fightEvil'); }
-  if (g.round >= 3 && !G.begetBlock(g, pid) && rng.die(2) === 1) tryIntent(x, 'beget');
+  if (g.round >= 2 && !G.begetBlock(g, pid)) tryIntent(x, 'beget');
   tryIntent(x, 'aid');
-  if (g.round >= 3 && x.own.length && !G.sireBlock(g, pid) && rng.die(10) === 1) tryIntent(x, 'sire');
+  // Until a lesser power favours it, a god courts one it can reach, so that it can have a child with it.
+  const suitor = x.own.length > 0 && !p.child && !G.sired(g, pid, true) && !G.powers(g).some((c) => c.feature.kind !== 'demigod' && c.feature.favor[pid] > 0) && !tryIntent(x, 'woo');
+  // It has a child with a lesser power as soon as one favours it, and now and then with its people.
+  if (g.round >= 2 && x.own.length && !G.sireBlock(g, pid) && (G.sireMates(g, pid).at(-1)[0] !== 'people' || rng.die(6) === 1)) tryIntent(x, 'sire');
   // A lair next to its towns is cleared with two attacks, not walls that it knocks down again.
   if (tryIntent(x, 'clearLair')) tryIntent(x, 'clearLair');
   // Mortal agency: answer a cult in its own lands, now and then call a cult that worships it, bless a building or raise a legend.
@@ -529,6 +533,8 @@ export function planTurn(g, pid) {
   const unstated = x.own.filter((c) => c.settlement.state === null).length;
   if (unstated >= 2 && (x.own.length >= 6 || !g.states.some((st) => st.god === pid && st.fallen === null))) tryIntent(x, 'state');
   if (unstated && g.pacts.length) tryIntent(x, 'join');
+  // Far from every power that could, it moves closer to one now and then.
+  if (suitor && rng.die(3) === 1) tryIntent(x, 'settlePower');
   // Stormriders gain Divine Power from one coastal raid a round, win or lose.
   if (G.trait(g, pid, 'stormriders') && !g.unclaimed.includes('War') && rng.die(2) === 1) tryIntent(x, 'raidCoast');
   // Dragonblooded peoples breathe fire for 1 action, so their god does it far more often.

@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import * as G from '../js/game.js';
 import * as AI from '../js/ai.js';
 import * as SIM from '../js/sim.js';
+import { godTree, godTreeText } from '../js/tree.js';
 import { toMarkdown } from '../js/export.js';
 import { isLand, distance } from '../js/world.js';
 import { PANTHEON } from '../js/data.js';
@@ -60,7 +61,7 @@ test('two gods raise a godly child: a weaker AI god in their pantheon, worth pow
   assert.ok([...g.players[0].domains, ...g.players[1].domains].includes(child.domains[0]));
   assert.ok(G.pantheonOf(g, child.id).members.includes(2) && G.hasPact(g, 2, child.id));
   assert.equal(G.maxActions(g, child.id), PANTHEON.actions + (child.domains[0] === 'Time' ? child.banked : 0));
-  assert.deepEqual(G.scores(g).slice(0, 3).map((s) => s.children), [2, 2, 0]);
+  assert.deepEqual(G.scores(g).slice(0, 3).map((s) => s.children), [PANTHEON.child, PANTHEON.child, 0]);
   child.favor = 999;
   assert.ok(!G.claimPaths(g).some((c) => c.id === child.id));
   G.endAge(g);
@@ -88,6 +89,51 @@ test('a child has a throne hidden in the world for it, senses it near its towns 
   assert.ok(child.domains.includes(d) && child.domains.length === 2 && !g.unclaimed.includes(d));
   assert.ok(G.fullGods(g).includes(child));
   assert.equal(G.scores(g)[0].children, PANTHEON.grown);
+});
+
+test('each child or demigod after the first is worth more to its parent', () => {
+  const g = start(), child = bear(g, '1');
+  g.players.push({ ...structuredClone(child), id: 7, child: false, demigod: true, parents: [0] });
+  assert.equal(G.scores(g)[0].children, PANTHEON.child + PANTHEON.grown + PANTHEON.kin);
+  assert.equal(G.scores(g)[1].children, PANTHEON.child);
+});
+
+test('a god may have one demigod with its people and one with a lesser power it has courted, and both show on the family tree', () => {
+  const g = start();
+  const [a] = spots(g);
+  town(g, 0, a);
+  const c = g.world.cells.find((x) => isLand(x) && !x.feature && !x.settlement && distance(g.world, x.i, a) > 4);
+  c.feature = { type: 'power', kind: 'river', name: 'the River Mother', favor: {}, patron: null, courted: g.round };
+  assert.deepEqual(G.sireMates(g, 0).map(([k]) => k), ['people']);
+  c.feature.favor[0] = 1;
+  assert.equal(G.addOrder(g, 0, 'sire', a, `power:${c.i}`), null);
+  G.resolveRound(g);
+  const hero = G.powers(g, 'demigod').find((x) => x.feature.parent === 0).feature;
+  assert.deepEqual([hero.blood, hero.mate], [true, 'the River Mother']);
+  assert.deepEqual(G.sireMates(g, 0).map(([k]) => k), ['people'], 'its people may still give it one');
+  const svg = godTree(g), text = godTreeText(g).join('\n');
+  assert.match(svg, /River spirit/);
+  assert.ok(svg.includes(hero.name));
+  assert.match(text, /demigod on a quest, born of .* and the River Mother/);
+  assert.equal(svg.match(/tcard kin/g).length, 2);
+  G.powers(g).forEach((x) => { if (x.feature.kind !== 'demigod') x.feature = null; });
+  assert.match(godTree(g), /River spirit/, 'a slain parent stays on the tree');
+});
+
+test('with no other throne free, a demigod takes a hidden one, but never one a godly child seeks', () => {
+  const g = start(), c = heroAt(g);
+  const spare = g.world.cells.filter((x) => isLand(x) && !x.feature && !x.settlement);
+  for (const x of g.world.cells) if (x.feature?.type === 'throne') x.feature = null;
+  const [d, e] = g.unclaimed;
+  g.unclaimed = [d, e];
+  spare[0].feature = { type: 'throne', domain: d, hidden: true };
+  spare[1].feature = { type: 'throne', domain: e, hidden: true };
+  g.players[5].child = true; g.players[5].seeks = d;
+  c.feature.quest.done = true;
+  G.resolveRound(g);
+  const god = g.players.find((p) => p.demigod);
+  assert.deepEqual(god.domains, [e]);
+  assert.ok(!g.world.cells.some((x) => x.feature?.type === 'throne' && x.feature.domain === e));
 });
 
 // A demigod of god 0 beside a site of the descent, ready for its trial.

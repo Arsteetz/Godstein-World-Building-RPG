@@ -22,8 +22,8 @@ function titanBeside(g, pid) {
   return [c, t];
 }
 
-test('maps get 1 lesser power for every 3 gods', () => {
-  for (let s = 0; s < 10; s++) assert.equal(generateWorld(`p-${s}`, 6).cells.filter((c) => c.feature?.type === 'power').length, 2);
+test('maps get 1 lesser power for every 2 gods', () => {
+  for (let s = 0; s < 10; s++) assert.equal(generateWorld(`p-${s}`, 6).cells.filter((c) => c.feature?.type === 'power').length, 3);
 });
 
 test('courting raises favour; at 3 the god becomes patron, gains 2 Divine Power and the boon', () => {
@@ -105,6 +105,8 @@ test('Apotheosis: patron of 3 powers, or of a demigod risen from its own legend'
   assert.deepEqual(claims(), []);
   for (const c of [free[1], free[2], free[3]]) c.feature = { type: 'power', kind: 'river', name: 'a river', favor: { 2: 3 }, patron: 2 };
   assert.deepEqual(claims(), [2]);
+  free[1].feature.parent = 2;
+  assert.deepEqual(claims(), [], 'its own children do not count');
 });
 
 test('a legend that lives out a full span may ascend as a demigod', () => {

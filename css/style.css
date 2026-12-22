@@ -240,7 +240,7 @@ html { scroll-padding-bottom: 3.5rem; }
 .tbox { fill: var(--card-2); stroke: var(--gilt); }
 .tbox.none { fill: none; stroke: var(--line); } .tbox.fallen { stroke-dasharray: 5 4; }
 .thead { font: 600 15px var(--display); fill: var(--rubric); }
-.tcard { fill: #fbf6ea; stroke: var(--ctrl); } .tcard.won { stroke: var(--gilt); stroke-width: 2.5; }
+.tcard { fill: #fbf6ea; stroke: var(--ctrl); } .tcard.kin { fill: none; } .tcard.won { stroke: var(--gilt); stroke-width: 2.5; }
 .tname { font-size: 13.5px; font-weight: 700; } .tline { font-size: 11px; } .tline.tarot { fill: var(--rubric); } .tnote { font-size: 11px; font-style: italic; fill: var(--muted); }
 .tlink { fill: none; stroke-width: 1.5; } .tlink.split { stroke-dasharray: 5 3; }
 .outcome { font-size: 1.15rem; margin: 0 0 .75rem; }

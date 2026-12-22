@@ -329,7 +329,7 @@ export function generateWorld(seed, players, held = []) {
     if (name === 'Ring of Standing Stones') for (const i of [c.i, ...neighbors(world, c.i)]) if (isLand(cells[i])) cells[i].ley = true;
   }
 
-  // Lesser powers: 1 for every 3 gods, each kind on its own kind of site.
+  // Lesser powers: 1 for every 2 gods, each kind on its own kind of site.
   const powerSite = {
     river: (c) => (c.river && c.relief !== 'lowland') || neighbors(world, c.i).some((n) => cells[n].water === 'lake'),
     titan: (c) => c.relief === 'mountains',
@@ -347,7 +347,7 @@ export function generateWorld(seed, players, held = []) {
     colossus: (c) => c.relief === 'lowland' && neighbors(world, c.i).some((n) => cells[n].relief === 'mountains'),
     primordial: (c) => c.biome === 'volcanic',
   };
-  let powers = Math.max(1, Math.floor(players / 3));
+  let powers = Math.max(1, Math.floor(players / 2));
   for (const kind of rng.shuffle(Object.keys(powerSite))) {
     if (!powers) break;
     const c = free((x) => isLand(x) && powerSite[kind](x))[0];

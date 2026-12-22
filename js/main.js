@@ -998,7 +998,7 @@ function godResult(x, place) {
 // Folded, because it is as wide as the page; it opens above the ranking and the map.
 function familyTree() {
   return `<details class="card tight" id="godtree"><summary>Family tree of the gods</summary>
-    <p class="hint">Each frame is a pantheon. A solid line leads down to a child or a risen demigod. A dashed line joins twins made by a schism, side by side.</p>
+    <p class="hint">Each frame is a pantheon. A solid line leads down to a child or a demigod. Rounded cards are not gods: lesser powers that had a child with a god, and demigods still on their quests. A dashed line joins twins made by a schism, side by side.</p>
     <div class="treewrap" tabindex="0" role="group" aria-label="Family tree of the gods">${godTree(g)}<ul class="sr-only">${godTreeText(g).map((t) => `<li>${esc(t)}</li>`).join('')}</ul></div></details>`;
 }
 

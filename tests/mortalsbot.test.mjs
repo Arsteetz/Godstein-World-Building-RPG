@@ -33,7 +33,7 @@ test('games without the bot have none of it, and the same seed with it plays the
 
 test('a state never weighs more places than the cap, and never marches on a partner or a god of its own', () => {
   let looked = 0;
-  play(true, 'cap1', (g) => {
+  play(true, 'cap4', (g) => {
     if (g.phase !== 'results') return;
     const all = g.world.cells.filter((c) => c.settlement);
     for (const st of g.states.filter((s) => s.fallen === null && s.god !== null)) {

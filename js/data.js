@@ -282,7 +282,7 @@ export const PRAYERS = {
   light: { name: 'Light', when: 'A town of a Darkness, Death or Infernal god stands within 3 hexes of theirs', answer: 'Attack that town, or create a landmark within 3 hexes of it' },
 };
 
-// Lesser powers (PD section 7): neutral beings that every god can court. 1 for every 3 gods; the patron (most favour, 3+) gets the boon.
+// Lesser powers (PD section 7): neutral beings that every god can court. 1 for every 2 gods; the patron (most favour, 3+) gets the boon.
 export const POWER_FAVOR = { max: 5, patron: 3, power: 2, demand: 2, neglect: 3, defense: 4, slay: 4, apotheosis: 3, ascend: 12 };
 // What a power asks of its suitors each round. Meeting it makes a court worth POWER_FAVOR.demand favour instead of 1 (game.js demandMet).
 export const POWER_DEMANDS = {
@@ -343,8 +343,8 @@ export const VICTORIES = {
   wonders: { name: 'Wonders of the world', suits: 'Knowledge, Arcana, Travel', claim: 'it holds 4 wonders at once',
     text: 'Hold 4 wonders at once (a settlement on or next to each).',
     win: 'holds 4 wonders for a full round: the marvels of the world are its own!' },
-  apotheosis: { name: 'Apotheosis', suits: 'Spirit, Light, Grave, Draconic', claim: 'it is patron of 3 lesser powers, or of a demigod risen from its own legend',
-    text: 'Be the patron of 3 lesser powers at once, or the patron of a demigod that ascended from one of your own legends.',
+  apotheosis: { name: 'Apotheosis', suits: 'Spirit, Light, Grave, Draconic', claim: 'it is patron of 3 lesser powers (its own children aside), or of a demigod risen from its own legend',
+    text: 'Be the patron of 3 lesser powers at once, not counting demigods you had yourself, or the patron of a demigod that ascended from one of your own legends.',
     win: 'holds Apotheosis for a full round: the lesser powers kneel, and its name is sung among the gods\' own!' },
   legend: { name: 'Divine Power', suits: 'Everyone', claim: 'it has reached the Divine Power that ends an endless age',
     text: 'In an endless age, reach the Divine Power target and keep it for a round. In a game with a set length, the most Divine Power after the last round wins.',
@@ -355,14 +355,15 @@ export const VICTORIES = {
 };
 
 // Pantheons: 3 or more gods bound by pacts. share: how far past its members' even share of the settlements a pantheon must reach to win.
+// Its parents' Divine Power: `child` for a godly child, `grown` for a full god (or a risen demigod), and `kin` more for each after the first.
 // A godly child acts with fewer actions and can't win until it claims a throne. It senses hidden thrones within `sense` hexes of its towns, and 1 hex further each round it lives.
 // Schisms: a state of `size` towns, or of `mixed` towns with 2 or more of another people, may start to quarrel at the end of a round (`chance`, twice that
 // if mixed, `restless` more if Restless, half if Fervent). It splits `rounds` later unless a temple stands in one of the towns that would leave.
 export const SCHISM = { size: 5, mixed: 4, chance: 1 / 3, restless: 1 / 4, rounds: 2 };
-export const PANTHEON = { min: 3, children: 2, actions: 2, sense: 4, stand: 3, settlements: 0.5, share: 0.1, cap: 0.85, child: 2, grown: 4 };
+export const PANTHEON = { min: 3, children: 3, actions: 2, sense: 4, stand: 3, settlements: 0.5, share: 0.1, cap: 0.85, child: 3, grown: 5, kin: 2 };
 // The quest a demigod walks the map for: `walk` hexes a round to a site at least `far` away, then a trial a round (d6, `need` or more) until it
 // passes or fails `lives` times. Its patron's court that round adds `aid`; a lesser power as its other parent adds `blood`.
-export const QUEST = { walk: 3, far: 7, need: 5, aid: 2, blood: 1, lives: 2 };
+export const QUEST = { walk: 3, far: 5, need: 5, aid: 2, blood: 1, lives: 2 };
 export const QUESTS = {
   labour: { name: 'The Labour', text: 'slay a monster, evil, rift or would-be god', trial: 'It fights when it comes within 4 hexes, and can try again until it wins.' },
   descent: { name: 'The Descent', text: 'go down among the dead, in ruins or a chasm', sites: ['ruins', 'chasm'] },
@@ -383,10 +384,10 @@ export const ALIGNMENTS = ['Lawful Good', 'Neutral Good', 'Chaotic Good', 'Lawfu
 
 // Okabe-Ito palette: stays distinct for colour-blind players. Each god also gets a letter on the map.
 export const GOD_COLORS = ['#E69F00', '#56B4E9', '#CC79A7', '#F0E442', '#D55E00', '#FFFFFF', '#009E73', '#BBCC33', '#B79FDD', '#A6761D',
-  '#FFB3A1', '#7FE0D0', '#8C9EFF', '#D9C7A3']; // the last 4 only ever go to godly children and demigods
+  '#FFB3A1', '#7FE0D0', '#8C9EFF', '#D9C7A3', '#7AE64A', '#E8508F', '#3FD0E0', '#B84DFF']; // the last 8 only ever go to godly children and demigods
 // The colour of each god's twin, in the same order: near its original's, but clearly another shade, and light enough for the dark letter on it.
 export const TWIN_COLORS = ['#FFD483', '#2F8FE8', '#FCAAF2', '#C4B400', '#FF8067', '#C9D3E6', '#25C986', '#809D00', '#997DA3', '#C99A6F',
-  '#D67B74', '#6FAC9F', '#7080E8', '#FEF2C7'];
+  '#D67B74', '#6FAC9F', '#7080E8', '#FEF2C7', '#A6FFA0', '#FF9CB8', '#A8F2FF', '#D98CFF'];
 
 export const BIOMES = {
   deep: { name: 'Deep ocean', color: '#5f8aa6', terrain: 'island', defense: 0, water: true },
@@ -553,8 +554,8 @@ export const ACTIONS = {
   legend: { name: 'Raise a legend', help: 'A hero (fights evils and monsters), builder (walls and new towns), prophet (wins tribes, +1 power a round), archmage (wards its home, reveals secrets, founds a magic school) or tyrant (+2 to nearby attacks, conquers, may rebel), sage (wards its home, reveals secrets, +1 power a round), merchant prince (+1 power a round, +2 with a pact) or explorer (reveals far, founds a far town) rises among your people for 3 rounds.' },
   inspire: { target: 'own', name: 'Inspire your people', help: 'Your people raise the building you choose in this settlement (2 at most, 3 in a capital): a castle, temple, magic school, war camp, library, market hall, harbor (coast only) or barrow.' },
   cult: { target: 'cult', name: 'Answer a cult', help: 'In your own settlement, stamp out a cult. In another god\'s settlement whose cult worships you, call it to rise: the town turns to you on a 3+.' },
-  beget: { target: 'cradle', name: 'Raise a godly child', help: 'With another god of your pantheon, bring a new AI god into the world, on empty land within 2 hexes of your settlements. It holds one of its parents\' domains and seeks a hidden throne. Once per god, 2 children to a pantheon. Costs 2 actions.' },
-  sire: { target: 'sire', name: 'Raise a demigod', help: 'A hero is born to you and your people in one of your settlements, or to you and a lesser power you are patron of. It walks the map on a quest: if it succeeds, it rises as a new AI god beside you; if it fails twice, it falls. Court it from anywhere to help with its trial. One demigod per god.' },
+  beget: { target: 'cradle', name: 'Raise a godly child', help: 'With another god of your pantheon, bring a new AI god into the world, on empty land within 2 hexes of your settlements. It holds one of its parents\' domains and seeks a hidden throne. Once per god, 3 children to a pantheon. Costs 2 actions.' },
+  sire: { target: 'sire', name: 'Raise a demigod', help: 'A hero is born to you and your people in one of your settlements, or to you and a lesser power you have courted (any favour will do). It walks the map on a quest: if it succeeds, it rises as a new AI god beside you; if it fails twice, it falls. Court it from anywhere to help with its trial. Each god may have one with its people and one with a lesser power.' },
   claim: { name: 'Claim the throne', help: 'Take the empty throne in this hex: its domain becomes yours. You need a settlement on or next to it. Already holding 3 domains? It gives 1 Divine Power and hides somewhere else.' },
   ascend: { name: 'Ascension rite', help: 'Spend your whole turn in a settlement holding two of your artifacts or a living legend to reach for an unclaimed domain. The gods above answer on a 4+.' },
   ley: { domain: 'Arcana', target: 'land', name: 'Bind the ley', help: 'This hex and its neighbours become ley lines, and hidden things within 2 hexes are revealed.' },
