@@ -1,5 +1,6 @@
 // The end screen's family tree of the gods, as an SVG string: one frame per pantheon, one row per generation, lines from parents down to children.
-import { godName, standing, tarot } from './game.js';
+import { godName, powers, standing, tarot } from './game.js';
+import { LESSER_POWERS } from './data.js';
 
 const W = 144, GAP = 16, PAD = 12, HEAD = 30, LANE = 8;
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch]);
@@ -94,16 +95,30 @@ const home = (g, pid) => standing(g).find((x) => x.members.includes(pid)) || (g.
 
 const tarotText = (g, pid) => { const t = tarot(g, pid); return t ? `. Tarot: ${t.name}, ${t.done ? 'fulfilled' : 'not fulfilled'}` : ''; };
 
+// Those on the tree who are not gods: demigods a god raised that still walk the map, and the lesser powers that had a child with a god, slain or not.
+// Each takes an id after the gods' and stands in the frame of the child's first parent.
+function godlyKin(g) {
+  const heroes = powers(g, 'demigod').map((c) => c.feature).filter((f) => f.parent !== undefined);
+  const mates = new Map(), kin = [];
+  const add = (x) => { kin.push({ id: g.players.length + kin.length, ...x }); return kin.at(-1).id; };
+  const born = (parent, blood, name) => [parent, ...(blood ? [mates.get(name) ?? mates.set(name, add({ first: name, by: parent, parents: [], notes: [Object.values(LESSER_POWERS).find((k) => k.title === name || k.titles?.includes(name))?.name, 'Lesser power'].filter(Boolean) })).get(name)] : [])];
+  const parents = new Map(g.players.map((p) => [p.id, p.demigod ? born(p.parents[0], p.blood, p.mate) : [...new Set(p.parents || [])]]));
+  for (const f of heroes) add({ first: f.name, by: f.parent, parents: born(f.parent, f.blood, f.mate), mate: f.mate, notes: [`Demigod, born round ${f.born}`, 'On a quest'] });
+  return { kin, parents };
+}
+
 export function godTree(g) {
   const homes = g.players.map((p) => home(g, p.id));
+  const { kin, parents } = godlyKin(g);
   const groups = [...new Set(homes)].sort((a, b) => !a - !b || (a && (a.fallen ?? -1) - (b.fallen ?? -1)) || 0);
-  const nodes = groups.flatMap((x) => g.players.filter((p) => homes[p.id] === x)
-    .map((p) => ({ id: p.id, group: x, parents: [...new Set(p.parents || [])], twin: p.twin })));
+  const nodes = groups.flatMap((x) => [...g.players.filter((p) => homes[p.id] === x).map((p) => ({ id: p.id, group: x, parents: parents.get(p.id), twin: p.twin })),
+    ...kin.filter((k) => homes[k.by] === x).map((k) => ({ id: k.id, group: x, parents: k.parents }))]);
   const text = new Map(g.players.map((p) => {
     // A twin is named after its town: "Tolvan of Sariawold, the Star-Elder".
     const name = godName(g, p.id), [, first, title] = name.match(p.twin !== undefined ? /^(.+?) (of .+)$/ : /^(.+?),? (the .+)$/) || [0, name, ''];
     return [p.id, { first, lines: [...wrap(title, 21).map((s) => [s, 'tline']), ...wrap(p.domains.join(', '), 21).map((s) => [s, 'tline']), ...(tarot(g, p.id) ? [[`Tarot: ${tarot(g, p.id).name}`, 'tline tarot']] : []), ...(origin(p) ? [[origin(p), 'tnote']] : [])] }];
   }));
+  for (const k of kin) { const [a, ...rest] = wrap(k.first, 17); text.set(k.id, { first: a, lines: [...rest.map((s) => [s, 'tname']), ...k.notes.map((s) => [s, 'tnote'])] }); }
   const H = 27 + 15 * Math.max(...[...text.values()].map((x) => x.lines.length));
   const t = layoutTree(nodes, H);
   const winners = g.winner?.id === undefined && !g.winner?.ids ? [] : g.winner.ids || [g.winner.id];
@@ -116,16 +131,22 @@ export function godTree(g) {
       <rect class="tcard${won ? ' won' : ''}" x="${x}" y="${y}" width="${W}" height="${H}" rx="4" /><rect x="${x + 1}" y="${y + 1}" width="6" height="${H - 2}" rx="2" fill="${esc(p.color)}" />
       <text class="tname" x="${x + 13}" y="${y + 17}">${esc(clip(`${won ? '♛ ' : ''}${first}`, 17))}</text>${lines.map(([s, cls], k) => `<text class="${cls}" x="${x + 13}" y="${y + 32 + 15 * k}">${esc(s)}</text>`).join('')}</g>`;
   };
+  const other = (k) => {
+    const { x, y } = t.at.get(k.id), { first, lines } = text.get(k.id);
+    return `<g><title>${esc(`${k.first}: ${k.notes.join(', ')}`)}</title><rect class="tcard kin" x="${x}" y="${y}" width="${W}" height="${H}" rx="16" />
+      <text class="tname" x="${x + 13}" y="${y + 17}">${esc(first)}</text>${lines.map(([s, cls], n) => `<text class="${cls}" x="${x + 13}" y="${y + 32 + 15 * n}">${esc(s)}</text>`).join('')}</g>`;
+  };
   return `<svg class="tree" viewBox="0 0 ${t.width} ${t.height}" style="width:${t.width}px;min-width:${Math.round(t.width * 0.85)}px" aria-hidden="true">${t.boxes.map(frame).join('')}
-    ${t.lines.map((l, k) => `<path class="tlink${l.split ? ' split' : ''}" stroke="${l.split ? '#8b2e1f' : FAMILY[k % FAMILY.length]}" d="${l.d}" />`).join('')}${g.players.map(card).join('')}</svg>`;
+    ${t.lines.map((l, k) => `<path class="tlink${l.split ? ' split' : ''}" stroke="${l.split ? '#8b2e1f' : FAMILY[k % FAMILY.length]}" d="${l.d}" />`).join('')}${g.players.map(card).join('')}${kin.map(other).join('')}</svg>`;
 }
 
 // The same tree in sentences, for screen readers.
 export function godTreeText(g) {
-  return g.players.map((p) => {
+  const { kin } = godlyKin(g);
+  return [...g.players.map((p) => {
     const x = home(g, p.id), from = p.twin !== undefined ? `, twin of ${godName(g, p.twin)}` : p.parents ? `, ${p.demigod ? 'risen demigod born of' : 'child of'} ${[...p.parents.map((q) => godName(g, q)), ...(p.mate ? [p.mate] : [])].join(' and ')}` : '';
     return `${godName(g, p.id)}${from}: ${x ? `${x.fallen === null ? 'in' : 'once in'} ${x.name}` : 'in no pantheon'}${tarotText(g, p.id)}.`;
-  });
+  }), ...kin.map((k) => `${k.first}: ${k.parents.length ? `demigod on a quest, born of ${godName(g, k.by)} and ${k.mate}` : 'lesser power, parent of a demigod'}.`)];
 }
 
 // The family tree of the peoples, from familyTree in game.js: one frame per race that split, with the lineages under the people they left.

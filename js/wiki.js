@@ -64,7 +64,7 @@ export function wikiSections(tree = []) {
         `${POWER.evil} for each ancient evil you helped defeat`,
         `1 for every ${POWER.faithPer} hexes where your peoples live, and 1 for each temple in your settlements`,
         `${AMBITION_POWER} for each Ambition step reached`,
-        `${PANTHEON.child} for each godly child you are a parent of, ${PANTHEON.grown} once it is a full god, and ${PANTHEON.grown} for a demigod of yours that has risen`,
+        `${PANTHEON.child} for each godly child you are a parent of, ${PANTHEON.grown} once it is a full god, and ${PANTHEON.grown} for a demigod of yours that has risen, plus ${PANTHEON.kin} more for each of these after your first`,
         '1 for each state you share with another god',
         'Plus trade from pacts and markets, and the bonuses domains, traits and artifacts give',
       ].map((t) => `<li>${esc(t)}</li>`).join('')}</ul>`),
@@ -104,7 +104,7 @@ export function wikiSections(tree = []) {
       entry('Cursed relics', p(`About 1 ancient relic in ${CURSE_CHANCE} is cursed. ${CURSE_TEXT}`)),
     ] },
     { id: 'powers', title: 'Lesser powers', entries: [
-      entry('Lesser powers', p(`Neutral beings on the map, 1 for every 3 gods. Any god with a settlement within 3 hexes can court one (1 action, +1 favour, up to ${POWER_FAVOR.max}). The god with the most favour, ${POWER_FAVOR.patron} or more, is its patron: ${POWER_FAVOR.power} Divine Power and the power's boon every round. A rival takes it over only by outbidding the patron.`), { svg: feat('power') }),
+      entry('Lesser powers', p(`Neutral beings on the map, 1 for every 2 gods. Any god with a settlement within 3 hexes can court one (1 action, +1 favour, up to ${POWER_FAVOR.max}). The god with the most favour, ${POWER_FAVOR.patron} or more, is its patron: ${POWER_FAVOR.power} Divine Power and the power's boon every round. A rival takes it over only by outbidding the patron.`), { svg: feat('power') }),
       entry('Demands', p(`Each round a power asks for one thing, shown on its hover card. A court that meets the demand is worth ${POWER_FAVOR.demand} favour instead of 1.`)),
       ...Object.values(POWER_DEMANDS).map((d) => entry(d.name, p(d.text))),
       entry('Wrath', p(`A power nobody courts for ${POWER_FAVOR.neglect} rounds turns wrathful: it batters settlements within 2 hexes about every other round until a god courts it. In the late era a wrathful power may reach for an empty throne like a would-be god.`)),
@@ -117,7 +117,7 @@ export function wikiSections(tree = []) {
       entry('Betraying a pantheon', p(`A god that attacks a fellow member breaks the pact and is cast out. With fewer than ${PANTHEON.min} gods left, the pantheon falls apart.`)),
       entry('Godly children', p(`${ACTIONS.beget.help} The child plays its own turns with ${PANTHEON.actions} actions a round and shares its pantheon's pacts. It can't win on its own while it is a child, but shares its pantheon's Dominion.`)),
       entry('Seeking a throne', p(`For each godly child, an empty throne hides somewhere in the world. The child senses a hidden throne within ${PANTHEON.sense} hexes of its towns, 1 hex further each round it lives, and becomes a full god, with ${MAX_ACTIONS} actions and every way to win, when it claims one. Any other god that finds the throne first can take it.`)),
-      entry('Demigod quests', p(`A demigod with a patron walks up to ${QUEST.walk} hexes a round to the site of its quest and faces a trial: ${QUEST.need} or more on a d6, +${QUEST.aid} in a round its patron courts it, +${QUEST.blood} if a lesser power is its other parent. Failing ${QUEST.lives} times kills it. Success raises it to godhood: a full AI god with a free throne's domain, in its patron's pantheon if there is one. A rival that wins more of its favour becomes its patron, and gains its loyalty.`)
+      entry('Demigod quests', p(`A demigod with a patron walks up to ${QUEST.walk} hexes a round to the site of its quest and faces a trial: ${QUEST.need} or more on a d6, +${QUEST.aid} in a round its patron courts it, +${QUEST.blood} if a lesser power is its other parent. Failing ${QUEST.lives} times kills it. Success raises it to godhood: a full AI god with a free throne's domain (or a hidden throne's, if no other is free), in its patron's pantheon if there is one. A rival that wins more of its favour becomes its patron, and gains its loyalty.`)
         + dl(Object.values(QUESTS).map((q) => [q.name, esc(`${q.text[0].toUpperCase()}${q.text.slice(1)}.${q.trial ? ` ${q.trial}` : ''}`)]))),
     ] },
     { id: 'legends', title: 'Legends', entries: [
