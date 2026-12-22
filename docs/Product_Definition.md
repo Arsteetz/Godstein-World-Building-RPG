@@ -759,7 +759,7 @@ The game is browser-only: there is nothing to install, and it plays in any moder
 - **Draft:** keep 2, the swap pool, then the god sheet with the people and artifact builders.
 - **Map choice:** 3 candidate worlds, with a reroll.
 - **Main game:** the map, your god and powers, the round's event, diplomacy, planning and results.
-- **End of game:** final scores, then the setting export.
+- **End of game:** the outcome and the exports first, then a ranking with one line per god that opens to its domains, followers, legacy and Tarot card. Pantheons, the chronicle and the map key start folded.
 - **Not built yet:** the Council of the Gods pop-up.
 
 ### Setting export (as built)
