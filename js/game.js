@@ -1,6 +1,6 @@
 // Game rules: setup, orders, simultaneous resolution, events and scoring. No DOM here.
 import { makeRng, hashString } from './rng.js';
-import { DOMAINS, NATURAL_DOMAINS, GOD_COLORS, BIOMES, RELIEF, ACTIONS, LEGEND_KINDS, EVENTS, EVENT_DECKS, MAX_DOMAINS, LEGEND_ROUNDS, ARTIFACT_EFFECTS, AMBITIONS, AMBITION_POWER, TAROT,
+import { DOMAINS, NATURAL_DOMAINS, GOD_COLORS, BIOMES, RELIEF, ACTIONS, LEGEND_KINDS, EVENTS, EVENT_DECKS, DOMAIN_TITLES, MAX_DOMAINS, LEGEND_ROUNDS, ARTIFACT_EFFECTS, AMBITIONS, AMBITION_POWER, TAROT,
   BUILDINGS, MAX_BUILDINGS, maxBuildings, CULT_ROUNDS, PEACEFUL, LEGEND_NAMES, DEVOTION, MORTAL_DEEDS, SETTLE_GAP, DEEDS, VICTORIES, PRAYER, PRAYERS, LESSER_POWERS, POWER_FAVOR, POWER_DEMANDS, RELIC_TYPES, CURSE_CHANCE, ANCIENT_ARTIFACTS, relicType, raceTrait } from './data.js';
 import { generateWorld, neighbors, distance, isLand, hexLabel, habitability, travelCost, findRoutes, findProvinces } from './world.js';
 
@@ -928,6 +928,7 @@ function claimDomain(g, pid, d, out, how, rng) {
   p.domains.push(d);
   g.unclaimed = g.unclaimed.filter((x) => x !== d);
   out(`${godName(g, pid)} claims the empty throne of ${d} ${how}! Its power is theirs, and its absence no longer shapes the world.`, 'throne');
+  if (p.ai) p.godName += ` and ${DOMAIN_TITLES[d][1]}`; // a third throne joins the title; the old title stays readable in the log
 }
 
 function newPeople(g, name, race, god, hex) {

@@ -839,18 +839,18 @@ const AI_GOD_NAMES = ['Vaelith', 'Orsk', 'Mirrade', 'Tolvan', 'Seshet', 'Kauros'
   'Qelara', 'Rhovan', 'Sylvane', 'Ulmeth', 'Vorrel', 'Wyndra', 'Xandrel', 'Yselle', 'Zorath', 'Ashkavar', 'Bryndolf', 'Cassivane', 'Drovenna', 'Elbrecht',
   'Fenmora', 'Galdris', 'Harvethe', 'Ixmara', 'Jedrun', 'Kolvane', 'Lirasel', 'Morrigath', 'Nethrin', 'Orvane', 'Phelor', 'Quorin', 'Rasmeth', 'Sevrin',
   'Tavorra', 'Uldane', 'Valkrae', 'Wenhaldt', 'Yrsolde', 'Zhaelos'];
-const AI_EPITHETS = ['the Unseen', 'the Old', 'of the Long Road', 'the Bright-Eyed', 'Who Waits', 'the Many-Handed', 'of Salt and Ash', 'the Quiet',
-  'the Deep', 'of the First Fire', 'the Patient', 'the Hungry', 'the Winter-Veiled', 'Who Hides the Sun', 'the Bone-Crowned', 'Who Waits Below',
-  'of the Rusting Tide', 'Who Counts Teeth', 'of Broken Mirrors', 'the Unremembered', 'the Moon-Tearful', 'Who Keeps the Horn', 'of the Last Dawn', 'the Clockwork Saint',
-  'the Silken Hunger', 'the Brass-Hearted', 'Who Drowns Quietly', 'the Many-Eyed', 'of the Blood Night', 'the Hollow Crown', 'Who Bargains in Ink', 'the Ever-Watching',
-  'the Manyfaced', 'Who Lives in Many', 'of the Black Sun', 'of Sealed Tongues', 'Who Pays Every Price', 'the Unsleeping', 'the Courteous Knife', 'of the Endless Stair',
-  'Who Listens in Shadows', 'of the Third Harvest', 'Who Counts the Dead', 'of Rusted Iron', 'the Unforgetting', 'of Glass and Rain', 'the Last Lantern', 'Who Keeps the Wall',
-  'of Ten Thousand Doors', 'the Patient Flood', 'Who Gnaws the Dark', 'the Seventh Bell', 'of Borrowed Light', 'Mother of Mists', 'the Unwritten', 'of the Long Winter',
-  'Who Walks Behind', 'the Unanswering', 'Who Shattered Order', 'the Tidebound', 'of Salt and Thunder', 'the Hungering', 'Who Wears the Winter', 'the Forge-Father',
-  'of Cinder and Oath', 'the Cloud-Crowned', 'Who Dreams in Stone', 'the Sleeping Titan', 'the Wyrm-Throned', 'of the Drowned Court', 'the Sundered Crown', 'the Rimeheart',
-  'of the Hollow Halls', 'the Seventh Son', 'the Forgetful', 'the Twelve-Eyed'];
+// An AI god's title joins a word from each of its two drafted thrones: the first throne's [0] and the second's [1], as in "the Ember-Smith".
+// A claimed third throne adds its [1]: "the Ember-Smith and Warlord".
+const DOMAIN_TITLES = {
+  Arcana: ['Spell', 'Mage'], Chaos: ['Havoc', 'Breaker'], Commerce: ['Coin', 'Merchant'], Darkness: ['Shadow', 'Shade'], Death: ['Bone', 'Reaper'],
+  Forge: ['Iron', 'Smith'], Infernal: ['Hell', 'Fiend'], Knowledge: ['Lore', 'Sage'], Life: ['Bloom', 'Healer'], Light: ['Sun', 'Lantern'],
+  Nature: ['Thorn', 'Hunter'], Order: ['Oath', 'Judge'], Peace: ['Calm', 'Dove'], Prophecy: ['Omen', 'Oracle'], Spirit: ['Soul', 'Shepherd'],
+  Tempest: ['Storm', 'Thunderer'], Time: ['Hour', 'Elder'], Trickery: ['Mask', 'Trickster'], Twilight: ['Dusk', 'Gatekeeper'], War: ['Battle', 'Warlord'],
+  Astral: ['Star', 'Voidwalker'], Blood: ['Crimson', 'Avenger'], Draconic: ['Dragon', 'Wyrm'], Earth: ['Stone', 'Titan'], Flame: ['Ember', 'Firebrand'],
+  Frost: ['Ice', 'Winterlord'], Grave: ['Tomb', 'Gravewarden'], Moon: ['Lunar', 'Moonchild'], Psychic: ['Mind', 'Dreamer'], Travel: ['Road', 'Wanderer'],
+};
 
-return { DOMAINS, DOMAIN_INFO, NATURAL_DOMAINS, UNCLAIMED_EFFECTS, DOMAIN_POWERS, PEOPLE_TRAITS, PEOPLE_TRAIT_COUNT, RACE_TRAITS, ALL_TRAITS, raceTrait, RACES, ARTIFACT_EFFECTS, RELIC_TYPES, relicType, CURSE_TEXT, CURSE_CHANCE, PRAYER, PRAYERS, POWER_FAVOR, POWER_DEMANDS, LESSER_POWERS, VICTORIES, choicesFor, ALIGNMENTS, GOD_COLORS, BIOMES, BIOME_GOALS, BIOME_CLASHES, WORLD_GOALS, RELIEF, WONDERS, WONDER_BASE, AMBITION_POWER, AMBITIONS, WONDER_TEXT, WONDER_LORE, ANCIENT_ARTIFACTS, ANCIENT_EVILS, ACTIONS, MAX_DOMAINS, LEGEND_ROUNDS, LEGEND_KINDS, LEGEND_NAMES, BUILDINGS, MAX_BUILDINGS, maxBuildings, DEVOTION, MORTAL_DEEDS, SETTLE_GAP, DEEDS, CULT_ROUNDS, PEACEFUL, EVENTS, EVENT_DECKS, AI_STRATEGY, TAROT, FRIENDLY_PAIRS, RIVAL_PAIRS, PACT_KEEPERS, PACT_BREAKERS, AI_GOD_NAMES, AI_EPITHETS };
+return { DOMAINS, DOMAIN_INFO, NATURAL_DOMAINS, UNCLAIMED_EFFECTS, DOMAIN_POWERS, PEOPLE_TRAITS, PEOPLE_TRAIT_COUNT, RACE_TRAITS, ALL_TRAITS, raceTrait, RACES, ARTIFACT_EFFECTS, RELIC_TYPES, relicType, CURSE_TEXT, CURSE_CHANCE, PRAYER, PRAYERS, POWER_FAVOR, POWER_DEMANDS, LESSER_POWERS, VICTORIES, choicesFor, ALIGNMENTS, GOD_COLORS, BIOMES, BIOME_GOALS, BIOME_CLASHES, WORLD_GOALS, RELIEF, WONDERS, WONDER_BASE, AMBITION_POWER, AMBITIONS, WONDER_TEXT, WONDER_LORE, ANCIENT_ARTIFACTS, ANCIENT_EVILS, ACTIONS, MAX_DOMAINS, LEGEND_ROUNDS, LEGEND_KINDS, LEGEND_NAMES, BUILDINGS, MAX_BUILDINGS, maxBuildings, DEVOTION, MORTAL_DEEDS, SETTLE_GAP, DEEDS, CULT_ROUNDS, PEACEFUL, EVENTS, EVENT_DECKS, AI_STRATEGY, TAROT, FRIENDLY_PAIRS, RIVAL_PAIRS, PACT_KEEPERS, PACT_BREAKERS, AI_GOD_NAMES, DOMAIN_TITLES };
 })();
 M.names = (() => {
 // Naming styles, one per culture. A people names the land nearest its homeland in its own style.
@@ -1439,7 +1439,7 @@ return { mapSize, neighbors, distance, isLand, habitability, travelCost, generat
 M.game = (() => {
 // Game rules: setup, orders, simultaneous resolution, events and scoring. No DOM here.
 const { makeRng, hashString } = M.rng;
-const { DOMAINS, NATURAL_DOMAINS, GOD_COLORS, BIOMES, RELIEF, ACTIONS, LEGEND_KINDS, EVENTS, EVENT_DECKS, MAX_DOMAINS, LEGEND_ROUNDS, ARTIFACT_EFFECTS, AMBITIONS, AMBITION_POWER, TAROT,
+const { DOMAINS, NATURAL_DOMAINS, GOD_COLORS, BIOMES, RELIEF, ACTIONS, LEGEND_KINDS, EVENTS, EVENT_DECKS, DOMAIN_TITLES, MAX_DOMAINS, LEGEND_ROUNDS, ARTIFACT_EFFECTS, AMBITIONS, AMBITION_POWER, TAROT,
   BUILDINGS, MAX_BUILDINGS, maxBuildings, CULT_ROUNDS, PEACEFUL, LEGEND_NAMES, DEVOTION, MORTAL_DEEDS, SETTLE_GAP, DEEDS, VICTORIES, PRAYER, PRAYERS, LESSER_POWERS, POWER_FAVOR, POWER_DEMANDS, RELIC_TYPES, CURSE_CHANCE, ANCIENT_ARTIFACTS, relicType, raceTrait } = M.data;
 const { generateWorld, neighbors, distance, isLand, hexLabel, habitability, travelCost, findRoutes, findProvinces } = M.world;
 
@@ -2367,6 +2367,7 @@ function claimDomain(g, pid, d, out, how, rng) {
   p.domains.push(d);
   g.unclaimed = g.unclaimed.filter((x) => x !== d);
   out(`${godName(g, pid)} claims the empty throne of ${d} ${how}! Its power is theirs, and its absence no longer shapes the world.`, 'throne');
+  if (p.ai) p.godName += ` and ${DOMAIN_TITLES[d][1]}`; // a third throne joins the title; the old title stays readable in the log
 }
 
 function newPeople(g, name, race, god, hex) {
@@ -4475,7 +4476,7 @@ M.ai = (() => {
 // target order (goal, favored terrain, nearest), diplomacy stances, honesty rolls and the anti-runaway rule. No DOM here.
 const { makeRng } = M.rng;
 const G = M.game;
-const { RELIC_TYPES, LESSER_POWERS, AI_STRATEGY, FRIENDLY_PAIRS, RIVAL_PAIRS, PACT_KEEPERS, PACT_BREAKERS, AI_GOD_NAMES, AI_EPITHETS, ALIGNMENTS, BIOMES, ACTIONS,
+const { RELIC_TYPES, LESSER_POWERS, AI_STRATEGY, FRIENDLY_PAIRS, RIVAL_PAIRS, PACT_KEEPERS, PACT_BREAKERS, AI_GOD_NAMES, DOMAIN_TITLES, ALIGNMENTS, BIOMES, ACTIONS,
   DOMAIN_POWERS, RACES, PEOPLE_TRAITS, ARTIFACT_EFFECTS, PEOPLE_TRAIT_COUNT, MAX_DOMAINS, maxBuildings, choicesFor, TAROT } = M.data;
 const { neighbors, distance, isLand } = M.world;
 
@@ -4494,17 +4495,16 @@ function relicFor(p, rng) {
 }
 
 
-// Names each AI god. Its cards are kept, swapped and its sheet filled in as the draft reaches it (skipAiDraft).
+// Names each AI god; its title waits until its thrones are settled (the sheet step). Its cards are kept, swapped and its sheet filled in as the draft reaches it (skipAiDraft).
 function setupAis(g) {
   const rng = makeRng(g.rng);
   const used = new Set(g.players.filter((p) => !p.ai).map((p) => p.letter));
   const names = rng.shuffle(AI_GOD_NAMES);
-  const epithets = rng.shuffle(AI_EPITHETS);
   for (const p of g.players.filter((x) => x.ai)) {
     const name = names.find((n) => !used.has(n[0])) || names[0];
     names.splice(names.indexOf(name), 1);
     used.add(name[0]);
-    Object.assign(p, { godName: `${name} ${epithets.pop()}`, letter: name[0], alignment: rng.pick(ALIGNMENTS) });
+    Object.assign(p, { godName: name, letter: name[0], alignment: rng.pick(ALIGNMENTS) });
   }
   g.rng = rng.state();
 }
@@ -4526,6 +4526,7 @@ function aiDraftStep(g, p, rng) {
     const effect = rng.pick(effects);
     const [artifactType, artifact] = relicFor(p, rng);
     Object.assign(p, {
+      godName: `${p.godName} the ${DOMAIN_TITLES[p.domains[0]][0]}-${DOMAIN_TITLES[p.domains[1]][1]}`,
       followers: a.people, people: { name: a.people, race: a.people }, traits: [pick1, rng.pick(traits.filter((t) => t !== pick1))].slice(0, PEOPLE_TRAIT_COUNT),
       artifact, artifactType, artifactEffect: effect, lore: `${a.archetype} and ${b.archetype}.`,
       // One Tarot card each, never one that repeats its own domains' Ambitions.
@@ -6516,7 +6517,7 @@ function soloDiplomacy() {
       : `<button data-pact="${a.id}">Propose a pact</button>`;
     return `<li>${chip(a)} <strong>${god(a.id)}</strong>${g.unclaimed.includes('Trickery') ? ` (${a.domains.map(esc).join(' & ')})` : ''} ${mood[AI.stance(g, a.id, me)]}. ${act}</li>`;
   };
-  return `<h2>Diplomacy</h2><p>${g.unclaimed.includes('Trickery') ? 'Trickery is unclaimed, so no god can hide its domains.' : 'The AI gods\' domains are hidden. Their mood toward you is the only clue.'}</p>
+  return `<h2>Diplomacy</h2><p>${g.unclaimed.includes('Trickery') ? 'Trickery is unclaimed, so no god can hide its domains.' : 'The AI gods\' domains are hidden. Their titles and their mood toward you are the only clues.'}</p>
     <ul class="pacts">${g.players.filter((p) => p.ai).map(row).join('')}</ul>
     ${ui.dip ? `<p role="status">${esc(ui.dip)}</p>` : ''}
     <p class="hint">In a pact, neither god attacks the other. Some gods always keep their word; some break it when it suits them. Breaking one yourself makes enemies.</p>

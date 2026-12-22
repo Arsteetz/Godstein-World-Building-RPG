@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import * as G from '../js/game.js';
 import * as AI from '../js/ai.js';
 import * as SIM from '../js/sim.js';
+import { DOMAINS, DOMAIN_TITLES } from '../js/data.js';
 
 function soloGame(ais, seed) {
   const g = G.newGame({ names: ['Me'], ais, rounds: 8, skipTimers: true, seed });
@@ -101,4 +102,23 @@ test('AI gods make artifacts that do something and unite a second state', () => 
     second += g.players.filter((p) => g.states.filter((s) => s.god === p.id && s.fallen === null).length >= 2).length;
   }
   assert.ok(made > 0 && second > 0);
+});
+
+test('an AI god\'s title comes from its thrones after the swap, and a claimed third joins it', () => {
+  assert.deepEqual(Object.keys(DOMAIN_TITLES).sort(), [...DOMAINS].sort(), 'every domain has title words');
+  const thirds = [];
+  for (const seed of ['title-1', 'title-2', 'title-3', 'title-4']) {
+    const g = SIM.setupGame({ gods: 8, rounds: 8, seed });
+    const check = () => {
+      for (const p of g.players) {
+        const [a, b, c] = p.domains;
+        assert.equal(p.godName.slice(p.godName.indexOf(' ')), ` the ${DOMAIN_TITLES[a][0]}-${DOMAIN_TITLES[b][1]}${c ? ` and ${DOMAIN_TITLES[c][1]}` : ''}`);
+      }
+    };
+    check();
+    for (let n = 0; n < 500 && g.stage !== 'end'; n++) AI.advance(g);
+    check();
+    thirds.push(...g.players.filter((p) => p.domains.length === 3));
+  }
+  assert.ok(thirds.length, 'some god claimed a third throne');
 });
