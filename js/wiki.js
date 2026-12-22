@@ -1,7 +1,7 @@
 // The in-game wiki: every rule a player can look up, built from the rules tables so it changes when they do.
 import { DOMAINS, DOMAIN_INFO, DOMAIN_POWERS, UNCLAIMED_EFFECTS, NATURAL_DOMAINS, PEOPLE_TRAITS, PEOPLE_TRAIT_COUNT, RACES, ARTIFACT_EFFECTS, ANCIENT_ARTIFACTS, PANTHEON, QUEST, QUESTS, VICTORIES, MORTAL_DEEDS, MORTAL_MOVES, PRAYER, PRAYERS, LESSER_POWERS, POWER_FAVOR, POWER_DEMANDS, RELIC_TYPES, CURSE_TEXT, CURSE_CHANCE,
   ANCIENT_EVILS, AMBITIONS, AMBITION_POWER, TAROT, ACTIONS, MAX_DOMAINS, LEGEND_KINDS, LEGEND_ROUNDS, EVENTS, EVENT_DECKS, WONDERS, WONDER_TEXT, WONDER_LORE, BIOMES, RELIEF,
-  BUILDINGS, MAX_BUILDINGS, CULT_ROUNDS, RACE_TRAITS, ALL_TRAITS, DEEDS, DEVOTION } from './data.js';
+  BUILDINGS, MAX_BUILDINGS, CULT_ROUNDS, RACE_TRAITS, ALL_TRAITS, DEEDS, DEVOTION, SCHISM } from './data.js';
 import { MAX_ACTIONS, MAX_HEXES, YEARS_PER_ROUND, ENDLESS_TARGET, LEGEND_TEXT, POWER, ART_FULL, HOLY_REACH, CUTS } from './game.js';
 import { swatch, FEATURE, FEATURE_NOTE } from './map.js';
 
@@ -53,6 +53,7 @@ export function wikiSections() {
         `1 for every ${POWER.faithPer} hexes where your peoples live, and 1 for each temple in your settlements`,
         `${AMBITION_POWER} for each Ambition step reached`,
         `${PANTHEON.child} for each godly child you are a parent of, ${PANTHEON.grown} once it is a full god, and ${PANTHEON.grown} for a demigod of yours that has risen`,
+        '1 for each state you share with another god',
         'Plus trade from pacts and markets, and the bonuses domains, traits and artifacts give',
       ].map((t) => `<li>${esc(t)}</li>`).join('')}</ul>`),
     ] },
@@ -71,6 +72,7 @@ export function wikiSections() {
     }) },
     { id: 'peoples', title: 'Races and traits', entries: [
       entry('Races', p(`A chosen people is one of: ${list(RACES)}. Its race brings one trait of its own, and it takes ${PEOPLE_TRAIT_COUNT} more: shared ones, or ones from your domains.`)),
+      entry('Several peoples', p('Every people with a town of yours lends you its race\'s trait, for as long as it has one. A people you spawn founds its first town by the end of the next round, unless it stands on a mountain. Two peoples of one race lend the trait only once.')),
       ...Object.values(RACE_TRAITS).map((t) => entry(t.name, p(t.text), { tag: t.race })),
       ...Object.values(PEOPLE_TRAITS).map((t) => entry(t.name, p(t.text), { tag: t.domain })),
     ] },
@@ -138,6 +140,8 @@ export function wikiSections() {
       ...Object.entries(RELIEF).map(([k, r]) => entry(r.name, p(r.defense ? `Defense +${r.defense}.` : 'No extra defense.'), { svg: k === 'lowland' ? '' : swatch(k) })),
       ...['ruins', 'reef', 'springs', 'battlefield'].map((t) => entry(FEATURE[t][2], p(FEATURE_NOTE[t]), { svg: feat(t) })),
       entry('Roads, trails and sea lanes', p(`After every event and every round, each town links to its 2 nearest towns by land: a road between towns of one god, a trail between towns of different gods or of none. Each port links to its 2 nearest ports by sea lane. A monster lair, a planar rift, a would-be god or an awakened evil on the way cuts a route until it is gone. ${list(Object.keys(CUTS).filter((k) => CUTS[k] === 'land').map((k) => EVENTS[k].name))} cut roads and trails within 2 hexes, and ${list(Object.keys(CUTS).filter((k) => CUTS[k] === 'sea').map((k) => EVENTS[k].name))} cut sea lanes, for that round and the next. ${EVENTS.gates.name} opens every cut route at once.`), { svg: swatch('route', { type: 'road' }) }),
+      entry('Shared states', p('For 1 action, a town in no state joins a state of a pact partner within 3 hexes. It leaves if the pact ends. The state still belongs to the god who rules it. A guest town can still be united into a state of your own.')),
+      entry('Schisms', p(`A state with ${SCHISM.size} or more of its god's towns, or ${SCHISM.mixed} or more when 2 of them belong to another people than its capital's, may start to quarrel over its god: more often with several peoples or low Devotion, and half as often at ${DEVOTION.fervent} Devotion or more. The towns that would leave are those of the other people, or the half farthest from the capital. A temple in one of them prevents or ends the quarrel; with none, the state splits ${SCHISM.rounds} rounds later. The part that leaves follows a twin: an AI god with the same first two domains but a will of its own, bound to the first by a pact. A god has one twin at most, and a twin has none; after that, both states keep the same god. The god you play keeps the part with the capital.`)),
       entry('Provinces', p('Every town in a state holds a province of the state\'s land, named for the town and the lay of the land. Each hex joins the town that is easiest to reach, and rivers and ridges are hard to cross, so province borders tend to follow them.'), { svg: swatch('province') }),
     ] },
   ];

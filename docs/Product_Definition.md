@@ -153,12 +153,13 @@ Each round covers **50 in-world years (400 to 500 years of history in a full gam
 | Action | Cost | What it does |
 | --- | --- | --- |
 | Found a settlement | 1 (+1 in jungle, or desert off a river) | A settlement of your chosen people on a land hex. Reveals wonders, ruins and thrones there. Mountains can't be settled without a trait. |
-| Spawn a people | 1 | A new people in a land hex. Your first spawn or settlement places your chosen people. Later spawns are tribes of a new people that may settle down into a hamlet of their own (Migration, below). |
+| Spawn a people | 1 | A new people in a land hex. Your first spawn or settlement places your chosen people. Later spawns are a new people, which founds a town of its own there by the end of the next round (not on a mountain) and lends you its racial trait while it has a town of yours. |
 | Fortify a settlement | 1 | +1 wall. |
 | Attack | 1 per attack | Armies against another god's or an independent settlement, a monster lair, a would-be god or an awakened evil. Attacks stack for strength. |
 | Shape terrain | 1 | Change a land hex's biome or relief. |
 | Create a landmark | 1 | A named landmark (1 Divine Power). |
 | Found a state | 1 | Unites 3 or more of your settlements within reach of each other into a state with a border; this hex is its capital. |
+| Join a partner's state | 1 | Your town, in no state yet, joins a pact partner's state within 3 hexes (section 5). |
 | Make an artifact | 2 (see section 6) | An artifact with one effect in one of your settlements. |
 | Raise a legend | 2 | A hero, builder, prophet, archmage or tyrant for 3 rounds (section 5). |
 | Inspire your people | 1 | Your people raise the building you choose in one of your settlements (2 at most per settlement; section 5). |
@@ -454,6 +455,8 @@ Each god builds one chosen people on its god sheet: a name, a race (or a group, 
 | Merfolk | **Tide-riders:** Your peoples spread every round from coastal settlements. |
 | A group (not a race) | **Bound by belief:** Faith gives 1 Divine Power for every 4 hexes your people live in, not 5. |
 
+**Several peoples (as built):** every people with a town under a god lends that god its race's trait, for as long as it has one. It can be spawned, conquered or won over. Two peoples of one race lend the trait only once.
+
 ### States and borders
 
 Chosen peoples exist as tribes or as states, and the web player draws state borders on the map.
@@ -462,8 +465,11 @@ Chosen peoples exist as tribes or as states, and the web player draws state bord
 - **Founding a state:** a god spends an action in one of its settlements to unite every settlement of its within reach (3 hexes, chained) into a state. It needs 3 or more settlements, and a name already in use gets its capital's name added. The state claims the land around each member settlement, gets a capital, and is worth 3 Divine Power.
 - **Growth:** new settlements within 2 hexes of a state join it. Order can claim more land with Proclaim the law.
 - **Civil war:** the Civil War event splits the largest state in two, and the breakaway half becomes independent. A state needs 4 or more settlements to split.
+- **Shared states (as built):** for 1 action, a town in no state joins a pact partner's state within 3 hexes, as a guest. The state still belongs to the god who rules it. Each god with a town in a shared state gains 1 Divine Power. Guests leave when the pact ends, and can still be united into a state of their own.
+- **Schism (as built):** at the end of a round, a state with 5 or more of its god's towns, or 4 or more when at least 2 belong to another people than its capital's, may start to quarrel over its god: 1 in 3, twice that with another people, 1 in 4 more when Restless, and half when Fervent. The towns that would leave are those of the other people, or the half farthest from the capital. A temple in one of them prevents or ends the quarrel. With none, the state splits 2 rounds later.
+- **Twin gods (as built):** the part that leaves follows a second version of its god: an AI god with the same first two domains, its own Tarot card and a pact with the first god. It can win alone. It takes the leaving people whole if the first god spawned them; otherwise its people is a new branch of the same race. A human's state can schism too, and the human keeps the capital's part. A god has one twin at most, and a twin has none. After that, or with 14 gods in the world, both states keep the same god.
 - **Collapse:** a state that loses its capital breaks back into tribes.
-- **Not built yet:** merging two states, and civil wars caused by a state growing too large or followers divided between rival gods.
+- **Not built yet:** merging two states.
 - **Independent states:** settlements with no god stay neutral; gods can conquer them or win them over.
 
 ### Mythic heroes and legends (as built)

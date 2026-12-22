@@ -1,7 +1,7 @@
 // Game rules: setup, orders, simultaneous resolution, events and scoring. No DOM here.
 import { makeRng, hashString } from './rng.js';
 import { DOMAINS, NATURAL_DOMAINS, GOD_COLORS, BIOMES, RELIEF, ACTIONS, LEGEND_KINDS, EVENTS, EVENT_DECKS, DOMAIN_TITLES, MAX_DOMAINS, LEGEND_ROUNDS, ARTIFACT_EFFECTS, AMBITIONS, AMBITION_POWER, TAROT,
-  BUILDINGS, MAX_BUILDINGS, maxBuildings, CULT_ROUNDS, PEACEFUL, LEGEND_NAMES, DEVOTION, MORTAL_DEEDS, MORTAL_MOVES, SETTLE_GAP, DEEDS, VICTORIES, PRAYER, PRAYERS, LESSER_POWERS, POWER_FAVOR, POWER_DEMANDS, PANTHEON, PANTHEON_NAMES, QUEST, QUESTS, AI_GOD_NAMES, PEOPLE_TRAITS, ALIGNMENTS, choicesFor, RELIC_TYPES, CURSE_CHANCE, ANCIENT_ARTIFACTS, relicType, raceTrait } from './data.js';
+  BUILDINGS, MAX_BUILDINGS, maxBuildings, CULT_ROUNDS, PEACEFUL, LEGEND_NAMES, DEVOTION, MORTAL_DEEDS, MORTAL_MOVES, SETTLE_GAP, DEEDS, VICTORIES, PRAYER, PRAYERS, LESSER_POWERS, POWER_FAVOR, POWER_DEMANDS, PANTHEON, SCHISM, PANTHEON_NAMES, QUEST, QUESTS, AI_GOD_NAMES, PEOPLE_TRAITS, ALIGNMENTS, choicesFor, RELIC_TYPES, CURSE_CHANCE, ANCIENT_ARTIFACTS, relicType, raceTrait } from './data.js';
 import { generateWorld, neighbors, distance, isLand, hexLabel, habitability, travelCost, findRoutes, findProvinces } from './world.js';
 
 export const MAX_ACTIONS = 3;
@@ -33,7 +33,7 @@ const rngOf = (g) => makeRng(g.rng); // callers write back g.rng = rng.state() s
 
 const newPlayer = (id, name, ai) => ({ id, name, color: GOD_COLORS[id], letter: (name.trim()[0] || String(id + 1)).toUpperCase(),
   hand: [], domains: [], godName: '', alignment: '', followers: '', people: { name: '', race: '' }, traits: [], artifact: '', artifactEffect: '',
-  lore: '', chosen: null, secrets: [], known: [], favor: 0, tally: {}, ambitions: {}, banked: 0, devotion: DEVOTION.start, swap: null, ai });
+  lore: '', chosen: null, raceTraits: [], secrets: [], known: [], favor: 0, tally: {}, ambitions: {}, banked: 0, devotion: DEVOTION.start, swap: null, ai });
 
 // ais: number of AI gods added after the human players (solo mode, PD section 8).
 export function newGame({ names, ais = 0, rounds = 8, diplomacyMin = 5, planningMin = 3, skipTimers = false, seed }) {
@@ -57,7 +57,7 @@ export function newGame({ names, ais = 0, rounds = 8, diplomacyMin = 5, planning
 // Fills fields added after a save was made, so older save files still load.
 export function migrate(g) {
   for (const p of g.players) {
-    p.traits ||= []; p.known ||= []; p.favor ||= 0; p.tally ||= {}; p.ambitions ||= {}; p.banked ||= 0; p.secrets ||= []; p.devotion ??= DEVOTION.start;
+    p.traits ||= []; p.known ||= []; p.favor ||= 0; p.tally ||= {}; p.ambitions ||= {}; p.banked ||= 0; p.secrets ||= []; p.raceTraits ||= []; p.devotion ??= DEVOTION.start;
     p.people ||= { name: p.followers || '', race: '' };
     // A save file is untrusted, and colours and letters go into HTML and SVG as they are: keep them to what newGame makes.
     p.color = GOD_COLORS[p.id]; p.letter = String(p.letter || p.id + 1).slice(0, 1);
@@ -143,7 +143,7 @@ export const has = (g, pid, d) => pid !== null && pid !== undefined && g.players
 let live = 0;
 const fire = (g, pid, t) => { if (live) { g.fired ||= {}; g.fired[t] = (g.fired[t] || 0) + 1; } return true; };
 const playing = (f) => (...a) => { live++; try { return f(...a); } finally { live--; } };
-export const trait = (g, pid, t) => pid !== null && pid !== undefined && ((g.players[pid].traits || []).includes(t) || raceTrait(g.players[pid].people?.race) === t);
+export const trait = (g, pid, t) => pid !== null && pid !== undefined && ((g.players[pid].traits || []).includes(t) || raceTrait(g.players[pid].people?.race) === t || !!g.players[pid].raceTraits?.includes(t));
 const stateMin = (g, pid, hex) => STATE_MIN - (trait(g, pid, 'founders') ? 1 : 0) - (wonderNear(g, pid, 'Navel of the World', hex, 3) ? 1 : 0);
 export const coastal = (w, c) => isLand(c) && neighbors(w, c.i).some((n) => w.cells[n].water === 'ocean');
 const DARK = ['Darkness', 'Death', 'Infernal'];
@@ -296,7 +296,9 @@ export function checkOrder(g, pid, type, hex) {
       break;
     case 'fortify': case 'artifact': case 'state': case 'own':
       if (!own) return 'Pick one of your own settlements.';
-      if (type === 'state' && s.state !== null) return 'This settlement already belongs to a state.';
+      if (type === 'state' && inOwnState(g, s)) return 'This settlement already belongs to a state.';
+      if (type === 'join' && s.state !== null) return 'This settlement already belongs to a state.';
+      if (type === 'join' && !partnerState(g, hex)) return 'No state of a pact partner lies within 3 hexes.';
       if (type === 'inspire' && (s.buildings || []).length >= maxBuildings(s)) return `This settlement holds at most ${maxBuildings(s)} buildings${s.capital ? '' : ' (a capital holds 1 more)'}.`;
       if (type === 'state' && stateMembers(g, hex, pid).length < stateMin(g, pid, hex)) return `A state needs ${stateMin(g, pid, hex)} or more of your settlements, each within 3 hexes of another${trait(g, pid, 'delvers') ? ' (5 between hills and mountains)' : ''}.`;
       break;
@@ -483,13 +485,18 @@ export function begetBlock(g, pid) {
 // Who this god can have a child with: [order detail, name].
 export const mates = (g, pid) => (pantheonOf(g, pid)?.members || []).filter((m) => m !== pid && !g.players[m].child).map((m) => [String(m), godName(g, m)]);
 
+// A Tarot card nobody holds, and that doesn't repeat a domain's Ambition.
+function dealCard(g, domains, rng) {
+  const cards = Object.keys(TAROT).filter((k) => !domains.includes(TAROT[k].by) && !g.players.some((p) => p.tarot === k));
+  return cards.length ? rng.pick(cards) : undefined;
+}
+
 // A new AI god born of others, in its patron's pantheon if it has one, with a first town.
 function newGod(g, first, d, title, extra, patron, hex, out, rng) {
   const race = g.players[rng.pick(extra.parents)].people?.race || '';
   const traits = choicesFor(PEOPLE_TRAITS, [d]).filter((t) => PEOPLE_TRAITS[t].domain);
-  const cards = Object.keys(TAROT).filter((k) => TAROT[k].by !== d && !g.players.some((p) => p.tarot === k));
   const p = Object.assign(newPlayer(g.players.length, first, true), { name: 'AI', firstName: first, godName: `${first} the ${DOMAIN_TITLES[d][0]}-${title}`, domains: [d], alignment: rng.pick(ALIGNMENTS),
-    followers: race, people: { name: `${first}'s kin`, race }, traits: traits.length ? [rng.pick(traits)] : [], tarot: cards.length ? rng.pick(cards) : undefined, born: g.round, ...extra });
+    followers: race, people: { name: `${first}'s kin`, race }, traits: traits.length ? [rng.pick(traits)] : [], tarot: dealCard(g, [d], rng), born: g.round, ...extra });
   g.players.push(p);
   const pan = pantheonOf(g, patron);
   for (const m of pan?.members || [patron]) g.pacts.push({ a: m, b: p.id, round: g.round });
@@ -612,7 +619,7 @@ export const claimGods = (g, c) => (c.pantheon === undefined ? [c.id] : g.panthe
 // ---------- Resolution ----------
 
 const ORDER_SEQUENCE = ['court', 'claim', 'ascend', 'spawn', 'settle', 'beget', 'sire', 'waystation', 'raise', 'fortify', 'inspire', 'cult', 'hall', 'ward', 'sanctuary', 'shape', 'upheaval', 'upthrust', 'glacier', 'ley',
-  'landmark', 'inter', 'artifact', 'market', 'bloodrite', 'state', 'law', 'legend', 'lore', 'dawn', 'bloom', 'convert', 'corrupt', 'bargain', 'steal', 'madden', 'dream', 'erode',
+  'landmark', 'inter', 'artifact', 'market', 'bloodrite', 'state', 'join', 'law', 'legend', 'lore', 'dawn', 'bloom', 'convert', 'corrupt', 'bargain', 'steal', 'madden', 'dream', 'erode',
   'dragonfire', 'wildfire', 'storm', 'starfall', 'beasts', 'broker', 'attack', 'warhost', 'custom'];
 
 export const resolveRound = playing((g) => {
@@ -627,6 +634,7 @@ export const resolveRound = playing((g) => {
   }
 
   answerPrayers(g, out);
+  gatherTraits(g);
 
   // Time gods save what they don't spend, and pay back what they borrowed.
   for (const p of g.players.filter((q) => has(g, q.id, 'Time'))) {
@@ -669,6 +677,7 @@ export const resolveRound = playing((g) => {
   childrenSeek(g, out, rng);
   stakeClaims(g, out);
   mapRoutes(g, out);
+  gatherTraits(g);
   for (const p of g.players) p.prayer = prayerFor(g, p.id, rng);
   g.rng = rng.state();
   g.orders = {};
@@ -786,6 +795,14 @@ function resolveOrder(g, o, out, rng) {
     case 'state':
       foundState(g, o.hex, o.pid, o.detail, out);
       break;
+    case 'join': {
+      const host = s.state === null && partnerState(g, o.hex);
+      if (!host) { out(`${s.name} finds no partner's state to join.`); break; }
+      s.state = host.id;
+      claimAround(g, o.hex, host.id);
+      out(`${name}'s ${s.name} joins ${host.name}, a state of ${godName(g, host.god)}: two gods now share it in peace.`, 'state');
+      break;
+    }
     case 'law': {
       let n = 0;
       for (const c of w.cells) if (isLand(c) && distance(w, c.i, o.hex) <= 2 && (c.state === null || c.state === s.state) && !(c.settlement && c.settlement.god !== o.pid)) { if (c.state === null) n++; c.state = s.state; }
@@ -1162,9 +1179,27 @@ function claimDomain(g, pid, d, out, how, rng) {
 
 function newPeople(g, name, race, god, hex) {
   const w = g.world;
-  const people = { id: `people-${w.peoples.length}`, name, race: race || name, god, origin: hex, round: g.round };
+  const people = { id: `people-${w.peoples.length}`, name, race: race || name, god, origin: hex, round: g.round, traits: [raceTrait(race || name)].filter(Boolean) };
   w.peoples.push(people);
   return people.id;
+}
+
+// Every people with a town under a god lends that god its race's trait, for as long as it has one.
+function gatherTraits(g) {
+  const race = new Map(g.world.peoples.map((x) => [x.id, raceTrait(x.race)]));
+  for (const p of g.players) p.raceTraits = [...new Set(ownCells(g, p.id).map((c) => race.get(c.settlement.people)).filter(Boolean))];
+}
+
+// A people a god spawned founds its first town where it appeared, the round after.
+function spawnedSettle(g, out, rng) {
+  const w = g.world;
+  for (const x of w.peoples.filter((y) => y.god !== null && y.round < g.round && y.id !== g.players[y.god].chosen && !w.cells.some((c) => c.settlement?.people === y.id))) {
+    const c = w.cells[x.origin];
+    if (c.people !== x.id || c.settlement || !isLand(c) || c.relief === 'mountains' || isBeast(c) || c.feature?.type === 'power') continue;
+    const hamlet = placeName(rng, g);
+    out(`The ${x.name} settle down and build ${hamlet}.`, 'mortal');
+    foundSettlement(g, x.god, c.i, hamlet, 0, out, rng, x.id);
+  }
 }
 
 // A god's chosen people appear where it first settles or spawns (built on the god sheet).
@@ -1517,24 +1552,26 @@ function wakeEvil(g, hex, out, rng) {
 
 // The settlements a state founded here would unite: this god's stateless settlements, each within 3 hexes of another.
 const dugIn = (g, pid, a, b) => trait(g, pid, 'delvers') && [a, b].every((i) => g.world.cells[i].relief !== 'lowland'); // Delvers' tunnels
+const inOwnState = (g, s) => s.state !== null && g.states[s.state].god === s.god; // a guest in a pact partner's state may still found one
 export function stateMembers(g, hex, pid) {
   const w = g.world;
   const members = [hex];
   for (let k = 0; k < members.length; k++) {
     for (const c of w.cells) {
-      if (c.settlement?.god === pid && c.settlement.state === null && !members.includes(c.i) && distance(w, c.i, members[k]) <= (dugIn(g, pid, c.i, members[k]) ? 5 : 3)) members.push(c.i);
+      if (c.settlement?.god === pid && !inOwnState(g, c.settlement) && !members.includes(c.i) && distance(w, c.i, members[k]) <= (dugIn(g, pid, c.i, members[k]) ? 5 : 3)) members.push(c.i);
     }
   }
   return members;
 }
 
+const stateName = (g, base, hex) => (g.states.some((x) => x.name === base) ? `${base} of ${g.world.cells[hex].settlement.name}` : base);
 function foundState(g, hex, pid, detail, out) {
   const w = g.world;
   const members = stateMembers(g, hex, pid);
   if (members.length < stateMin(g, pid, hex)) { out(`${godName(g, pid)} tries to found a state at ${w.cells[hex].settlement.name}, but too few settlements stand near it.`); return; }
   if (members.length < STATE_MIN) fire(g, pid, 'founders');
   const base = detail || `Realm of ${peopleName(g, w.cells[hex].settlement.people)}`;
-  const st = { id: g.states.length, name: g.states.some((x) => x.name === base) ? `${base} of ${w.cells[hex].settlement.name}` : base, god: pid, capital: hex, people: w.cells[hex].settlement.people, founded: g.round, fallen: null };
+  const st = { id: g.states.length, name: stateName(g, base, hex), god: pid, capital: hex, people: w.cells[hex].settlement.people, founded: g.round, fallen: null };
   g.states.push(st);
   for (const m of members) {
     const s = w.cells[m].settlement;
@@ -1566,6 +1603,116 @@ function collapseState(g, st, out) {
     if (c.settlement?.state === st.id) { c.settlement.state = null; c.settlement.capital = false; }
   }
   out(`${st.name} loses its capital and breaks apart into tribes.`, 'state');
+}
+
+// The towns of a state that hold to the god who rules it (it may have guests, see partnerState).
+const ruledTowns = (g, st) => g.world.cells.filter((c) => c.settlement?.state === st.id && c.settlement.god === st.god);
+// Towns that would leave together: up to half, the farthest from the capital first.
+function farHalf(g, st, towns) {
+  const rebels = towns.filter((c) => !c.settlement.capital).sort((a, b) => distance(g.world, b.i, st.capital) - distance(g.world, a.i, st.capital));
+  return rebels.slice(0, Math.ceil(rebels.length / 2));
+}
+
+// These towns leave a state and form one of their own, with the land around them. The first is its capital.
+function splitState(g, old, towns, name) {
+  const w = g.world, seat = towns[0];
+  const st = { id: g.states.length, name: stateName(g, name, seat.i), god: old.god, capital: seat.i, people: seat.settlement.people, founded: g.round, fallen: null };
+  g.states.push(st);
+  for (const c of towns) { c.settlement.state = st.id; c.settlement.capital = c === seat; }
+  for (const c of w.cells) if (c.state === old.id && towns.some((t) => distance(w, t.i, c.i) <= 1) && !(c.settlement && c.settlement.state === old.id)) c.state = st.id;
+  return st;
+}
+// The towns of a state turn to another god (or none) with all that is in them.
+function giveState(g, st, towns, god) {
+  st.god = god;
+  for (const c of towns) {
+    c.settlement.god = god;
+    for (const a of g.artifacts.filter((x) => x.hex === c.i)) a.god = god;
+    if (god !== null) for (const l of g.legends.filter((x) => x.alive && x.hex === c.i)) l.god = god;
+  }
+}
+
+// Who would leave this state in a schism, or null: the towns of another people than the capital's, or the far half of a large state. A temple in any of them keeps the faith whole.
+export function schismatics(g, st) {
+  if (st.fallen !== null || st.god === null || g.players[st.god].child) return null;
+  const towns = ruledTowns(g, st);
+  const home = g.world.cells[st.capital].settlement?.people;
+  const folk = new Map();
+  for (const c of towns) if (c.settlement.people !== home && !c.settlement.capital) folk.set(c.settlement.people, [...(folk.get(c.settlement.people) || []), c]);
+  const [other] = [...folk.values()].sort((a, b) => b.length - a.length);
+  const mixed = towns.length >= SCHISM.mixed && other?.length >= 2;
+  // Once they quarrel, the towns named then are the ones that leave.
+  const leave = st.quarrel ? towns.filter((c) => st.quarrel.towns.includes(c.i) && !c.settlement.capital) : mixed ? other : towns.length >= SCHISM.size ? farHalf(g, st, towns) : [];
+  return leave.length && !leave.some((c) => hasBuilding(c, 'temple')) ? { towns: leave, mixed } : null;
+}
+
+// Large states and states of several peoples quarrel over their god. If no temple rises among the towns that would leave, the state splits.
+function schisms(g, out, rng) {
+  for (const st of g.states.slice()) {
+    const who = schismatics(g, st);
+    if (!who) {
+      if (st.quarrel && st.fallen === null) out(`The faithful of ${st.name} are reconciled, and the state holds together.`, 'state');
+      delete st.quarrel;
+      continue;
+    }
+    const pid = st.god, dv = devotion(g, pid);
+    if (!st.quarrel) {
+      if (rng.next() >= (SCHISM.chance * (who.mixed ? 2 : 1) + (dv <= DEVOTION.restless ? SCHISM.restless : 0)) * (dv >= DEVOTION.fervent ? 0.5 : 1)) continue;
+      st.quarrel = { round: g.round, towns: who.towns.map((c) => c.i) };
+      out(`${who.mixed ? `The ${peopleName(g, who.towns[0].settlement.people)}` : 'The far towns'} of ${st.name} quarrel over the true will of ${godName(g, pid)}. Unless a temple rises in ${who.towns.length > 1 ? 'one of ' : ''}${listed(who.towns.map((c) => c.settlement.name))}, the state splits at the end of round ${g.round + SCHISM.rounds}.`, 'state');
+    } else if (g.round >= st.quarrel.round + SCHISM.rounds) {
+      delete st.quarrel;
+      schism(g, st, who.towns, out, rng);
+    }
+  }
+}
+
+// A state splits in two over its god. The seceding half follows a twin of that god with the same domains and its own Tarot card.
+// With no room for another god, or a twin already in the world, both states keep the same god.
+function schism(g, old, towns, out, rng) {
+  const w = g.world, pid = old.god, p = g.players[pid], seat = towns[0].settlement;
+  const folk = w.peoples.find((x) => x.id === seat.people);
+  const twin = p.twin === undefined && !g.players.some((q) => q.twin === pid) && g.players.length < GOD_COLORS.length;
+  const st = splitState(g, old, towns, `Realm of ${twin && folk?.id === p.chosen ? `the ${folk.name} of ${seat.name}` : peopleName(g, seat.people)}`);
+  devote(g, pid, -1);
+  if (!twin) { out(`Schism! ${old.name} splits in two over how to worship ${godName(g, pid)}. ${st.name} breaks away under the same god, with its capital at ${seat.name}.`, 'state'); return; }
+  const first = godName(g, pid).split(/ the |,| of /)[0], race = folk?.race || p.people?.race || '', domains = p.domains.slice(0, 2);
+  const q = Object.assign(newPlayer(g.players.length, first, true), { name: 'AI', letter: seat.name[0].toUpperCase(), twin: pid, born: g.round, domains, alignment: rng.pick(ALIGNMENTS),
+    godName: `${first} of ${seat.name}, the ${DOMAIN_TITLES[domains[0]][0]}-${DOMAIN_TITLES[domains.at(-1)][1]}`, traits: [...(p.traits || [])], tarot: dealCard(g, domains, rng),
+    lore: `The ${first} that ${st.name} believes in, since its schism from ${old.name}.` });
+  g.players.push(q);
+  g.pacts.push({ a: pid, b: q.id, round: g.round });
+  giveState(g, st, towns, q.id);
+  // A people this god spawned follows the twin whole; any other people splits, and its towns and tribes in the new state are a people of their own.
+  if (folk && folk.god === pid && folk.id !== p.chosen) { folk.god = q.id; q.chosen = folk.id; }
+  else {
+    q.chosen = newPeople(g, `${folk?.name || race} of ${seat.name}`, race, q.id, towns[0].i);
+    if (folk?.culture) w.peoples.at(-1).culture = folk.culture;
+    for (const c of w.cells.filter((x) => x.state === st.id && x.people === folk?.id)) { c.people = q.chosen; if (c.settlement?.god === q.id) c.settlement.people = q.chosen; }
+    st.people = q.chosen;
+  }
+  const kin = w.peoples.find((x) => x.id === q.chosen);
+  kin.traits = [...new Set([...q.traits, raceTrait(race)].filter(Boolean))];
+  q.people = { name: kin.name, race };
+  q.followers = race;
+  out(`Schism! ${old.name} splits in two over the true will of ${godName(g, pid)}. ${st.name} breaks away with ${towns.length} town${towns.length > 1 ? 's' : ''}, and the ${first} it worships is another god: ${q.godName}, a twin with a will of its own. A pact still binds the two.`, 'state');
+}
+
+// A pact partner's state within 3 hexes of this town, which it could join as a guest.
+export const partnerState = (g, hex) => { const { god } = g.world.cells[hex].settlement; return g.states.find((x) => x.god !== null && x.god !== god && x.fallen === null && hasPact(g, god, x.god) && g.world.cells.some((y) => y.state === x.id && distance(g.world, y.i, hex) <= 3)); };
+// Guests leave a state when their god's pact with its ruler ends.
+function guestsLeave(g, out) {
+  const w = g.world;
+  for (const c of w.cells) {
+    const s = c.settlement;
+    if (!s || s.god === null) continue;
+    const st = g.states[s.state];
+    if (st && st.god !== s.god && !hasPact(g, s.god, st.god)) {
+      s.state = null;
+      if (c.state === st.id) c.state = null;
+      out(`With no pact to bind them, ${godName(g, s.god)}'s ${s.name} leaves ${st.name}.`, 'state');
+    }
+  }
 }
 
 // Wards, oracle stones and some peoples turn harm aside. Returns true when the settlement is spared.
@@ -1645,6 +1792,9 @@ function endOfRound(g, out, rng) {
   psychicLeech(g, out);
   spreadFaith(g);
   mortalsAct(g, out, rng);
+  spawnedSettle(g, out, rng);
+  guestsLeave(g, out);
+  schisms(g, out, rng);
   // Satyrs' fey charm draws in an independent settlement nearby now and then.
   for (const c of w.cells.filter((x) => x.settlement?.god === null)) {
     const by = w.cells.filter((x) => x.settlement && distance(w, x.i, c.i) <= 2).map((x) => x.settlement.god).find((q) => q !== null && q !== undefined && trait(g, q, 'feycharm'));
@@ -2821,15 +2971,12 @@ function applyEvent(g, id, cell, out, rng) {
       break;
     }
     case 'civilwar': {
-      const sizes = g.states.filter((s) => s.fallen === null).map((s) => ({ s, members: w.cells.filter((c) => c.settlement?.state === s.id) }));
+      const sizes = g.states.filter((s) => s.fallen === null).map((s) => ({ s, members: ruledTowns(g, s) }));
       const big = sizes.filter((x) => x.members.length >= 4).sort((a, b) => b.members.length - a.members.length)[0];
       if (!big) { out('Unrest simmers, but no state is large enough to split.'); break; }
-      const rebels = big.members.filter((c) => !c.settlement.capital).sort((a, b) => distance(w, b.i, big.s.capital) - distance(w, a.i, big.s.capital));
-      const half = rebels.slice(0, Math.ceil(rebels.length / 2));
-      const st = { id: g.states.length, name: `Free ${peopleName(g, big.s.people)}`, god: null, capital: half[0].i, people: big.s.people, founded: g.round, fallen: null };
-      g.states.push(st);
-      for (const c of half) { c.settlement.god = null; c.settlement.state = st.id; c.settlement.capital = c === half[0]; for (const a of g.artifacts.filter((x) => x.hex === c.i)) a.god = null; }
-      for (const c of w.cells) if (c.state === big.s.id && half.some((h) => distance(w, h.i, c.i) <= 1)) c.state = st.id;
+      const half = farHalf(g, big.s, big.members);
+      const st = splitState(g, big.s, half, `Free ${peopleName(g, big.s.people)}`);
+      giveState(g, st, half, null);
       g.event.hex = half[0].i;
       out(`${big.s.name} splits! ${st.name} breaks away as an independent state.`);
       break;
@@ -2904,7 +3051,7 @@ function applyEvent(g, id, cell, out, rng) {
       break;
     }
     case 'knives': {
-      const st = g.states.filter((x) => x.fallen === null).map((x) => ({ x, m: w.cells.filter((c) => c.settlement?.state === x.id) })).filter((y) => y.m.length >= 2).sort((a, b) => b.m.length - a.m.length)[0];
+      const st = g.states.filter((x) => x.fallen === null).map((x) => ({ x, m: ruledTowns(g, x) })).filter((y) => y.m.length >= 2).sort((a, b) => b.m.length - a.m.length)[0];
       if (!st) { out('Knives are drawn in the dark, but no state is large enough to be torn.'); break; }
       const old = w.cells[st.x.capital], heir = st.m.filter((c) => c !== old).sort((a, b) => b.settlement.fort - a.settlement.fort)[0];
       for (const l of g.legends.filter((x) => x.alive && x.hex === old.i)) { l.alive = false; out(`The ${l.kind} ${l.name} is murdered in ${old.settlement.name}.`); }
@@ -3064,9 +3211,11 @@ export function scores(g) {
   // One pass over the map, bucketed by god: the per-god filters below made big games slow.
   const peopleGod = new Map(w.peoples.map((x) => [x.id, x.god]));
   const by = g.players.map(() => ({ mine: [], territory: 0, marks: [], followers: 0 }));
+  const shared = new Map(); // state id -> gods with towns in it
   for (const c of w.cells) {
     const sg = c.settlement?.god;
     if (by[sg]) by[sg].mine.push(c);
+    if (by[sg] && c.settlement.state !== null) { const st = c.settlement.state; if (!shared.has(st)) shared.set(st, new Set()); shared.get(st).add(sg); }
     if (c.state !== null && by[g.states[c.state].god]) by[g.states[c.state].god].territory++;
     if (by[c.landmark?.god]) by[c.landmark.god].marks.push(c);
     const pg = c.people ? peopleGod.get(c.people) : undefined;
@@ -3099,6 +3248,7 @@ export function scores(g) {
     const high = mine.filter((c) => c.relief !== 'lowland').length;
     const stateValue = POWER.state + (has(g, pid, 'Order') ? 4 : 0) + (trait(g, pid, 'lawbound') ? 2 : 0) + (hasArt(g, pid, 'lawcode') ? 1 : 0);
     const markets = noTrade ? 0 : mine.filter((c) => c.settlement.market).reduce((s, c) => s + Math.min(2, 1 + w.cells.filter((x) => x.settlement && x.i !== c.i && distance(w, x.i, c.i) <= 2).length), 0);
+    const leagues = [...shared.values()].filter((gods) => gods.size > 1 && gods.has(pid)).length;
     const trade = noTrade ? 0 : pacts * (1 + (trait(g, pid, 'merchants') ? 1 : 0))
       + liveArts(g, pid).filter((a) => a.effect === 'scales').reduce((t, a) => t + Math.min(3, routesAt(w, a.hex)), 0);
     const ley = has(g, pid, 'Arcana') || trait(g, pid, 'spellwrights') || hasArt(g, pid, 'orb') ? mine.filter((c) => c.ley).length : 0;
@@ -3121,7 +3271,7 @@ export function scores(g) {
     const faith = Math.floor(followers / (POWER.faithPer - (trait(g, pid, 'devoted') ? 1 : 0))) + mine.filter((c) => hasBuilding(c, 'temple')).length;
     const ambition = Object.values(p.ambitions || {}).reduce((s, n) => s + n, 0) * AMBITION_POWER;
     const children = g.players.filter((q) => q.parents?.includes(pid)).reduce((t, q) => t + (q.child ? PANTHEON.child : PANTHEON.grown), 0);
-    const bonus = { trade: trade + markets + halls, domain, faith, favor: p.favor || 0, ambition, children };
+    const bonus = { trade: trade + markets + halls + leagues, domain, faith, favor: p.favor || 0, ambition, children };
     // shortcut: draft point values from PD section 2 and first-guess bonuses; balance after playtests.
     const artPower = has(g, pid, 'Draconic') ? artifacts * POWER.artifact : Math.min(artifacts, ART_FULL) * POWER.artifact + Math.max(0, artifacts - ART_FULL);
     const relics = liveArts(g, pid).reduce((t, a) => t + (a.cursed ? 2 : 1) * ((a.type === 'jewel' ? 1 : 0) + (a.type === 'regalia' && w.cells[a.hex].settlement.capital ? 1 : 0)), 0);

@@ -323,6 +323,9 @@ export const VICTORIES = {
 
 // Pantheons: 3 or more gods bound by pacts. share: how far past its members' even share of the settlements a pantheon must reach to win.
 // A godly child acts with fewer actions and can't win until it claims a throne. It senses hidden thrones within `sense` hexes of its towns, and 1 hex further each round it lives.
+// Schisms: a state of `size` towns, or of `mixed` towns with 2 or more of another people, may start to quarrel at the end of a round (`chance`, twice that
+// if mixed, `restless` more if Restless, half if Fervent). It splits `rounds` later unless a temple stands in one of the towns that would leave.
+export const SCHISM = { size: 5, mixed: 4, chance: 1 / 3, restless: 1 / 4, rounds: 2 };
 export const PANTHEON = { min: 3, children: 2, actions: 2, sense: 4, stand: 3, settlements: 0.5, share: 0.1, cap: 0.85, child: 2, grown: 4 };
 // The quest a demigod walks the map for: `walk` hexes a round to a site at least `far` away, then a trial a round (d6, `need` or more) until it
 // passes or fails `lives` times. Its patron's court that round adds `aid`; a lesser power as its other parent adds `blood`.
@@ -347,7 +350,7 @@ export const ALIGNMENTS = ['Lawful Good', 'Neutral Good', 'Chaotic Good', 'Lawfu
 
 // Okabe-Ito palette: stays distinct for colour-blind players. Each god also gets a letter on the map.
 export const GOD_COLORS = ['#E69F00', '#56B4E9', '#CC79A7', '#F0E442', '#D55E00', '#FFFFFF', '#009E73', '#BBCC33', '#B79FDD', '#A6761D',
-  '#FFB3A1', '#7FE0D0', '#8C9EFF', '#D9C7A3']; // the last 4 only ever go to godly children and demigods
+  '#FFB3A1', '#7FE0D0', '#8C9EFF', '#D9C7A3']; // the last 4 only ever go to godly children, demigods and twins
 
 export const BIOMES = {
   deep: { name: 'Deep ocean', color: '#5f8aa6', terrain: 'island', defense: 0, water: true },
@@ -502,13 +505,14 @@ export const ANCIENT_EVILS = ['the Hollow King', 'the Worm Beneath', 'the Pale C
 // target: what the hex must hold (checked in game.js checkOrder). domain: only a god holding it may take the action.
 export const ACTIONS = {
   settle: { name: 'Found a settlement', help: 'Found a settlement of your people on a land hex, not next to another settlement. Reveals wonders, ruins and thrones there.' },
-  spawn: { name: 'Spawn a people', help: 'Create a new people (race or group) in a land hex.' },
+  spawn: { name: 'Spawn a people', help: 'Create a new people (race or group) in a land hex. By the end of next round it founds a town there (not on a mountain), and while it has a town of yours, you gain its race\'s trait.' },
   fortify: { name: 'Fortify a settlement', help: 'Add +1 wall to one of your settlements.' },
   attack: { name: 'Attack', help: 'Send armies at another god\'s settlement, a monster, a planar rift, a would-be god or an awakened evil. Stack attacks for strength; other gods\' attacks on the same evil add up.' },
   shape: { name: 'Shape terrain', help: 'Change a land hex\'s biome or relief.' },
   landmark: { name: 'Create a landmark', help: 'Raise a named landmark in a hex (1 Divine Power).' },
   court: { target: 'power', near: 3, name: 'Court a power', help: 'Win the favour of a lesser power within 3 hexes of your settlements (+1 favour, up to 5). The god with the most favour, 3 or more, is its patron: 2 Divine Power and its boon every round. A patron can court its own demigod from any distance, for +2 on its trial.' },
   state: { name: 'Found a state', help: 'Unite 3 or more of your settlements within reach of each other into a state with a border; this hex is its capital.' },
+  join: { target: 'own', name: 'Join a partner\'s state', help: 'Your town, in no state yet, joins a pact partner\'s state within 3 hexes: 1 Divine Power to each god who shares it, while the pact holds.' },
   artifact: { name: 'Make an artifact', help: 'Craft an artifact with one effect in one of your settlements. It never costs less than 1 action: if you have a discount to spare, you gain 1 Divine Power instead.' },
   legend: { name: 'Raise a legend', help: 'A hero (fights evils and monsters), builder (walls and new towns), prophet (wins tribes, +1 power a round), archmage (wards its home, reveals secrets, founds a magic school) or tyrant (+2 to nearby attacks, conquers, may rebel), sage (wards its home, reveals secrets, +1 power a round), merchant prince (+1 power a round, +2 with a pact) or explorer (reveals far, founds a far town) rises among your people for 3 rounds.' },
   inspire: { target: 'own', name: 'Inspire your people', help: 'Your people raise the building you choose in this settlement (2 at most, 3 in a capital): a castle, temple, magic school, war camp, library, market hall, harbor (coast only) or barrow.' },
