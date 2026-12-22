@@ -322,8 +322,18 @@ export const VICTORIES = {
 };
 
 // Pantheons: 3 or more gods bound by pacts. share: how far past its members' even share of the settlements a pantheon must reach to win.
-// A divine child acts with fewer actions and can't win until it holds a throne: it takes one once it has lived `age` rounds and has `power`.
-export const PANTHEON = { min: 3, children: 2, actions: 2, age: 2, power: 12, stand: 3, settlements: 0.5, share: 0.1, cap: 0.85, child: 2, grown: 4 };
+// A godly child acts with fewer actions and can't win until it claims a throne. It senses hidden thrones within `sense` hexes of its towns, and 1 hex further each round it lives.
+export const PANTHEON = { min: 3, children: 2, actions: 2, sense: 4, stand: 3, settlements: 0.5, share: 0.1, cap: 0.85, child: 2, grown: 4 };
+// The quest a demigod walks the map for: `walk` hexes a round to a site at least `far` away, then a trial a round (d6, `need` or more) until it
+// passes or fails `lives` times. Its patron's court that round adds `aid`; a lesser power as its other parent adds `blood`.
+export const QUEST = { walk: 3, far: 7, need: 5, aid: 2, blood: 1, lives: 2 };
+export const QUESTS = {
+  labour: { name: 'The Labour', text: 'slay a monster, evil, rift or would-be god', trial: 'It fights when it comes within 4 hexes, and can try again until it wins.' },
+  descent: { name: 'The Descent', text: 'go down among the dead, in ruins or a chasm', sites: ['ruins', 'chasm'] },
+  fire: { name: 'The Theft of Fire', text: 'steal fire from a volcano or hot springs', sites: ['volcano', 'springs'] },
+  champion: { name: 'The Contest', text: 'best the champion of another god\'s town' },
+  shore: { name: 'The Far Shore', text: 'reach a far coast and answer what waits there' },
+};
 export const PANTHEON_NAMES = ['the Elder Court', 'the Dawn Host', 'the Ember Throne', 'the Storm House', 'the Silver Table', 'the Deep Council', 'the First Flame',
   'the Star Assembly', 'the Nine Gates', 'the High Hall', 'the Ashen Circle', 'the Golden Bough'];
 
@@ -337,7 +347,7 @@ export const ALIGNMENTS = ['Lawful Good', 'Neutral Good', 'Chaotic Good', 'Lawfu
 
 // Okabe-Ito palette: stays distinct for colour-blind players. Each god also gets a letter on the map.
 export const GOD_COLORS = ['#E69F00', '#56B4E9', '#CC79A7', '#F0E442', '#D55E00', '#FFFFFF', '#009E73', '#BBCC33', '#B79FDD', '#A6761D',
-  '#FFB3A1', '#7FE0D0', '#8C9EFF', '#D9C7A3']; // the last 4 only ever go to divine children
+  '#FFB3A1', '#7FE0D0', '#8C9EFF', '#D9C7A3']; // the last 4 only ever go to godly children and demigods
 
 export const BIOMES = {
   deep: { name: 'Deep ocean', color: '#5f8aa6', terrain: 'island', defense: 0, water: true },
@@ -497,13 +507,14 @@ export const ACTIONS = {
   attack: { name: 'Attack', help: 'Send armies at another god\'s settlement, a monster, a planar rift, a would-be god or an awakened evil. Stack attacks for strength; other gods\' attacks on the same evil add up.' },
   shape: { name: 'Shape terrain', help: 'Change a land hex\'s biome or relief.' },
   landmark: { name: 'Create a landmark', help: 'Raise a named landmark in a hex (1 Divine Power).' },
-  court: { target: 'power', near: 3, name: 'Court a power', help: 'Win the favour of a lesser power within 3 hexes of your settlements (+1 favour, up to 5). The god with the most favour, 3 or more, is its patron: 2 Divine Power and its boon every round.' },
+  court: { target: 'power', near: 3, name: 'Court a power', help: 'Win the favour of a lesser power within 3 hexes of your settlements (+1 favour, up to 5). The god with the most favour, 3 or more, is its patron: 2 Divine Power and its boon every round. A patron can court its own demigod from any distance, for +2 on its trial.' },
   state: { name: 'Found a state', help: 'Unite 3 or more of your settlements within reach of each other into a state with a border; this hex is its capital.' },
   artifact: { name: 'Make an artifact', help: 'Craft an artifact with one effect in one of your settlements. It never costs less than 1 action: if you have a discount to spare, you gain 1 Divine Power instead.' },
   legend: { name: 'Raise a legend', help: 'A hero (fights evils and monsters), builder (walls and new towns), prophet (wins tribes, +1 power a round), archmage (wards its home, reveals secrets, founds a magic school) or tyrant (+2 to nearby attacks, conquers, may rebel), sage (wards its home, reveals secrets, +1 power a round), merchant prince (+1 power a round, +2 with a pact) or explorer (reveals far, founds a far town) rises among your people for 3 rounds.' },
   inspire: { target: 'own', name: 'Inspire your people', help: 'Your people raise the building you choose in this settlement (2 at most, 3 in a capital): a castle, temple, magic school, war camp, library, market hall, harbor (coast only) or barrow.' },
   cult: { target: 'cult', name: 'Answer a cult', help: 'In your own settlement, stamp out a cult. In another god\'s settlement whose cult worships you, call it to rise: the town turns to you on a 3+.' },
-  beget: { target: 'cradle', name: 'Raise a divine child', help: 'Only in a pantheon, once per god, 2 children to a pantheon. With another god of your pantheon, or a lesser power you are patron of, you bring a new AI god into your pantheon, on empty land within 2 hexes of your settlements. A demigod you are patron of joins as the child itself. Costs 2 actions.' },
+  beget: { target: 'cradle', name: 'Raise a godly child', help: 'With another god of your pantheon, bring a new AI god into the world, on empty land within 2 hexes of your settlements. It holds one of its parents\' domains and seeks a hidden throne. Once per god, 2 children to a pantheon. Costs 2 actions.' },
+  sire: { target: 'sire', name: 'Raise a demigod', help: 'A hero is born to you and your people in one of your settlements, or to you and a lesser power you are patron of. It walks the map on a quest: if it succeeds, it rises as a new AI god beside you; if it fails twice, it falls. Court it from anywhere to help with its trial. One demigod per god.' },
   claim: { name: 'Claim the throne', help: 'Take the empty throne in this hex: its domain becomes yours. You need a settlement on or next to it. Already holding 3 domains? It gives 1 Divine Power and hides somewhere else.' },
   ascend: { name: 'Ascension rite', help: 'Spend your whole turn in a settlement holding two of your artifacts or a living legend to reach for an unclaimed domain. The gods above answer on a 4+.' },
   ley: { domain: 'Arcana', target: 'land', name: 'Bind the ley', help: 'This hex and its neighbours become ley lines, and hidden things within 2 hexes are revealed.' },
