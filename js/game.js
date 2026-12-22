@@ -3636,7 +3636,7 @@ export function claimPaths(g, s = scores(g)) {
     if (x.followers >= land * FAITH.land && w.cells.filter((c) => c.settlement?.god === x.id && hasBuilding(c, 'temple')).length >= FAITH.temples && devotion(g, x.id) >= DEVOTION.fervent) paths.push('faith');
     if (x.wonders >= WONDERS_WIN) paths.push('wonders');
     const patron = powers(g).filter((c) => c.feature.patron === x.id);
-    if (patron.length >= POWER_FAVOR.apotheosis || patron.some((c) => c.feature.raised === x.id)) paths.push('apotheosis');
+    if (patron.filter((c) => c.feature.parent !== x.id).length >= POWER_FAVOR.apotheosis || patron.some((c) => c.feature.raised === x.id)) paths.push('apotheosis');
     if (!g.rounds && x.power >= ENDLESS_TARGET) paths.push('legend');
     return paths.map((path) => ({ id: x.id, path }));
   }));

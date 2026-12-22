@@ -394,8 +394,8 @@ const VICTORIES = {
   wonders: { name: 'Wonders of the world', suits: 'Knowledge, Arcana, Travel', claim: 'it holds 4 wonders at once',
     text: 'Hold 4 wonders at once (a settlement on or next to each).',
     win: 'holds 4 wonders for a full round: the marvels of the world are its own!' },
-  apotheosis: { name: 'Apotheosis', suits: 'Spirit, Light, Grave, Draconic', claim: 'it is patron of 3 lesser powers, or of a demigod risen from its own legend',
-    text: 'Be the patron of 3 lesser powers at once, or the patron of a demigod that ascended from one of your own legends.',
+  apotheosis: { name: 'Apotheosis', suits: 'Spirit, Light, Grave, Draconic', claim: 'it is patron of 3 lesser powers (its own children aside), or of a demigod risen from its own legend',
+    text: 'Be the patron of 3 lesser powers at once, not counting demigods you had yourself, or the patron of a demigod that ascended from one of your own legends.',
     win: 'holds Apotheosis for a full round: the lesser powers kneel, and its name is sung among the gods\' own!' },
   legend: { name: 'Divine Power', suits: 'Everyone', claim: 'it has reached the Divine Power that ends an endless age',
     text: 'In an endless age, reach the Divine Power target and keep it for a round. In a game with a set length, the most Divine Power after the last round wins.',
@@ -5153,7 +5153,7 @@ function claimPaths(g, s = scores(g)) {
     if (x.followers >= land * FAITH.land && w.cells.filter((c) => c.settlement?.god === x.id && hasBuilding(c, 'temple')).length >= FAITH.temples && devotion(g, x.id) >= DEVOTION.fervent) paths.push('faith');
     if (x.wonders >= WONDERS_WIN) paths.push('wonders');
     const patron = powers(g).filter((c) => c.feature.patron === x.id);
-    if (patron.length >= POWER_FAVOR.apotheosis || patron.some((c) => c.feature.raised === x.id)) paths.push('apotheosis');
+    if (patron.filter((c) => c.feature.parent !== x.id).length >= POWER_FAVOR.apotheosis || patron.some((c) => c.feature.raised === x.id)) paths.push('apotheosis');
     if (!g.rounds && x.power >= ENDLESS_TARGET) paths.push('legend');
     return paths.map((path) => ({ id: x.id, path }));
   }));

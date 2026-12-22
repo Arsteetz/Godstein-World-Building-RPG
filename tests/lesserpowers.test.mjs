@@ -105,6 +105,8 @@ test('Apotheosis: patron of 3 powers, or of a demigod risen from its own legend'
   assert.deepEqual(claims(), []);
   for (const c of [free[1], free[2], free[3]]) c.feature = { type: 'power', kind: 'river', name: 'a river', favor: { 2: 3 }, patron: 2 };
   assert.deepEqual(claims(), [2]);
+  free[1].feature.parent = 2;
+  assert.deepEqual(claims(), [], 'its own children do not count');
 });
 
 test('a legend that lives out a full span may ascend as a demigod', () => {

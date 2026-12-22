@@ -73,7 +73,7 @@ A full game runs 4 to 6 hours and is played to a finish in one sitting.
 - **Concord (built):** rule 2 states (the halves of a split state count as one), hold pacts with at least half the other gods (rounded up, at least 1), and suffer no attack on your lands by a god for 3 rounds. Suits Order, Peace and Commerce.
 - **Faith (built):** have your peoples (settlements and tribes) on 15% of the land (10% ended most 20-round test games), hold 3 temples, and keep Devotion at 8 or more. Suits Life, Spirit, Nature and Moon.
 - **Wonders of the world (built):** hold 4 wonders at once. Suits Knowledge, Arcana and Travel.
-- **Apotheosis (built):** be the patron of 3 lesser powers at once, or of a demigod risen from one of your own legends (see Lesser powers). Suits Spirit, Light, Grave and Draconic.
+- **Apotheosis (built):** be the patron of 3 lesser powers at once (demigods the god had itself don't count), or of a demigod risen from one of your own legends (see Lesser powers). Suits Spirit, Light, Grave and Draconic.
 - **Divine Power (built):** otherwise, the god with the most Divine Power after the last round wins. A tie goes to more settlements, then more thrones, then more Ambition steps; if all are equal, the gods share the age.
 - **The god above all gods (endless mode only):** claim 120 Divine Power and still have it at the end of the next round. (It was 60, but with Mortal Agency every endless game ended by round 9.)
 - **In AI test games (6 gods):** early wins end about 5% of 10-round games and 12% of 20-round games, and about half of all claims are broken. Endless games last 15 to 18 rounds.
@@ -679,7 +679,7 @@ Neutral beings that every god can court. World generation places 1 for every 2 g
 - **Wrath:** a power nobody courts for 3 rounds turns wrathful. It counts as a beast, batters the weakest settlement within 2 hexes on a 4+, and in the late era may reach for an empty throne on a 6, becoming a would-be god. Any court calms it.
 - **Slaying:** any god may attack a lesser power (defense d6 + 4; gods attacking together add up, with no clash). Each slayer gains 4 Divine Power and the hardest striker takes its heart as a relic (a crown). Every other god with favour loses 1 Devotion, and powers of the same kind drop the slayers' favour to 0.
 - **Demigods:** the middle-era event A Demigod Is Born adds a demigod hero with no patron. A legend its god raised that lives out a full span of 3 rounds or more ascends as a demigod on a 12 on a d12 instead of dying, with its god as patron (favour 3). Unbidden legends don't ascend. Any god can also raise 2 demigods itself: one with its people, and one with a lesser power it has courted.
-- **Apotheosis victory:** be the patron of 3 lesser powers at once, or the patron of a demigod risen from one of your own legends. Claimed and won like the other early wins. In AI test games it ends about 1 game in 12 at 10 rounds and 1 in 5 at 20.
+- **Apotheosis victory:** be the patron of 3 lesser powers at once (demigods the god had itself don't count), or the patron of a demigod risen from one of your own legends. Claimed and won like the other early wins. In AI test games it ends about 1 game in 12 at 10 rounds and 1 in 5 at 20.
 
 ## 8. Solo play and AI gods
 
