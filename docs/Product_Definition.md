@@ -681,6 +681,19 @@ Neutral beings that every god can court. World generation places 1 for every 2 g
 - **Demigods:** the middle-era event A Demigod Is Born adds a demigod hero with no patron. A legend its god raised that lives out a full span of 3 rounds or more ascends as a demigod on a 12 on a d12 instead of dying, with its god as patron (favour 3). Unbidden legends don't ascend. Any god can also raise 2 demigods itself: one with its people, and one with a lesser power it has courted.
 - **Apotheosis victory:** be the patron of 3 lesser powers at once (demigods the god had itself don't count), or the patron of a demigod risen from one of your own legends. Claimed and won like the other early wins. In AI test games it ends about 1 game in 12 at 10 rounds and 1 in 5 at 20.
 
+**Lesser powers bot (trial, off by default):** one AI plays every lesser power except demigods, one free move each at the end of a round. A power keeps a goal for 3 rounds, picked by what is possible and what suits its kind:
+
+| Goal | Move |
+| --- | --- |
+| Reach for godhood | +1 might, or +2 with 3 or more towns within 3 hexes |
+| Seek a child | Gives 1 favour to the nearest god within 6 hexes that has no demigod by a lesser power, so that the two can raise one; sets its wrath aside |
+| Ward itself | After a god strikes it, +1 defense, up to +2 |
+
+- **Children:** a power gains 2 might when its demigod is born and 3 more when that demigod becomes a god.
+- **Rising:** at 10 might a power stands at the edge of godhood. If it still has 10 a round later, it takes an empty throne (one of its own domains if it can) and becomes a full AI god with no pacts and no patron. It waits if no throne is free or the game already has 18 gods. In these games a wrathful power doesn't become a would-be god.
+- **Holding it down:** an attack that fails to slay it costs it 2 might, and a court by its patron costs it 2. AI gods do so from 6 might, and before anything else once a power stands at the edge. Until then they spare a power they could still have a child with, and one that serves a pantheon fellow.
+- **Test runs:** a power became a god in about 1 game in 8 with 4 gods over 10 rounds, and in about 1 in 3 with 6 gods in endless games. Children between gods and powers more than doubled.
+
 ## 8. Solo play and AI gods
 
 AI-controlled gods let the game run with one player. Each AI god plays a strategy set by its two domains.

@@ -88,7 +88,7 @@ export function layoutTree(nodes, H = 72) {
 }
 
 // How a god came to be, in a few words; '' for the gods who were there at the start.
-const origin = (p) => (p.twin !== undefined ? `Twin, round ${p.born}` : p.demigod ? `Risen demigod, round ${p.born}` : p.parents ? `${p.child ? 'Godly' : 'Grown'} child, round ${p.born}` : '');
+const origin = (p) => (p.twin !== undefined ? `Twin, round ${p.born}` : p.demigod ? `Risen demigod, round ${p.born}` : p.risen ? `Risen lesser power, round ${p.born}` : p.parents ? `${p.child ? 'Godly' : 'Grown'} child, round ${p.born}` : '');
 
 // A god belongs to the pantheon it is in, or else to the last one that fell with it inside, or else to none (null).
 const home = (g, pid) => standing(g).find((x) => x.members.includes(pid)) || (g.pantheons || []).filter((x) => x.members.includes(pid)).sort((a, b) => b.fallen - a.fallen)[0] || null;
@@ -101,7 +101,7 @@ function godlyKin(g) {
   const heroes = powers(g, 'demigod').map((c) => c.feature).filter((f) => f.parent !== undefined);
   const mates = new Map(), kin = [];
   const add = (x) => { kin.push({ id: g.players.length + kin.length, ...x }); return kin.at(-1).id; };
-  const born = (parent, blood, name) => [parent, ...(blood ? [mates.get(name) ?? mates.set(name, add({ first: name, by: parent, parents: [], notes: [Object.values(LESSER_POWERS).find((k) => k.title === name || k.titles?.includes(name))?.name, 'Lesser power'].filter(Boolean) })).get(name)] : [])];
+  const born = (parent, blood, name) => [parent, ...(blood ? [g.players.find((q) => q.risen === name)?.id ?? mates.get(name) ?? mates.set(name, add({ first: name, by: parent, parents: [], notes: [Object.values(LESSER_POWERS).find((k) => k.title === name || k.titles?.includes(name))?.name, 'Lesser power'].filter(Boolean) })).get(name)] : [])];
   const parents = new Map(g.players.map((p) => [p.id, p.demigod ? born(p.parents[0], p.blood, p.mate) : [...new Set(p.parents || [])]]));
   for (const f of heroes) add({ first: f.name, by: f.parent, parents: born(f.parent, f.blood, f.mate), mate: f.mate, notes: [`Demigod, born round ${f.born}`, 'On a quest'] });
   return { kin, parents };
@@ -144,7 +144,7 @@ export function godTree(g) {
 export function godTreeText(g) {
   const { kin } = godlyKin(g);
   return [...g.players.map((p) => {
-    const x = home(g, p.id), from = p.twin !== undefined ? `, twin of ${godName(g, p.twin)}` : p.parents ? `, ${p.demigod ? 'risen demigod born of' : 'child of'} ${[...p.parents.map((q) => godName(g, q)), ...(p.mate ? [p.mate] : [])].join(' and ')}` : '';
+    const x = home(g, p.id), from = p.twin !== undefined ? `, twin of ${godName(g, p.twin)}` : p.parents ? `, ${p.demigod ? 'risen demigod born of' : 'child of'} ${[...p.parents.map((q) => godName(g, q)), ...(p.mate ? [p.mate] : [])].join(' and ')}` : p.risen ? ', once a lesser power' : '';
     return `${godName(g, p.id)}${from}: ${x ? `${x.fallen === null ? 'in' : 'once in'} ${x.name}` : 'in no pantheon'}${tarotText(g, p.id)}.`;
   }), ...kin.map((k) => `${k.first}: ${k.parents.length ? `demigod on a quest, born of ${godName(g, k.by)} and ${k.mate}` : 'lesser power, parent of a demigod'}.`)];
 }

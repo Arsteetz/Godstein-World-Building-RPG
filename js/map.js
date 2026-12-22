@@ -1,8 +1,11 @@
 // Renders a world as an SVG string. Pointy-top hexes, odd rows shifted right.
 // Visual layers, bottom to top: biome fill → state territory wash → routes → rivers and ley lines → culture and faith edges → state and province borders → relief texture → markers.
 // Every marker is drawn by one function (MARK) so the map, the map key and the hex card all show the same symbol.
-import { BIOMES, RELIEF, ARTIFACT_EFFECTS, ALL_TRAITS, WONDER_TEXT, BUILDINGS, CULT_ROUNDS, SCHISM, LESSER_POWERS, POWER_DEMANDS, QUESTS } from './data.js';
+import { BIOMES, RELIEF, ARTIFACT_EFFECTS, ALL_TRAITS, WONDER_TEXT, BUILDINGS, CULT_ROUNDS, SCHISM, LESSER_POWERS, POWER_DEMANDS, QUESTS, POWER_WILL, POWER_GOALS } from './data.js';
 import { hexLabel, neighbors, placeNames } from './world.js';
+
+// How near a lesser power is to godhood and what it wants now, in games with the Lesser powers bot.
+export const willText = (f) => `Might ${f.might || 0} of ${POWER_WILL.need} toward godhood.${(f.might || 0) >= POWER_WILL.need ? ' It takes a throne as soon as it can: strike it, or court it as its patron, to pull it back.' : f.goal ? ` It wants to ${POWER_GOALS[f.goal.kind].wants}.` : ''}`;
 
 const S = 10, HW = Math.sqrt(3) * S;
 const INK = '#2b1d0e', PAPER = '#f5ecd7', NOGOD = '#a39a8a';
@@ -194,7 +197,7 @@ export function hexFacts(world, i, { players = [], states = [], artifacts = [], 
   const home = world.peoples.find((x) => x.origin === i);
   if (home) rows.push({ svg: swatch('tribe', { color: col(home.god) }), head: `Homeland of the ${home.name}`, text: 'Where this people first lived. Peoples spread outward into the best land nearby.' });
   if (c.faith !== null && c.faith !== undefined) rows.push({ svg: swatch('faith', { color: col(c.faith) }), head: `Faith of ${god(c.faith)}`, text: `The faith of ${god(c.faith)} has spread here from its holy sites.${s && !s.capital && s.god !== c.faith ? ` It may seed a cult in ${s.name}.` : ''}` });
-  if (c.state !== null && states[c.state]) rows.push({ svg: swatch('state', { color: col(states[c.state].god) }), head: states[c.state].name, text: `A state of ${god(states[c.state].god)}.${states[c.state].goal ? ` Its people want to ${states[c.state].goal.kind}.` : ''}${stateText(world, states[c.state], god)}${c.province ? ` Province: ${c.province}.` : ''}` });
+  if (c.state !== null && states[c.state]) rows.push({ svg: swatch('state', { color: col(states[c.state].god) }), head: states[c.state].name, text: `A state of ${god(states[c.state].god)}.${stateText(world, states[c.state], god)}${c.province ? ` Province: ${c.province}.` : ''}` });
   for (const r of (world.routes || []).filter((x) => x.path.includes(i)).slice(0, 3)) {
     rows.push({ svg: swatch('route', { type: `${r.kind}${r.cut ? ' cut' : ''}` }), head: `${{ road: 'Road', trail: 'Trail', sea: 'Sea lane' }[r.kind]} between ${world.cells[r.a].settlement?.name || 'a lost town'} and ${world.cells[r.b].settlement?.name || 'a lost town'}`, text: r.cut ? 'Cut for now.' : '' });
   }
@@ -206,7 +209,7 @@ export function hexFacts(world, i, { players = [], states = [], artifacts = [], 
     const notes = { evil: f.awake ? 'Attack it, alone or with other gods: attacks add up.' : '', monster: `Batters settlements within 2 hexes, about every other round${f.tamer !== undefined ? `, sparing ${god(f.tamer)}` : ''}.`,
       pretender: f.domain ? (f.ascended ? `Has seized ${f.domain}. Slay it to take the domain.` : `Reaches for ${f.domain}; ascends at the end of round ${f.ascends} unless slain.`) : '',
       throne: 'A god with a settlement on or next to it may claim this domain.', wonder: `${WONDER_TEXT[f.name] || ''} It works for the god with a settlement on or next to it.`,
-      power: `${f.quest ? `On a quest: ${QUESTS[f.quest.key].name}. ` : ''}${LESSER_POWERS[f.kind]?.boon || ''} Patron: ${f.patron === null || f.patron === undefined ? 'none yet' : god(f.patron)}. Favour: ${Object.entries(f.favor || {}).filter(([, v]) => v).map(([k, v]) => `${god(+k)} ${v}`).join(', ') || 'none'}. Demands: ${POWER_DEMANDS[f.demand?.kind || 'tribute'].name.toLowerCase()}${f.demand?.kind === 'foe' ? ` (${god(f.demand.foe)})` : ''}.${f.wrath ? ' Wrathful: it batters settlements within 2 hexes until a god courts or slays it.' : ''}`,
+      power: `${f.quest ? `On a quest: ${QUESTS[f.quest.key].name}. ` : ''}${LESSER_POWERS[f.kind]?.boon || ''} Patron: ${f.patron === null || f.patron === undefined ? 'none yet' : god(f.patron)}. Favour: ${Object.entries(f.favor || {}).filter(([, v]) => v).map(([k, v]) => `${god(+k)} ${v}`).join(', ') || 'none'}. Demands: ${POWER_DEMANDS[f.demand?.kind || 'tribute'].name.toLowerCase()}${f.demand?.kind === 'foe' ? ` (${god(f.demand.foe)})` : ''}.${f.wrath ? ' Wrathful: it batters settlements within 2 hexes until a god courts or slays it.' : ''}${f.might === undefined ? '' : ` ${willText(f)}`}`,
       battlefield: `Fought over in round ${f.round}.`,
       rift: 'Demons, strange peoples or lost relics may come through each round. Attack it to close it (3 Divine Power), or settle beside it as an Infernal or Arcana god to bind it.' };
     rows.push({ svg: FEATURE[f.type] ? swatch('feature', { type: f.type }) : '', head: names[f.type] || f.type, text: notes[f.type] || '' });

@@ -2,7 +2,7 @@
 // target order (goal, favored terrain, nearest), diplomacy stances, honesty rolls and the anti-runaway rule. No DOM here.
 import { makeRng } from './rng.js';
 import * as G from './game.js';
-import { RELIC_TYPES, LESSER_POWERS, AI_STRATEGY, FRIENDLY_PAIRS, RIVAL_PAIRS, PACT_KEEPERS, PACT_BREAKERS, AI_GOD_NAMES, DOMAIN_TITLES, ALIGNMENTS, BIOMES, ACTIONS,
+import { RELIC_TYPES, LESSER_POWERS, POWER_WILL, AI_STRATEGY, FRIENDLY_PAIRS, RIVAL_PAIRS, PACT_KEEPERS, PACT_BREAKERS, AI_GOD_NAMES, DOMAIN_TITLES, ALIGNMENTS, BIOMES, ACTIONS,
   DOMAIN_POWERS, RACES, PEOPLE_TRAITS, ARTIFACT_EFFECTS, PEOPLE_TRAIT_COUNT, MAX_DOMAINS, maxBuildings, choicesFor, raceTrait, TAROT } from './data.js';
 import { neighbors, distance, isLand } from './world.js';
 
@@ -279,6 +279,11 @@ const INTENTS = {
   fightEvil: (x) => attack(x, x.w.cells.filter((c) => G.isBeast(c) && c.feature.type !== 'monster' && x.dist(c.i) <= 5), (c) => -x.dist(c.i)),
   // A rival's Apotheosis claim breaks if a power it is patron of falls.
   breakApotheosis: (x) => attack(x, G.powers(x.g).filter((c) => x.g.claims?.some((k) => k.path === 'apotheosis' && k.id !== x.pid && c.feature.patron === k.id))),
+  // No god wants a lesser power to reach true godhood. Its patron courts it to keep it in service; the others strike it, but until it stands at the edge
+  // they spare one they could still have a child with, and one that serves a fellow member of their pantheon.
+  bindPower: (x) => ({ type: 'court', cands: G.willful(x.g).filter((c) => c.feature.patron === x.pid && feared(c)), goal: (c) => c.feature.might }),
+  curbPower: (x) => attack(x, G.willful(x.g).filter((c) => x.dist(c.i) <= 4 && c.feature.patron !== x.pid && (G.atBrink(c)
+    || (feared(c) && !(c.feature.patron !== null && G.allied(x.g, x.pid, c.feature.patron)) && !(c.feature.favor[x.pid] > 0 && !G.sired(x.g, x.pid, true))))), (c) => c.feature.might),
   // A child's first town: near its parent, on good ground with room to grow.
   beget: (x) => ({ type: 'beget', cands: x.w.cells.filter((c) => isLand(c) && x.dist(c.i) <= 2), goal: (c) => neighbors(x.w, c.i).filter((n) => isLand(x.w.cells[n]) && !x.w.cells[n].settlement).length,
     detail: () => x.rng.pick(G.mates(x.g, x.pid))[0] }),
@@ -370,6 +375,8 @@ function settleToward(x, cells, reach) {
   const near = (i) => Math.min(...cells.map((c) => distance(x.w, c.i, i)));
   return cells.length && !x.own.some((o) => near(o.i) <= reach) ? settleIntent(x, (c) => 30 - near(c.i)) : { type: 'settle', cands: [] };
 }
+
+const feared = (c) => c.feature.might >= POWER_WILL.need - POWER_WILL.fear;
 
 const attack = (x, cands, goal = () => 0) => ({ type: 'attack', cands, goal });
 
@@ -496,6 +503,9 @@ export function planTurn(g, pid) {
   // A Time god saves an action in the early and middle eras, then spends its savings.
   const spend = p.domains[0] === 'Time' && G.era(g) !== 'late' ? max - 1 : max;
   const room = p.domains.length < MAX_DOMAINS;
+  // Nothing comes before a lesser power at the edge of godhood: it gets up to two orders.
+  const brink = G.willful(g).some(G.atBrink), curb = () => tryIntent(x, 'bindPower') || tryIntent(x, 'curbPower');
+  if (brink && curb()) curb();
   // Its first order each round is the action of one of its domains, each in turn, if any is worth doing.
   if (x.own.length && G.freeFortify(g, pid)) tryIntent(x, 'fortify');
   if (x.own.length) tryIntent(x, 'power', p.domains[g.round % p.domains.length]);
@@ -516,6 +526,8 @@ export function planTurn(g, pid) {
   const suitor = x.own.length > 0 && !p.child && !G.sired(g, pid, true) && !G.powers(g).some((c) => c.feature.kind !== 'demigod' && c.feature.favor[pid] > 0) && !tryIntent(x, 'woo');
   // It has a child with a lesser power as soon as one favours it, and now and then with its people.
   if (g.round >= 2 && x.own.length && !G.sireBlock(g, pid) && (G.sireMates(g, pid).at(-1)[0] !== 'people' || rng.die(6) === 1)) tryIntent(x, 'sire');
+  // It holds down a lesser power that nears godhood.
+  if (!brink) curb();
   // A lair next to its towns is cleared with two attacks, not walls that it knocks down again.
   if (tryIntent(x, 'clearLair')) tryIntent(x, 'clearLair');
   // Mortal agency: answer a cult in its own lands, now and then call a cult that worships it, bless a building or raise a legend.
