@@ -199,6 +199,9 @@ export const riteDomains = (g) => g.unclaimed.filter((d) => !g.world?.cells.some
 const artifactCost = (g, pid, hex) => 2 + (unclaimed(g, 'Forge') ? 1 : 0) - (['Forge', 'Arcana', 'Draconic'].some((d) => has(g, pid, d)) ? 1 : 0)
   - (wonderNear(g, pid, 'Arcane Well', hex, 3) ? 1 : 0) - (hasBuilding(g.world.cells[hex], 'school') ? 1 : 0);
 
+// Travel's passive: the first Fortify of every even round is free, so its 4th hex is usable with 3 actions.
+export const freeFortify = (g, pid) => has(g, pid, 'Travel') && g.round % 2 === 0 && !ordersFor(g, pid).some((o) => o.type === 'fortify');
+
 export function actionCost(g, pid, type, hex) {
   const cell = g.world.cells[hex];
   let cost = 1;
@@ -216,6 +219,7 @@ export function actionCost(g, pid, type, hex) {
   if (type === 'legend' || type === 'dragonfire') cost = type === 'dragonfire' && trait(g, pid, 'dragonblooded') ? 1 : 2;
   if (type === 'ascend') cost = baseActions(g, pid);
   if (type === 'beget') cost = 2;
+  if (type === 'fortify' && freeFortify(g, pid)) cost = 0;
   return cost;
 }
 

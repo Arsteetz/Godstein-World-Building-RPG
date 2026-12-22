@@ -57,7 +57,7 @@ export const UNCLAIMED_EFFECTS = {
 
 // What each held domain does in play (PD section 3): a passive, plus one unique action (its key in ACTIONS). Effects live in game.js.
 export const DOMAIN_POWERS = {
-  Arcana: { passive: 'Artifacts cost you 1 action less. Your settlements on ley lines get +1 defense. A rift next to your settlement is bound to you: nothing comes through, and it gives you 1 Divine Power a round.', action: 'ley' },
+  Arcana: { passive: 'Artifacts cost you 1 action less. Your settlements on ley lines get +1 defense and are worth 1 more Divine Power. A rift next to your settlement is bound to you: nothing comes through, and it gives you 1 Divine Power a round.', action: 'ley' },
   Chaos: { passive: 'Wild luck: your attacks roll a d10 instead of a d6. +1 Divine Power for every 2 different biomes your settlements stand in.', action: 'upheaval' },
   Commerce: { passive: '+1 Divine Power for every 6 of your settlements on a coast or river.', action: 'market' },
   Darkness: { passive: 'Attacks on your settlements roll −1. +2 Divine Power for each settlement you take from another god, by any means.', action: 'corrupt' },
@@ -86,7 +86,7 @@ export const DOMAIN_POWERS = {
   Grave: { passive: 'When one of your legends dies, it is laid in a tomb where it lived. Each of your tombs is worth 2 more Divine Power. The walking dead never harm your settlements on or next to a tomb.', action: 'inter' },
   Moon: { passive: 'Full moon (even rounds): +2 to your attacks. New moon (odd rounds): your peoples spread from every settlement.', action: 'madden' },
   Psychic: { passive: 'At the end of each round, you draw 1 Divine Power from the leading god if they lead you by 8 or more.', action: 'dream' },
-  Travel: { passive: 'You may act in 4 hexes a round, not 3.', action: 'waystation' },
+  Travel: { passive: 'You may act in 4 hexes a round, not 3. On even rounds, your first Fortify costs no action.', action: 'waystation' },
 };
 
 // Chosen-people builder: pick 2 traits from the shared ones and those of your domains. Effects live in game.js.

@@ -108,7 +108,7 @@ const UNCLAIMED_EFFECTS = {
 
 // What each held domain does in play (PD section 3): a passive, plus one unique action (its key in ACTIONS). Effects live in game.js.
 const DOMAIN_POWERS = {
-  Arcana: { passive: 'Artifacts cost you 1 action less. Your settlements on ley lines get +1 defense. A rift next to your settlement is bound to you: nothing comes through, and it gives you 1 Divine Power a round.', action: 'ley' },
+  Arcana: { passive: 'Artifacts cost you 1 action less. Your settlements on ley lines get +1 defense and are worth 1 more Divine Power. A rift next to your settlement is bound to you: nothing comes through, and it gives you 1 Divine Power a round.', action: 'ley' },
   Chaos: { passive: 'Wild luck: your attacks roll a d10 instead of a d6. +1 Divine Power for every 2 different biomes your settlements stand in.', action: 'upheaval' },
   Commerce: { passive: '+1 Divine Power for every 6 of your settlements on a coast or river.', action: 'market' },
   Darkness: { passive: 'Attacks on your settlements roll −1. +2 Divine Power for each settlement you take from another god, by any means.', action: 'corrupt' },
@@ -137,7 +137,7 @@ const DOMAIN_POWERS = {
   Grave: { passive: 'When one of your legends dies, it is laid in a tomb where it lived. Each of your tombs is worth 2 more Divine Power. The walking dead never harm your settlements on or next to a tomb.', action: 'inter' },
   Moon: { passive: 'Full moon (even rounds): +2 to your attacks. New moon (odd rounds): your peoples spread from every settlement.', action: 'madden' },
   Psychic: { passive: 'At the end of each round, you draw 1 Divine Power from the leading god if they lead you by 8 or more.', action: 'dream' },
-  Travel: { passive: 'You may act in 4 hexes a round, not 3.', action: 'waystation' },
+  Travel: { passive: 'You may act in 4 hexes a round, not 3. On even rounds, your first Fortify costs no action.', action: 'waystation' },
 };
 
 // Chosen-people builder: pick 2 traits from the shared ones and those of your domains. Effects live in game.js.
@@ -1715,6 +1715,9 @@ const riteDomains = (g) => g.unclaimed.filter((d) => !g.world?.cells.some((c) =>
 const artifactCost = (g, pid, hex) => 2 + (unclaimed(g, 'Forge') ? 1 : 0) - (['Forge', 'Arcana', 'Draconic'].some((d) => has(g, pid, d)) ? 1 : 0)
   - (wonderNear(g, pid, 'Arcane Well', hex, 3) ? 1 : 0) - (hasBuilding(g.world.cells[hex], 'school') ? 1 : 0);
 
+// Travel's passive: the first Fortify of every even round is free, so its 4th hex is usable with 3 actions.
+const freeFortify = (g, pid) => has(g, pid, 'Travel') && g.round % 2 === 0 && !ordersFor(g, pid).some((o) => o.type === 'fortify');
+
 function actionCost(g, pid, type, hex) {
   const cell = g.world.cells[hex];
   let cost = 1;
@@ -1732,6 +1735,7 @@ function actionCost(g, pid, type, hex) {
   if (type === 'legend' || type === 'dragonfire') cost = type === 'dragonfire' && trait(g, pid, 'dragonblooded') ? 1 : 2;
   if (type === 'ascend') cost = baseActions(g, pid);
   if (type === 'beget') cost = 2;
+  if (type === 'fortify' && freeFortify(g, pid)) cost = 0;
   return cost;
 }
 
@@ -5181,7 +5185,7 @@ function checkVictory(g) {
   return { id: best.id, path: 'divine power', text: `${godName(g, best.id)} ends the Age of Gods with the most Divine Power (${best.power}${by}).` };
 }
 
-return { MAX_ACTIONS, MAX_HEXES, YEARS_PER_ROUND, ART_FULL, POWER, HEGEMONY, hegemonyShare, CONCORD, WONDERS_WIN, FAITH, concordPacts, fullGods, newGame, migrate, keepDomains, finishKeep, resolveSwap, finishDraft, heldNatural, previewWorld, mapPicker, chooseMap, ENDLESS_TARGET, era, years, godName, has, trait, coastal, isBeast, hasArt, wonderHolder, powers, routesAt, riteDomains, actionCost, maxHexes, maxActions, ordersFor, budget, actionsFor, checkOrder, addOrder, findClashes, rollOff, hasPact, makePact, breakPact, standing, pantheonOf, allied, pantheonRoom, unaligned, unite, begetBlock, mates, sireBlock, sireMates, questText, dominionShare, claimant, claimGods, resolveRound, AMBITION_MEASURE, longGame, ambitionSteps, ambitions, tarot, previewOrder, LEGEND_TEXT, kinTraits, legendName, defense, fullMoon, stateMembers, schismatics, landOf, splitCauses, splitChoice, planSplit, familyTree, partnerState, hasBuilding, buildingWeights, deedCount, devotion, deedWeights, HOLY_REACH, holySites, spreadFaith, mortalMoves, demandMet, rollEvent, CUTS, nextPhase, scores, endAge, rank, prayerFor, answers, claimPaths, checkVictory };
+return { MAX_ACTIONS, MAX_HEXES, YEARS_PER_ROUND, ART_FULL, POWER, HEGEMONY, hegemonyShare, CONCORD, WONDERS_WIN, FAITH, concordPacts, fullGods, newGame, migrate, keepDomains, finishKeep, resolveSwap, finishDraft, heldNatural, previewWorld, mapPicker, chooseMap, ENDLESS_TARGET, era, years, godName, has, trait, coastal, isBeast, hasArt, wonderHolder, powers, routesAt, riteDomains, freeFortify, actionCost, maxHexes, maxActions, ordersFor, budget, actionsFor, checkOrder, addOrder, findClashes, rollOff, hasPact, makePact, breakPact, standing, pantheonOf, allied, pantheonRoom, unaligned, unite, begetBlock, mates, sireBlock, sireMates, questText, dominionShare, claimant, claimGods, resolveRound, AMBITION_MEASURE, longGame, ambitionSteps, ambitions, tarot, previewOrder, LEGEND_TEXT, kinTraits, legendName, defense, fullMoon, stateMembers, schismatics, landOf, splitCauses, splitChoice, planSplit, familyTree, partnerState, hasBuilding, buildingWeights, deedCount, devotion, deedWeights, HOLY_REACH, holySites, spreadFaith, mortalMoves, demandMet, rollEvent, CUTS, nextPhase, scores, endAge, rank, prayerFor, answers, claimPaths, checkVictory };
 })();
 M.ai = (() => {
 // AI gods for solo play (PD section 8): hidden domains, a 2+1 action split from the domain priority table,
@@ -5682,6 +5686,7 @@ function planTurn(g, pid) {
   const spend = p.domains[0] === 'Time' && G.era(g) !== 'late' ? max - 1 : max;
   const room = p.domains.length < MAX_DOMAINS;
   // Its first order each round is the action of one of its domains, each in turn, if any is worth doing.
+  if (x.own.length && G.freeFortify(g, pid)) tryIntent(x, 'fortify');
   if (x.own.length) tryIntent(x, 'power', p.domains[g.round % p.domains.length]);
   // Until its secret Tarot card is fulfilled, an AI god gives its next order every round to the card, and its next two in the late era.
   // A godly child looks for its throne before anything else, ranging far until it senses one.

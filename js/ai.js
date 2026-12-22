@@ -496,6 +496,7 @@ export function planTurn(g, pid) {
   const spend = p.domains[0] === 'Time' && G.era(g) !== 'late' ? max - 1 : max;
   const room = p.domains.length < MAX_DOMAINS;
   // Its first order each round is the action of one of its domains, each in turn, if any is worth doing.
+  if (x.own.length && G.freeFortify(g, pid)) tryIntent(x, 'fortify');
   if (x.own.length) tryIntent(x, 'power', p.domains[g.round % p.domains.length]);
   // Until its secret Tarot card is fulfilled, an AI god gives its next order every round to the card, and its next two in the late era.
   // A godly child looks for its throne before anything else, ranging far until it senses one.
