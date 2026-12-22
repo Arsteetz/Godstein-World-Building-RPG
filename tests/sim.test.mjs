@@ -19,14 +19,12 @@ test('AI Player Mode replays the same game from a seed and sums up a batch', () 
   for (const h of ['Domains', 'Races', 'Run time', 'did nothing', 'Orders given']) assert.match(md, new RegExp(h));
 });
 
-test('lineages count under every domain of the god whose state split', () => {
+test('lineages are counted by what split the state and what they parted over, with the rounds', () => {
   const run = SIM.runGame({ gods: 3, rounds: 1, seed: 'kin' });
-  const [a, b] = run.g.players[0].domains;
-  run.g.splits = [{ cause: 'belief', domains: [a, b], stay: {}, leave: {} }, { cause: 'land', domains: [a], stay: null, leave: {} }, { cause: 'land', domains: [], stay: null, leave: {} }];
-  const s = SIM.summarize([run]), made = (d) => SIM.lineageRows(s).find((x) => x.domain === d).made;
-  assert.deepEqual(s.lineages, { total: 4, games: 1, godless: 1, causes: { belief: 2, land: 2 }, domains: { [a]: 3, [b]: 2 } });
-  assert.deepEqual([made(a), made(b)], [3, 2]);
-  assert.equal(SIM.lineageRows(s).length, Object.keys(s.domains).length, 'a domain with no lineages still has a row');
+  run.g.splits = [{ how: 'twin', cause: 'belief', round: 4, stay: {}, leave: {} }, { how: 'twin', cause: 'belief', round: 9, stay: null, leave: {} }, { how: 'civilwar', cause: 'land', round: 6, stay: null, leave: {} }];
+  const s = SIM.summarize([run]), rows = SIM.lineageRows(s);
+  assert.equal(rows.length, 9, 'a way that never came up still has a row');
+  assert.deepEqual(rows.filter((x) => x.splits).map((x) => [x.how, x.cause, x.splits, x.made, x.avg, x.range]), [['Schism that made a twin god', 'Belief', 2, 3, '6.5', '4 to 9'], ['Civil War event', 'Land', 1, 1, '6.0', '6']]);
   assert.match(SIM.summaryMarkdown(s, { gods: 3, rounds: 1, seed: 'kin' }), /## Lineages\n\n4 lineages in 1 of 1 games/);
 });
 

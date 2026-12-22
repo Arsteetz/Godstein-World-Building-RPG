@@ -290,8 +290,8 @@ function renderSim() {
         <table class="scores"><thead><tr><th scope="col">Race</th><th scope="col">Gods</th><th scope="col">Won</th><th scope="col">Win rate</th><th scope="col">Avg power</th><th scope="col">Fired</th></tr></thead><tbody>
         ${SIM.raceRows(s).map(([r, x]) => `<tr><th scope="row">${esc(r)}${x.trait ? `<br><span class="hint">${esc(x.trait)}</span>` : ''}</th><td>${x.played}</td><td>${x.won}</td><td>${pct(x.won, x.played)}</td><td>${(x.power / x.played).toFixed(1)}</td><td>${esc(SIM.firedText(x))}${x.trait && x.firedGames ? ` (${x.firedGames})` : ''}</td></tr>`).join('')}</tbody></table></section>
       <section><h2>Lineages</h2><p>${esc(SIM.lineageText(s))}</p><p class="hint">${SIM.LINEAGE_HINT}</p>
-        <table class="scores"><thead><tr><th scope="col">Domain</th><th scope="col">Gods</th><th scope="col">Lineages</th><th scope="col">Per god</th></tr></thead><tbody>
-        ${SIM.lineageRows(s).map((x) => `<tr><th scope="row">${esc(x.domain)}</th><td>${x.played}</td><td>${x.made}</td><td>${(x.made / x.played).toFixed(2)}</td></tr>`).join('')}</tbody></table></section>
+        <table class="scores"><thead><tr><th scope="col">Split by</th><th scope="col">Splits</th><th scope="col">Lineages</th><th scope="col">Avg round</th><th scope="col">Rounds</th></tr></thead><tbody>
+        ${SIM.lineageRows(s).map((x) => `<tr><th scope="row">${esc(x.how)}<br><span class="hint">${esc(x.cause)}</span></th><td>${x.splits}</td><td>${x.made}</td><td>${x.avg}</td><td>${x.range}</td></tr>`).join('')}</tbody></table></section>
       <section><h2>Did nothing</h2><p class="hint">Orders and events that had no effect, across all games.</p><ul>${list(s.duds)}</ul></section>
       <section><h2>Orders given</h2><ul>${list(s.actions, (k) => ACTIONS[k]?.name || k)}</ul></section>
       <section><h2>Events</h2><ul>${list(s.events)}</ul></section>

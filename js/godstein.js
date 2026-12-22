@@ -3253,7 +3253,7 @@ function schism(g, old, towns, plan, out, rng) {
   devote(g, pid, -1);
   if (!twin) {
     out(`Schism! ${old.name} splits in two over how to worship ${godName(g, pid)}. ${st.name} breaks away under the same god, with its capital at ${seat.name}.`, 'state');
-    if (split) partWays(g, folk, st, pid, split, out);
+    if (split) partWays(g, folk, st, pid, split, 'schism', out);
     return;
   }
   const first = firstName(g, pid), race = folk?.race || p.people?.race || '', domains = p.domains.slice(0, 2);
@@ -3266,7 +3266,7 @@ function schism(g, old, towns, plan, out, rng) {
   giveState(g, st, towns, q.id);
   out(`Schism! ${old.name} splits in two over the true will of ${godName(g, pid)}. ${st.name} breaks away with ${towns.length} town${towns.length > 1 ? 's' : ''}, and the ${first} it worships is another god: ${q.godName}, a twin with a will of its own. A pact still binds the two.`, 'state');
   // A people this god spawned follows the twin whole if none of it stays; any other people splits, and its towns and tribes in the new state are a people of their own.
-  if (split) q.chosen = partWays(g, folk, st, q.id, split, out);
+  if (split) q.chosen = partWays(g, folk, st, q.id, split, 'twin', out);
   else if (folk && folk.god === pid && folk.id !== p.chosen) { folk.god = q.id; q.chosen = folk.id; }
   else q.chosen = leavers(g, folk, st, q.id, `${folk?.name || race} of ${seat.name}`, race);
   const kin = folkOf(g, q.chosen);
@@ -3373,12 +3373,13 @@ function decideSplit(g, st, towns, plan, rng) {
     const mine = about.key === plan?.cause && plan[k], x = about[k];
     return x && { name: mine?.name && !nameTaken(g, mine.name, about.first && about.folk) ? mine.name : x.name, trait: mine?.trait || rng.pick(x.traits), belief: mine?.belief || x.belief, land: x.land };
   };
-  return { cause: about.cause, of: about.of, domains: st.god === null ? [] : [...g.players[st.god].domains], stay: settle('stay'), leave: settle('leave') };
+  return { cause: about.cause, of: about.of, stay: settle('stay'), leave: settle('leave') };
 }
 
 // Divides a people: those in the new state leave as a new lineage, and in a race's first split those who stay become one too. Returns the new people's id.
-function partWays(g, folk, st, god, split, out) {
-  const { cause, of, domains, stay, leave } = split, was = folk.name, told = /'s kin$/.test(was) ? of : was.replace(/^the /i, '');
+// `how` is what split the state: a twin god's schism, a schism under the same god, or the Civil War event.
+function partWays(g, folk, st, god, split, how, out) {
+  const { cause, of, stay, leave } = split, was = folk.name, told = /'s kin$/.test(was) ? of : was.replace(/^the /i, '');
   const mark = (x, side) => {
     x.name = side.name;
     x.lineage = { of, cause, trait: side.trait, belief: side.belief, land: side.land, was, round: g.round };
@@ -3391,7 +3392,7 @@ function partWays(g, folk, st, god, split, out) {
     for (const p of g.players) if (p.chosen === folk.id) p.people.name = stay.name;
   }
   const side = (x, people) => x && { name: x.name, trait: x.trait, belief: x.belief, people };
-  (g.splits ||= []).push({ round: g.round, of, cause, domains, from: was, stay: side(stay, folk.id), leave: side(leave, id) });
+  (g.splits ||= []).push({ round: g.round, of, how, cause, from: was, stay: side(stay, folk.id), leave: side(leave, id) });
   out(stay ? `The ${told} are one people no longer. Those who stay are the ${stay.name}: ${stay.belief} Those who leave are the ${leave.name}: ${leave.belief}` : `A new lineage parts from the ${told}: the ${leave.name}. ${leave.belief}`, 'people');
   return id;
 }
@@ -4768,7 +4769,7 @@ function applyEvent(g, id, cell, out, rng) {
       giveState(g, st, half, null);
       g.event.hex = half[0].i;
       out(`${big.s.name} splits! ${st.name} breaks away as an independent state.`);
-      if (split) partWays(g, folk, st, null, split, out);
+      if (split) partWays(g, folk, st, null, split, 'civilwar', out);
       break;
     }
     case 'evil':
@@ -5923,7 +5924,7 @@ const sorted = (obj) => Object.entries(obj).sort((a, b) => b[1] - a[1]);
 
 // Totals across games: who wins, what gets used, and what fizzles.
 function summarize(runs) {
-  const s = { games: runs.length, rounds: 0, paths: {}, domains: {}, actions: {}, events: {}, legends: {}, legendDeeds: {}, artifacts: {}, mortal: {}, races: {}, lineages: { total: 0, games: 0, godless: 0, causes: {}, domains: {} }, ms: 0,
+  const s = { games: runs.length, rounds: 0, paths: {}, domains: {}, actions: {}, events: {}, legends: {}, legendDeeds: {}, artifacts: {}, mortal: {}, races: {}, lineages: { total: 0, games: 0, ways: {} }, ms: 0,
     wonders: 0, evilsWoken: 0, evilsSealed: 0, thrones: {}, pretenders: { rose: 0, slain: 0, ascended: 0 }, duds: {}, games_: [], stuck: [] };
   for (const { g, orders, seed, ms = 0, stuck } of runs) {
     if (stuck) s.stuck.push({ seed, ...stuck });
@@ -5948,11 +5949,10 @@ function summarize(runs) {
     }
     if (g.splits?.length) s.lineages.games++;
     for (const x of g.splits || []) {
-      const n = x.stay ? 2 : 1; // a race's first split names both sides, a later one only those who leave
+      const n = x.stay ? 2 : 1, way = (s.lineages.ways[`${x.how}:${x.cause}`] ||= { made: 0, rounds: [] }); // a race's first split names both sides, a later one only those who leave
       s.lineages.total += n;
-      count(s.lineages.causes, x.cause, n);
-      if (!x.domains.length) s.lineages.godless += n;
-      for (const d of x.domains) count(s.lineages.domains, d, n);
+      way.made += n;
+      way.rounds.push(x.round);
     }
     for (const [k, n] of Object.entries(orders)) count(s.actions, k, n);
     for (const l of g.legends) count(s.legends, l.kind);
@@ -5982,10 +5982,15 @@ function summarize(runs) {
 // Run time as people read it: 0.42 s, 12.3 s, 2 min 5 s.
 const secs = (ms) => (ms < 60000 ? `${(ms / 1000).toFixed(ms < 10000 ? 2 : 1)} s` : `${Math.floor(ms / 60000)} min ${Math.round((ms % 60000) / 1000)} s`);
 const raceRows = (s) => Object.entries(s.races).sort((a, b) => b[1].won / b[1].played - a[1].won / a[1].played);
-// Every domain a god held, with the lineages that parted under gods of that domain, most per god first.
-const lineageRows = (s) => Object.entries(s.domains).map(([d, { played }]) => ({ domain: d, played, made: s.lineages.domains[d] || 0 })).sort((a, b) => b.made / b.played - a.made / a.played);
-const lineageText = ({ lineages: l, games }) => `${l.total} lineages in ${l.games} of ${games} games${l.total ? `. What they parted over: ${sorted(l.causes).map(([k, n]) => `${k} ${n}`).join(', ')}` : ''}.${l.godless ? ` ${l.godless} parted in states with no god, so no domain counts them.` : ''}`;
-const LINEAGE_HINT = 'A lineage counts under every domain of the god whose state split, so the rows add up to more than the total.';
+// Every way a lineage can come about: what split the state, then what its people parted over. Ways that never came up stay in, with 0.
+const SPLIT_HOW = { twin: 'Schism that made a twin god', schism: 'Schism under one god', civilwar: 'Civil War event' };
+const SPLIT_CAUSE = { belief: 'Belief', domain: 'Which domain comes first', land: 'Land' };
+const lineageRows = (s) => Object.entries(SPLIT_HOW).flatMap(([h, how]) => Object.entries(SPLIT_CAUSE).map(([c, cause]) => {
+  const { made, rounds } = s.lineages.ways[`${h}:${c}`] || { made: 0, rounds: [] };
+  return { how, cause, splits: rounds.length, made, avg: rounds.length ? (rounds.reduce((x, y) => x + y, 0) / rounds.length).toFixed(1) : '–', range: [...new Set(rounds.length ? [Math.min(...rounds), Math.max(...rounds)] : ['–'])].join(' to ') };
+}));
+const lineageText = ({ lineages: l, games }) => `${l.total} lineages in ${l.games} of ${games} games.`;
+const LINEAGE_HINT = "A race's first split makes 2 lineages, a later one makes 1.";
 // Bound by belief only adds to the score, so it is never counted as firing.
 const firedText = (x) => (x.trait === RACE_TRAITS.devoted.name ? 'score bonus' : x.trait ? String(x.fired) : '–');
 
@@ -5999,8 +6004,8 @@ function summaryMarkdown(s, opts) {
     '## Races', '', 'Fired: how many times the race trait changed an outcome, and in how many games.', '',
     '| Race | Trait | Gods | Wins | Win rate | Avg power | Fired | Games it fired |', '| --- | --- | --- | --- | --- | --- | --- | --- |',
     ...raceRows(s).map(([r, x]) => `| ${r} | ${x.trait || '–'} | ${x.played} | ${x.won} | ${pct(x.won, x.played)} | ${(x.power / x.played).toFixed(1)} | ${firedText(x)} | ${x.firedGames} |`), '',
-    '## Lineages', '', lineageText(s), '', LINEAGE_HINT, '', '| Domain | Gods | Lineages | Per god |', '| --- | --- | --- | --- |',
-    ...lineageRows(s).map((x) => `| ${x.domain} | ${x.played} | ${x.made} | ${(x.made / x.played).toFixed(2)} |`), '',
+    '## Lineages', '', lineageText(s), '', LINEAGE_HINT, '', '| What split the state | Parted over | Splits | Lineages | Average round | Rounds |', '| --- | --- | --- | --- | --- | --- |',
+    ...lineageRows(s).map((x) => `| ${x.how} | ${x.cause} | ${x.splits} | ${x.made} | ${x.avg} | ${x.range} |`), '',
     '## Orders given', '', ...sorted(s.actions).map(([k, n]) => `- ${ACTIONS[k]?.name || k}: ${n}`), '',
     '## Events', '', ...sorted(s.events).map(([k, n]) => `- ${k}: ${n}`), '',
     '## Legends, artifacts, wonders, evils and thrones', '',
@@ -7213,8 +7218,8 @@ function renderSim() {
         <table class="scores"><thead><tr><th scope="col">Race</th><th scope="col">Gods</th><th scope="col">Won</th><th scope="col">Win rate</th><th scope="col">Avg power</th><th scope="col">Fired</th></tr></thead><tbody>
         ${SIM.raceRows(s).map(([r, x]) => `<tr><th scope="row">${esc(r)}${x.trait ? `<br><span class="hint">${esc(x.trait)}</span>` : ''}</th><td>${x.played}</td><td>${x.won}</td><td>${pct(x.won, x.played)}</td><td>${(x.power / x.played).toFixed(1)}</td><td>${esc(SIM.firedText(x))}${x.trait && x.firedGames ? ` (${x.firedGames})` : ''}</td></tr>`).join('')}</tbody></table></section>
       <section><h2>Lineages</h2><p>${esc(SIM.lineageText(s))}</p><p class="hint">${SIM.LINEAGE_HINT}</p>
-        <table class="scores"><thead><tr><th scope="col">Domain</th><th scope="col">Gods</th><th scope="col">Lineages</th><th scope="col">Per god</th></tr></thead><tbody>
-        ${SIM.lineageRows(s).map((x) => `<tr><th scope="row">${esc(x.domain)}</th><td>${x.played}</td><td>${x.made}</td><td>${(x.made / x.played).toFixed(2)}</td></tr>`).join('')}</tbody></table></section>
+        <table class="scores"><thead><tr><th scope="col">Split by</th><th scope="col">Splits</th><th scope="col">Lineages</th><th scope="col">Avg round</th><th scope="col">Rounds</th></tr></thead><tbody>
+        ${SIM.lineageRows(s).map((x) => `<tr><th scope="row">${esc(x.how)}<br><span class="hint">${esc(x.cause)}</span></th><td>${x.splits}</td><td>${x.made}</td><td>${x.avg}</td><td>${x.range}</td></tr>`).join('')}</tbody></table></section>
       <section><h2>Did nothing</h2><p class="hint">Orders and events that had no effect, across all games.</p><ul>${list(s.duds)}</ul></section>
       <section><h2>Orders given</h2><ul>${list(s.actions, (k) => ACTIONS[k]?.name || k)}</ul></section>
       <section><h2>Events</h2><ul>${list(s.events)}</ul></section>
