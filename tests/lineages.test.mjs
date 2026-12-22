@@ -5,6 +5,7 @@ import * as G from '../js/game.js';
 import * as SIM from '../js/sim.js';
 import { toMarkdown } from '../js/export.js';
 import { wikiHtml, wikiSections, lineageHtml } from '../js/wiki.js';
+import { peopleTree } from '../js/tree.js';
 import { isLand, distance } from '../js/world.js';
 import { SCHISM, LINEAGE, LINEAGE_TRAITS, DOMAIN_INFO, DOMAIN_VIEWS, RACES, baseRace, raceTrait } from '../js/data.js';
 
@@ -88,6 +89,7 @@ test('later splits name only the side that leaves, and a race stops at three lin
   assert.equal(tree[0].rows.find((r) => r.name === 'The Third Way').depth, 2);
   assert.match(wikiHtml(wikiSections(tree)), /The Third Way/);
   assert.match(toMarkdown(g), / {2}- \*\*The Third Way\.\*\*/);
+  assert.match(peopleTree(tree), /The Third Way/);
   const html = lineageHtml(tree);
   for (const tag of ['ul', 'li']) assert.equal(html.split(`<${tag}`).length, html.split(`</${tag}>`).length, `${tag} tags balance`);
 });
@@ -103,7 +105,8 @@ test("a twin god's Tarot card stays secret until the game ends", () => {
 });
 
 test('what players type in a name is escaped in the tree', () => {
-  assert.doesNotMatch(lineageHtml([{ of: 'Elves', rows: [{ depth: 1, name: '<img src=x>', text: '<b>' }] }]), /<img|<b>/);
+  const tree = [{ of: '<b>', rows: [{ depth: 1, name: '<img src=x>', text: '<b>', trait: 'Fierce', round: 3 }] }];
+  assert.doesNotMatch(lineageHtml(tree) + peopleTree(tree), /<img|<b>/);
 });
 
 test('every domain gives two views, and every race starts as a base race with a trait', () => {

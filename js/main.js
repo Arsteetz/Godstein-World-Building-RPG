@@ -2,10 +2,11 @@
 import * as G from './game.js';
 import * as AI from './ai.js';
 import { PANTHEON, RELIC_TYPES, VICTORIES, PRAYER, PRAYERS, BUILDINGS, DEVOTION, AMBITIONS, AMBITION_POWER, ALIGNMENTS, ACTIONS, BIOMES, RELIEF, UNCLAIMED_EFFECTS, LEGEND_KINDS, DOMAIN_INFO, DOMAIN_POWERS, PEOPLE_TRAITS, PEOPLE_TRAIT_COUNT,
-  ARTIFACT_EFFECTS, RACES, choicesFor, RACE_TRAITS, ALL_TRAITS, LINEAGE, LINEAGE_TRAITS, raceTrait, NATURAL_DOMAINS } from './data.js';
+  ARTIFACT_EFFECTS, RACES, choicesFor, RACE_TRAITS, ALL_TRAITS, SCHISM, LINEAGE, LINEAGE_TRAITS, raceTrait, NATURAL_DOMAINS } from './data.js';
 import { renderMap, describeHex, hexFacts, MAP_KEY } from './map.js';
 import { hexLabel, generateWorld } from './world.js';
 import { toMarkdown, download } from './export.js';
+import { godTree, godTreeText, peopleTree } from './tree.js';
 import { randomSeed } from './rng.js';
 import * as SIM from './sim.js';
 import * as WT from './worldtest.js';
@@ -774,7 +775,7 @@ function quarrels(pid) {
     const { now, plan } = ask, names = { stay: 'Those who stay with you', leave: 'Those who leave' };
     const side = (k) => { const x = now[k], mine = plan[k] || {};
       return `<fieldset><legend>${names[k]}</legend><label>Their name <input name="${k}-name" maxlength="${LINEAGE.name}" value="${esc(mine.name || x.name)}"></label>
-        <label>Their trait <select name="${k}-trait">${x.traits.map((t) => `<option value="${t}" ${t === mine.trait ? 'selected' : ''}>${esc(LINEAGE_TRAITS[t].name)}: ${esc(LINEAGE_TRAITS[t].text)}</option>`).join('')}</select></label>
+        <div class="picks" role="radiogroup" aria-label="Their trait">${x.traits.map((t, i) => `<label class="pick"><input type="radio" name="${k}-trait" value="${t}" ${(x.traits.includes(mine.trait) ? t === mine.trait : !i) ? 'checked' : ''}><span>${esc(LINEAGE_TRAITS[t].name)}</span><span class="hint">${esc(LINEAGE_TRAITS[t].text)}</span></label>`).join('')}</div>
         <label>What they believe <input name="${k}-belief" maxlength="${LINEAGE.belief}" value="${esc(mine.belief || x.belief)}"></label></fieldset>`; };
     return `<details class="quarrel" open><summary><strong>${esc(st.name)} is about to split</strong></summary><form data-quarrel="${st.id}">
       <p>${esc(ask.towns.map((c) => c.settlement.name).join(', '))} will leave at the end of round ${st.quarrel.round + SCHISM.rounds}, unless a temple rises in one of them. Decide what the quarrel is about. This costs no action.</p>
@@ -782,7 +783,7 @@ function quarrels(pid) {
       ${ask.sides.map(side).join('')}
       ${ask.sides.includes('leave') ? '' : `<p class="hint">The side that leaves follows a twin god, who names them. They may become the ${esc(now.leave.name)}.</p>`}
       ${now.first || ask.sides.includes('leave') ? '' : `<p class="hint">Those who stay keep their name.</p>`}
-      <p class="error" role="alert">${esc(ui.splitErr?.id === st.id ? ui.splitErr.text : '')}</p>
+      ${ui.splitErr?.id === st.id ? `<p class="error" role="alert">${esc(ui.splitErr.text)}</p>` : ''}
       <p>${ask.sides.length ? '<button>Save this split</button>' : ''} ${st.quarrel.plan ? '<span class="hint">Saved. You can change it until the state splits.</span>' : '<span class="hint">If you leave it, your people decide for themselves.</span>'}</p></form></details>`;
   }).join('');
 }
@@ -951,11 +952,12 @@ function chronicle() {
   return `<details class="card tight"><summary>Chronicle (${g.log.length} entries)</summary><ul class="log">${items.map((e) => `<li class="k-${esc(e.kind)}"><span class="hint">R${e.round}</span> ${esc(e.text)}</li>`).join('')}</ul></details>`;
 }
 
-// How the races of this world divided, folded away like the chronicle.
-function lineages() {
+// How the races of this world divided. Folded like the gods' tree, and full width for the same reason.
+function peoplesTree() {
   const tree = G.familyTree(g);
-  if (!tree.length) return '';
-  return `<details class="card tight" id="lineages"><summary>Lineages (${tree.reduce((n, t) => n + t.rows.length, 0)})</summary>${lineageHtml(tree)}</details>`;
+  return tree.length ? `<details class="card tight" id="peopletree"><summary>Family tree of the peoples</summary>
+    <p class="hint">Each frame is a race that split, with the small trait each lineage gained. What each one believes is below the drawing.</p>
+    <div class="treewrap" tabindex="0" role="group" aria-label="Drawing of the peoples">${peopleTree(tree)}</div>${lineageHtml(tree)}</details>` : '';
 }
 
 // Save and export actions, folded away so the phase panel leads the sidebar.
@@ -981,10 +983,23 @@ function godResult(x, place) {
   const p = g.players[x.id], t = G.tarot(g, x.id);
   const won = g.winner && (g.winner.ids || [g.winner.id]).includes(p.id);
   const n = (k, one) => `${k} ${one}${k === 1 ? '' : 's'}`;
-  return `<li><details><summary><span class="godline"><span class="place"><span class="sr-only">Place </span>${place}</span>${chip(p)}<strong>${esc(p.godName)}${p.ai ? '' : ` <span class="hint">${esc(p.name)}</span>`}${won ? ' <span class="tag">Winner</span>' : ''}</strong><span class="power">${x.power}<span class="sr-only"> Divine Power</span></span></span></summary>
+  // The other half of a schism: the god this twin split from, or the twin that split from this god.
+  const other = g.players.find((q) => q.id === p.twin || q.twin === p.id), card = other && G.tarot(g, other.id);
+  const drew = card ? ` That god's Tarot card: <strong>${esc(card.name)}</strong>.` : '';
+  const split = !other ? '' : p.twin === undefined ? `<li>Schism, round ${other.born}: ${chip(other)} ${esc(other.godName)} split away as its twin.${drew}</li>`
+    : `<li>Schism, round ${p.born}: split from ${chip(other)} ${esc(other.godName)}.${drew} ${esc(p.lore)}</li>`;
+  return `<li><details><summary><span class="godline"><span class="place"><span class="sr-only">Place </span>${place}</span>${chip(p)}<strong>${esc(p.godName)}${p.ai ? '' : ` <span class="hint">${esc(p.name)}</span>`}${p.twin !== undefined ? ` <span class="hint">twin of ${esc(other.godName)}</span>` : ''}${won ? ' <span class="tag">Winner</span>' : ''}</strong><span class="power">${x.power}<span class="sr-only"> Divine Power</span></span></span></summary>
     <ul><li>${esc(p.name)} · ${p.domains.map(esc).join(' & ')}</li><li>${n(x.followers, 'follower')}</li>
     <li>Legacy: ${n(x.artifacts, 'artifact')}, ${n(x.legends, 'legend')}, ${n(x.wonders, 'wonder')}, ${n(x.evils, 'evil')} fought down, ${n(x.thrones, 'throne')} claimed</li>
-    ${t ? `<li>Tarot: <strong>${esc(t.name)}</strong>, ${t.done ? 'fulfilled' : 'not fulfilled'}. ${esc(t.text)}: ${t.now} of ${t.target}</li>` : ''}</ul></details></li>`;
+    ${t ? `<li>Tarot: <strong>${esc(t.name)}</strong>, ${t.done ? 'fulfilled' : 'not fulfilled'}. ${esc(t.text)}: ${t.now} of ${t.target}</li>` : ''}
+    ${split}</ul></details></li>`;
+}
+
+// Folded, because it is as wide as the page; it opens above the ranking and the map.
+function familyTree() {
+  return `<details class="card tight" id="godtree"><summary>Family tree of the gods</summary>
+    <p class="hint">Each frame is a pantheon. A solid line leads down to a child or a risen demigod, a dashed line to a twin made by a schism.</p>
+    <div class="treewrap" tabindex="0" role="group" aria-label="Family tree of the gods">${godTree(g)}<ul class="sr-only">${godTreeText(g).map((t) => `<li>${esc(t)}</li>`).join('')}</ul></div></details>`;
 }
 
 function renderEnd() {
@@ -994,13 +1009,13 @@ function renderEnd() {
   app.innerHTML = `<div class="game end">
     <header class="card tight"><h1 class="screen">The Age of Gods is over</h1><p class="outcome">${esc(g.winner?.text || '')}</p>
       <div class="row">${exportButtons()}<button id="newgame" class="ghost">${g.watch ? watchBack() : 'New game'}</button></div></header>
+    <div class="trees">${familyTree()}${peoplesTree()}</div>
     <aside class="side" aria-label="Results">
       <section class="card tight"><div class="rankhead"><h2>Final ranking</h2><button id="allgods" class="ghost">Open all</button></div>
       <p class="hint">By Divine Power. Open a god for its domains, followers${cards.length ? ', legacy and secret Tarot card' : ' and legacy'}.</p>
       <ol class="ranking">${s.map((x) => godResult(x, 1 + s.filter((y) => G.rank(y, x) < 0).length)).join('')}</ol>
       ${cards.length ? `<p class="hint">${cards.filter((t) => t.done).length} of ${cards.length} AI gods fulfilled their Tarot card. Cards score no Divine Power.</p>` : ''}</section>
       ${pantheons(true)}
-      ${lineages()}
       ${chronicle()}
     </aside>
     <section class="mapcol" aria-label="World map">${mapPanel()}

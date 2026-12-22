@@ -7,7 +7,7 @@ import * as SIM from '../js/sim.js';
 import { toMarkdown } from '../js/export.js';
 import { hexFacts } from '../js/map.js';
 import { isLand, distance } from '../js/world.js';
-import { SCHISM, GOD_COLORS } from '../js/data.js';
+import { SCHISM, GOD_COLORS, TWIN_COLORS } from '../js/data.js';
 
 // A game with god 0 ruling one state of n towns in a clump, on a map cleared of beasts so that nothing else strikes them.
 function realm(n, seed = 'schism') {
@@ -49,6 +49,18 @@ test('a state splits over its god, and the part that leaves follows an allied tw
   g.phase = 'results';
   for (let k = 0; k < 10; k++) AI.advance(g);
   assert.ok(g.round > 1, 'the game plays on');
+});
+
+test('a twin wears its original\'s twin shade, and a save can\'t give it another', () => {
+  assert.equal(TWIN_COLORS.length, GOD_COLORS.length);
+  assert.equal(new Set([...TWIN_COLORS, ...GOD_COLORS]).size, 2 * GOD_COLORS.length);
+  const { g, st } = realm(8);
+  secede(g, st);
+  assert.equal(g.players[4].color, TWIN_COLORS[0]);
+  g.players[4].color = '"><script>';
+  assert.equal(G.migrate(g).players[4].color, TWIN_COLORS[0]);
+  g.players[4].twin = 'x';
+  assert.equal(G.migrate(g).players[4].color, GOD_COLORS[4]);
 });
 
 test('a second schism, or one with no room for a god, leaves two states under the same god', () => {
