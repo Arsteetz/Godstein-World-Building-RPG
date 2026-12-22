@@ -401,7 +401,10 @@ const ALIGNMENTS = ['Lawful Good', 'Neutral Good', 'Chaotic Good', 'Lawful Neutr
 
 // Okabe-Ito palette: stays distinct for colour-blind players. Each god also gets a letter on the map.
 const GOD_COLORS = ['#E69F00', '#56B4E9', '#CC79A7', '#F0E442', '#D55E00', '#FFFFFF', '#009E73', '#BBCC33', '#B79FDD', '#A6761D',
-  '#FFB3A1', '#7FE0D0', '#8C9EFF', '#D9C7A3']; // the last 4 only ever go to godly children, demigods and twins
+  '#FFB3A1', '#7FE0D0', '#8C9EFF', '#D9C7A3']; // the last 4 only ever go to godly children and demigods
+// The colour of each god's twin, in the same order: near its original's, but clearly another shade, and light enough for the dark letter on it.
+const TWIN_COLORS = ['#FFD483', '#2F8FE8', '#FCAAF2', '#C4B400', '#FF8067', '#C9D3E6', '#25C986', '#809D00', '#997DA3', '#C99A6F',
+  '#D67B74', '#6FAC9F', '#7080E8', '#FEF2C7'];
 
 const BIOMES = {
   deep: { name: 'Deep ocean', color: '#5f8aa6', terrain: 'island', defense: 0, water: true },
@@ -890,7 +893,7 @@ const DOMAIN_TITLES = {
   Frost: ['Ice', 'Winterlord'], Grave: ['Tomb', 'Gravewarden'], Moon: ['Lunar', 'Moonchild'], Psychic: ['Mind', 'Dreamer'], Travel: ['Road', 'Wanderer'],
 };
 
-return { DOMAINS, DOMAIN_INFO, NATURAL_DOMAINS, UNCLAIMED_EFFECTS, DOMAIN_POWERS, PEOPLE_TRAITS, PEOPLE_TRAIT_COUNT, RACE_TRAITS, ALL_TRAITS, raceTrait, RACES, ARTIFACT_EFFECTS, RELIC_TYPES, relicType, CURSE_TEXT, CURSE_CHANCE, PRAYER, PRAYERS, POWER_FAVOR, POWER_DEMANDS, LESSER_POWERS, VICTORIES, SCHISM, PANTHEON, QUEST, QUESTS, PANTHEON_NAMES, choicesFor, ALIGNMENTS, GOD_COLORS, BIOMES, BIOME_GOALS, BIOME_CLASHES, WORLD_GOALS, RELIEF, WONDERS, WONDER_BASE, AMBITION_POWER, AMBITIONS, WONDER_TEXT, WONDER_LORE, ANCIENT_ARTIFACTS, ANCIENT_EVILS, ACTIONS, MAX_DOMAINS, LEGEND_ROUNDS, LEGEND_KINDS, LEGEND_NAMES, BUILDINGS, MAX_BUILDINGS, maxBuildings, DEVOTION, MORTAL_MOVES, MORTAL_DEEDS, SETTLE_GAP, DEEDS, MORTALS, GOALS, CULT_ROUNDS, PEACEFUL, EVENTS, EVENT_DECKS, AI_STRATEGY, TAROT, FRIENDLY_PAIRS, RIVAL_PAIRS, PACT_KEEPERS, PACT_BREAKERS, AI_GOD_NAMES, DOMAIN_TITLES };
+return { DOMAINS, DOMAIN_INFO, NATURAL_DOMAINS, UNCLAIMED_EFFECTS, DOMAIN_POWERS, PEOPLE_TRAITS, PEOPLE_TRAIT_COUNT, RACE_TRAITS, ALL_TRAITS, raceTrait, RACES, ARTIFACT_EFFECTS, RELIC_TYPES, relicType, CURSE_TEXT, CURSE_CHANCE, PRAYER, PRAYERS, POWER_FAVOR, POWER_DEMANDS, LESSER_POWERS, VICTORIES, SCHISM, PANTHEON, QUEST, QUESTS, PANTHEON_NAMES, choicesFor, ALIGNMENTS, GOD_COLORS, TWIN_COLORS, BIOMES, BIOME_GOALS, BIOME_CLASHES, WORLD_GOALS, RELIEF, WONDERS, WONDER_BASE, AMBITION_POWER, AMBITIONS, WONDER_TEXT, WONDER_LORE, ANCIENT_ARTIFACTS, ANCIENT_EVILS, ACTIONS, MAX_DOMAINS, LEGEND_ROUNDS, LEGEND_KINDS, LEGEND_NAMES, BUILDINGS, MAX_BUILDINGS, maxBuildings, DEVOTION, MORTAL_MOVES, MORTAL_DEEDS, SETTLE_GAP, DEEDS, MORTALS, GOALS, CULT_ROUNDS, PEACEFUL, EVENTS, EVENT_DECKS, AI_STRATEGY, TAROT, FRIENDLY_PAIRS, RIVAL_PAIRS, PACT_KEEPERS, PACT_BREAKERS, AI_GOD_NAMES, DOMAIN_TITLES };
 })();
 M.names = (() => {
 // Naming styles, one per culture. A people names the land nearest its homeland in its own style.
@@ -1479,7 +1482,7 @@ return { mapSize, neighbors, distance, isLand, habitability, travelCost, generat
 M.game = (() => {
 // Game rules: setup, orders, simultaneous resolution, events and scoring. No DOM here.
 const { makeRng, hashString } = M.rng;
-const { DOMAINS, NATURAL_DOMAINS, GOD_COLORS, BIOMES, RELIEF, ACTIONS, LEGEND_KINDS, EVENTS, EVENT_DECKS, DOMAIN_TITLES, MAX_DOMAINS, LEGEND_ROUNDS, ARTIFACT_EFFECTS, AMBITIONS, AMBITION_POWER, TAROT,
+const { DOMAINS, NATURAL_DOMAINS, GOD_COLORS, TWIN_COLORS, BIOMES, RELIEF, ACTIONS, LEGEND_KINDS, EVENTS, EVENT_DECKS, DOMAIN_TITLES, MAX_DOMAINS, LEGEND_ROUNDS, ARTIFACT_EFFECTS, AMBITIONS, AMBITION_POWER, TAROT,
   BUILDINGS, MAX_BUILDINGS, maxBuildings, CULT_ROUNDS, PEACEFUL, LEGEND_NAMES, DEVOTION, MORTAL_DEEDS, MORTAL_MOVES, SETTLE_GAP, DEEDS, MORTALS, GOALS, VICTORIES, PRAYER, PRAYERS, LESSER_POWERS, POWER_FAVOR, POWER_DEMANDS, PANTHEON, SCHISM, PANTHEON_NAMES, QUEST, QUESTS, AI_GOD_NAMES, PEOPLE_TRAITS, ALIGNMENTS, choicesFor, RELIC_TYPES, CURSE_CHANCE, ANCIENT_ARTIFACTS, relicType, raceTrait } = M.data;
 const { generateWorld, neighbors, distance, isLand, hexLabel, habitability, travelCost, findRoutes, findProvinces } = M.world;
 
@@ -1539,7 +1542,7 @@ function migrate(g) {
     p.traits ||= []; p.known ||= []; p.favor ||= 0; p.tally ||= {}; p.ambitions ||= {}; p.banked ||= 0; p.secrets ||= []; p.raceTraits ||= []; p.devotion ??= DEVOTION.start;
     p.people ||= { name: p.followers || '', race: '' };
     // A save file is untrusted, and colours and letters go into HTML and SVG as they are: keep them to what newGame makes.
-    p.color = GOD_COLORS[p.id]; p.letter = String(p.letter || p.id + 1).slice(0, 1);
+    p.color = TWIN_COLORS[p.twin] || GOD_COLORS[p.id]; p.letter = String(p.letter || p.id + 1).slice(0, 1);
   }
   g.pool ||= []; g.lost ||= []; g.pantheons ||= [];
   for (const a of g.artifacts || []) a.type ||= relicType(a.name);
@@ -3157,7 +3160,7 @@ function schism(g, old, towns, out, rng) {
   devote(g, pid, -1);
   if (!twin) { out(`Schism! ${old.name} splits in two over how to worship ${godName(g, pid)}. ${st.name} breaks away under the same god, with its capital at ${seat.name}.`, 'state'); return; }
   const first = godName(g, pid).split(/ the |,| of /)[0], race = folk?.race || p.people?.race || '', domains = p.domains.slice(0, 2);
-  const q = Object.assign(newPlayer(g.players.length, first, true), { name: 'AI', letter: seat.name[0].toUpperCase(), twin: pid, born: g.round, domains, alignment: rng.pick(ALIGNMENTS),
+  const q = Object.assign(newPlayer(g.players.length, first, true), { name: 'AI', letter: seat.name[0].toUpperCase(), twin: pid, born: g.round, color: TWIN_COLORS[pid], domains, alignment: rng.pick(ALIGNMENTS),
     godName: `${first} of ${seat.name}, the ${DOMAIN_TITLES[domains[0]][0]}-${DOMAIN_TITLES[domains.at(-1)][1]}`, traits: [...(p.traits || [])], tarot: dealCard(g, domains, rng),
     lore: `The ${first} that ${st.name} believes in, since its schism from ${old.name}.` });
   g.players.push(q);
@@ -7350,10 +7353,16 @@ function godResult(x, place) {
   const p = g.players[x.id], t = G.tarot(g, x.id);
   const won = g.winner && (g.winner.ids || [g.winner.id]).includes(p.id);
   const n = (k, one) => `${k} ${one}${k === 1 ? '' : 's'}`;
-  return `<li><details><summary><span class="godline"><span class="place"><span class="sr-only">Place </span>${place}</span>${chip(p)}<strong>${esc(p.godName)}${p.ai ? '' : ` <span class="hint">${esc(p.name)}</span>`}${won ? ' <span class="tag">Winner</span>' : ''}</strong><span class="power">${x.power}<span class="sr-only"> Divine Power</span></span></span></summary>
+  // The other half of a schism: the god this twin split from, or the twin that split from this god.
+  const other = g.players.find((q) => q.id === p.twin || q.twin === p.id), card = other && G.tarot(g, other.id);
+  const drew = card ? ` That god's Tarot card: <strong>${esc(card.name)}</strong>.` : '';
+  const split = !other ? '' : p.twin === undefined ? `<li>Schism, round ${other.born}: ${chip(other)} ${esc(other.godName)} split away as its twin.${drew}</li>`
+    : `<li>Schism, round ${p.born}: split from ${chip(other)} ${esc(other.godName)}.${drew} ${esc(p.lore)}</li>`;
+  return `<li><details><summary><span class="godline"><span class="place"><span class="sr-only">Place </span>${place}</span>${chip(p)}<strong>${esc(p.godName)}${p.ai ? '' : ` <span class="hint">${esc(p.name)}</span>`}${p.twin !== undefined ? ` <span class="hint">twin of ${esc(other.godName)}</span>` : ''}${won ? ' <span class="tag">Winner</span>' : ''}</strong><span class="power">${x.power}<span class="sr-only"> Divine Power</span></span></span></summary>
     <ul><li>${esc(p.name)} · ${p.domains.map(esc).join(' & ')}</li><li>${n(x.followers, 'follower')}</li>
     <li>Legacy: ${n(x.artifacts, 'artifact')}, ${n(x.legends, 'legend')}, ${n(x.wonders, 'wonder')}, ${n(x.evils, 'evil')} fought down, ${n(x.thrones, 'throne')} claimed</li>
-    ${t ? `<li>Tarot: <strong>${esc(t.name)}</strong>, ${t.done ? 'fulfilled' : 'not fulfilled'}. ${esc(t.text)}: ${t.now} of ${t.target}</li>` : ''}</ul></details></li>`;
+    ${t ? `<li>Tarot: <strong>${esc(t.name)}</strong>, ${t.done ? 'fulfilled' : 'not fulfilled'}. ${esc(t.text)}: ${t.now} of ${t.target}</li>` : ''}
+    ${split}</ul></details></li>`;
 }
 
 function renderEnd() {

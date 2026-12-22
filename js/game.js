@@ -1,6 +1,6 @@
 // Game rules: setup, orders, simultaneous resolution, events and scoring. No DOM here.
 import { makeRng, hashString } from './rng.js';
-import { DOMAINS, NATURAL_DOMAINS, GOD_COLORS, BIOMES, RELIEF, ACTIONS, LEGEND_KINDS, EVENTS, EVENT_DECKS, DOMAIN_TITLES, MAX_DOMAINS, LEGEND_ROUNDS, ARTIFACT_EFFECTS, AMBITIONS, AMBITION_POWER, TAROT,
+import { DOMAINS, NATURAL_DOMAINS, GOD_COLORS, TWIN_COLORS, BIOMES, RELIEF, ACTIONS, LEGEND_KINDS, EVENTS, EVENT_DECKS, DOMAIN_TITLES, MAX_DOMAINS, LEGEND_ROUNDS, ARTIFACT_EFFECTS, AMBITIONS, AMBITION_POWER, TAROT,
   BUILDINGS, MAX_BUILDINGS, maxBuildings, CULT_ROUNDS, PEACEFUL, LEGEND_NAMES, DEVOTION, MORTAL_DEEDS, MORTAL_MOVES, SETTLE_GAP, DEEDS, MORTALS, GOALS, VICTORIES, PRAYER, PRAYERS, LESSER_POWERS, POWER_FAVOR, POWER_DEMANDS, PANTHEON, SCHISM, PANTHEON_NAMES, QUEST, QUESTS, AI_GOD_NAMES, PEOPLE_TRAITS, ALIGNMENTS, choicesFor, RELIC_TYPES, CURSE_CHANCE, ANCIENT_ARTIFACTS, relicType, raceTrait } from './data.js';
 import { generateWorld, neighbors, distance, isLand, hexLabel, habitability, travelCost, findRoutes, findProvinces } from './world.js';
 
@@ -60,7 +60,7 @@ export function migrate(g) {
     p.traits ||= []; p.known ||= []; p.favor ||= 0; p.tally ||= {}; p.ambitions ||= {}; p.banked ||= 0; p.secrets ||= []; p.raceTraits ||= []; p.devotion ??= DEVOTION.start;
     p.people ||= { name: p.followers || '', race: '' };
     // A save file is untrusted, and colours and letters go into HTML and SVG as they are: keep them to what newGame makes.
-    p.color = GOD_COLORS[p.id]; p.letter = String(p.letter || p.id + 1).slice(0, 1);
+    p.color = TWIN_COLORS[p.twin] || GOD_COLORS[p.id]; p.letter = String(p.letter || p.id + 1).slice(0, 1);
   }
   g.pool ||= []; g.lost ||= []; g.pantheons ||= [];
   for (const a of g.artifacts || []) a.type ||= relicType(a.name);
@@ -1678,7 +1678,7 @@ function schism(g, old, towns, out, rng) {
   devote(g, pid, -1);
   if (!twin) { out(`Schism! ${old.name} splits in two over how to worship ${godName(g, pid)}. ${st.name} breaks away under the same god, with its capital at ${seat.name}.`, 'state'); return; }
   const first = godName(g, pid).split(/ the |,| of /)[0], race = folk?.race || p.people?.race || '', domains = p.domains.slice(0, 2);
-  const q = Object.assign(newPlayer(g.players.length, first, true), { name: 'AI', letter: seat.name[0].toUpperCase(), twin: pid, born: g.round, domains, alignment: rng.pick(ALIGNMENTS),
+  const q = Object.assign(newPlayer(g.players.length, first, true), { name: 'AI', letter: seat.name[0].toUpperCase(), twin: pid, born: g.round, color: TWIN_COLORS[pid], domains, alignment: rng.pick(ALIGNMENTS),
     godName: `${first} of ${seat.name}, the ${DOMAIN_TITLES[domains[0]][0]}-${DOMAIN_TITLES[domains.at(-1)][1]}`, traits: [...(p.traits || [])], tarot: dealCard(g, domains, rng),
     lore: `The ${first} that ${st.name} believes in, since its schism from ${old.name}.` });
   g.players.push(q);
