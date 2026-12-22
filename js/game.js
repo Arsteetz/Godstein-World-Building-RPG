@@ -1350,7 +1350,7 @@ function attackRoll(g, pid, hex, strength, rng) {
   if (s && coastal(w, cell) && patronNear(g, pid, 'sea')) v++;
   if (patronNear(g, pid, 'genie', hex, 3)) v++;
   v += (has(g, pid, 'War') ? 1 : 0) + (trait(g, pid, 'warlike') ? 1 : 0) + (trait(g, pid, 'berserkers') ? 2 : 0) + (g.players[pid].fury >= g.round ? 1 : 0);
-  if (g.players[pid].fierce !== g.round && kinTraits(g, pid).includes('fierce')) { g.players[pid].fierce = g.round; v++; }
+  if (g.players[pid].fierce !== g.round && kinTraits(g, pid).includes('fierce')) { if (live) g.players[pid].fierce = g.round; v++; }
   if (artNear(g, pid, 'banner', hex, 2)) v++;
   if (wonderNear(g, pid, 'Hall of the Fallen', hex, 3)) v++;
   if (artNear(g, pid, 'warbanner', hex, 3)) v += 2;
@@ -1363,7 +1363,7 @@ function attackRoll(g, pid, hex, strength, rng) {
     if (trait(g, pid, 'celestial') && fire(g, pid, 'celestial')) v++;
   } else if (s) {
     const q = s.god, kin = folkOf(g, s.people)?.lineage;
-    if (kin?.trait === 'unseen' && kin.hid !== g.round) { kin.hid = g.round; v--; }
+    if (kin?.trait === 'unseen' && kin.hid !== g.round) { if (live) kin.hid = g.round; v--; }
     if (has(g, pid, 'Light') && q !== null && isDark(g, q)) v += 2;
     if (has(g, pid, 'Death') && s.fort === 0) v++;
     if (trait(g, pid, 'breath') && s.fort === 0 && fire(g, pid, 'breath')) v++;
@@ -1378,6 +1378,15 @@ function attackRoll(g, pid, hex, strength, rng) {
     }
   }
   return v;
+}
+
+// The chance (0 to 1) that an attack of this strength wins, for a god weighing it up. Rerolls (Lucky, the dice artifact) are left out, so it can be a little low.
+export function attackChance(g, pid, hex, strength = 1) {
+  const die = has(g, pid, 'Chaos') ? 10 : 6, c = g.world.cells[hex];
+  const edge = attackRoll(g, pid, hex, strength, { die: () => 0 }) - (fightable(c) ? beastDefense(c.feature) : defense(g, hex));
+  let wins = 0;
+  for (let a = 1; a <= die; a++) for (let d = 1; d <= 6; d++) if (a + edge > d) wins++;
+  return wins / (die * 6);
 }
 
 function resolveAttack(g, a, out, rng) {

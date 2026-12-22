@@ -4,7 +4,8 @@ import assert from 'node:assert/strict';
 import * as G from '../js/game.js';
 import * as AI from '../js/ai.js';
 import * as SIM from '../js/sim.js';
-import { ACTIONS, DOMAINS, DOMAIN_TITLES } from '../js/data.js';
+import { ACTIONS, DOMAINS, DOMAIN_TITLES, SETTLE_GAP } from '../js/data.js';
+import { distance } from '../js/world.js';
 
 function soloGame(ais, seed) {
   const g = G.newGame({ names: ['Me'], ais, rounds: 8, skipTimers: true, seed });
@@ -128,4 +129,29 @@ test('AI gods use the actions of their domains, not only the common ones', () =>
   const sum = (keys) => keys.reduce((t, k) => t + orders[k], 0);
   const share = sum(Object.keys(orders).filter((k) => ACTIONS[k].domain)) / sum(Object.keys(orders));
   assert.ok(share >= 0.1, `domain actions are ${(100 * share).toFixed(1)}% of orders`);
+});
+
+test('AI gods weigh the odds: towns kept apart, fair fights, fewer orders lost', () => {
+  let orders = 0, lost = 0, attacks = 0;
+  for (const seed of ['odds-1', 'odds-2', 'odds-3']) {
+    const run = SIM.startGame({ gods: 8, rounds: 8, seed }), { g } = run;
+    do {
+      if (g.phase !== 'execution') continue;
+      const before = JSON.stringify(g);
+      for (const p of g.players) {
+        const mine = G.ordersFor(g, p.id), towns = mine.filter((o) => o.type === 'settle' || o.type === 'beget');
+        orders += mine.length;
+        assert.ok(towns.every((a) => towns.every((b) => a === b || distance(g.world, a.hex, b.hex) > SETTLE_GAP)), 'its own new towns leave room for each other');
+        if (g.claims?.length || G.trait(g, p.id, 'stormriders')) continue; // these strike whatever the odds
+        for (const o of mine.filter((x) => x.type === 'attack' && g.world.cells[x.hex].settlement)) {
+          attacks++;
+          assert.ok(G.attackChance(g, p.id, o.hex, mine.filter((x) => x.type === 'attack' && x.hex === o.hex).length) >= 0.5, 'attacks only at fair odds');
+        }
+      }
+      assert.equal(JSON.stringify(g), before, 'weighing the odds changes nothing');
+    } while (SIM.stepGame(run));
+    lost += g.log.filter((e) => /fails: (lost the clash|another settlement|the hex is taken)|and is repelled/.test(e.text)).length;
+  }
+  assert.ok(attacks > 0);
+  assert.ok(lost / orders < 0.12, `${lost} of ${orders} orders came to nothing`);
 });

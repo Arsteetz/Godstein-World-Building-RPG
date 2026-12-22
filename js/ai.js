@@ -3,9 +3,12 @@
 import { makeRng } from './rng.js';
 import * as G from './game.js';
 import { RELIC_TYPES, LESSER_POWERS, POWER_WILL, AI_STRATEGY, FRIENDLY_PAIRS, RIVAL_PAIRS, PACT_KEEPERS, PACT_BREAKERS, AI_GOD_NAMES, DOMAIN_TITLES, ALIGNMENTS, BIOMES, ACTIONS,
-  DOMAIN_POWERS, RACES, PEOPLE_TRAITS, ARTIFACT_EFFECTS, PEOPLE_TRAIT_COUNT, MAX_DOMAINS, maxBuildings, choicesFor, raceTrait, TAROT } from './data.js';
+  DOMAIN_POWERS, RACES, PEOPLE_TRAITS, ARTIFACT_EFFECTS, PEOPLE_TRAIT_COUNT, MAX_DOMAINS, SETTLE_GAP, maxBuildings, choicesFor, raceTrait, TAROT } from './data.js';
 import { neighbors, distance, isLand } from './world.js';
 
+const RIVAL_REACH = 3; // a town this near a hex may well settle there too
+const RACERS = 2; // a god leaves an empty throne to this many others who live closer
+const FAIR_FIGHT = 0.5; // the least chance of winning it attacks at
 const FALLBACK = ['settle', 'fortify', 'state', 'landmark'];
 const OFFERS_PACTS = ['Peace', 'Order', 'Commerce', 'Trickery', 'Infernal']; // Trickery and Infernal offer pacts they may not keep
 const TERRAIN_BIOME = { forest: 'forest', plains: 'grassland', swamp: 'swamp', island: 'grassland', mountain: 'hills' };
@@ -220,9 +223,17 @@ function context(g, pid, rng) {
   // Betraying its own pantheon takes more: 1 time in 3 that it would break a pact, and never while they are about to win together.
   const pan = G.pantheonOf(g, pid);
   const breaksFaith = !!pan && breaksPacts && !g.claims?.some((c) => c.pantheon === pan.id) && rng.die(3) === 1;
+  const crowd = new Map();
   const ctx = {
     g, w, p, pid, rng, own, breaksPacts,
     dist: (i) => Math.min(...anchors.map((a) => distance(w, a, i))),
+    // Other gods' towns, as [god, hex]. Towns don't change hands while the gods plan.
+    rivals: () => (ctx.towns ||= w.cells.filter((c) => c.settlement && c.settlement.god !== null && c.settlement.god !== pid).map((c) => [c.settlement.god, c.i])),
+    // How many other gods have a town close enough to want this hex, or the one beside it, this round too.
+    contested: (i) => {
+      if (!crowd.has(i)) crowd.set(i, new Set(ctx.rivals().filter(([, r]) => distance(w, r, i) <= RIVAL_REACH).map(([god]) => god)).size);
+      return crowd.get(i);
+    },
     orderedHexes: () => new Set(G.ordersFor(g, pid).map((o) => o.hex)),
   };
   // Settlements this god may attack: not its own, within reach, not guarded by a pact it keeps this round.
@@ -285,14 +296,18 @@ const INTENTS = {
   curbPower: (x) => attack(x, G.willful(x.g).filter((c) => x.dist(c.i) <= 4 && c.feature.patron !== x.pid && (G.atBrink(c)
     || (feared(c) && !(c.feature.patron !== null && G.allied(x.g, x.pid, c.feature.patron)) && !(c.feature.favor[x.pid] > 0 && !G.sired(x.g, x.pid, true))))), (c) => c.feature.might),
   // A child's first town: near its parent, on good ground with room to grow.
-  beget: (x) => ({ type: 'beget', cands: x.w.cells.filter((c) => isLand(c) && x.dist(c.i) <= 2), goal: (c) => neighbors(x.w, c.i).filter((n) => isLand(x.w.cells[n]) && !x.w.cells[n].settlement).length,
+  beget: (x) => ({ type: 'beget', cands: x.w.cells.filter((c) => isLand(c) && x.dist(c.i) <= 2 && !besideNew(x, c)), goal: (c) => neighbors(x.w, c.i).filter((n) => isLand(x.w.cells[n]) && !x.w.cells[n].settlement).length,
     detail: () => x.rng.pick(G.mates(x.g, x.pid))[0] }),
   sire: (x) => ({ type: 'sire', cands: x.own, goal: () => 0, detail: () => G.sireMates(x.g, x.pid).at(-1)[0] }), // with a lesser power if one favours it
   // Helps its own demigod through a trial.
   aid: (x) => ({ type: 'court', cands: G.powers(x.g, 'demigod').filter((c) => c.feature.patron === x.pid && c.feature.quest && !c.feature.quest.done && c.feature.quest.key !== 'labour' && distance(x.w, c.i, c.feature.quest.site) <= 1), goal: () => 0 }),
   claimThrone: (x) => ({ type: 'claim', cands: x.w.cells.filter((c) => c.feature?.type === 'throne'), goal: () => 5 }),
-  seekThrone: (x) => settleToward(x, x.w.cells.filter((c) => isThrone(x, c)), 1),
-  settleThrone: (x) => settleIntent(x, (c) => (neighbors(x.w, c.i).some((n) => isThrone(x, x.w.cells[n])) || isThrone(x, c) ? 8 : 0)),
+  seekThrone: (x) => settleToward(x, x.w.cells.filter((c) => isThrone(x, c) && inRace(x, c)), 1),
+  settleThrone: (x) => {
+    const thrones = x.w.cells.filter((c) => isThrone(x, c)), open = thrones.filter((t) => inRace(x, t)), lost = thrones.filter((t) => !open.includes(t));
+    const by = (list, c) => list.some((t) => distance(x.w, t.i, c.i) <= 1);
+    return settleIntent(x, (c) => (by(open, c) ? 8 : by(lost, c) ? -4 : 0));
+  },
   ascend: (x) => ({ type: 'ascend', cands: x.own, goal: () => 0, detail: () => pickRite(x) }),
   landmark: (x) => ({ type: 'landmark', cands: x.own.flatMap((c) => [c, ...neighbors(x.w, c.i).map((n) => x.w.cells[n])]).filter((c) => !c.landmark && isLand(c)),
     goal: (c) => (c.settlement ? 1 : 0), detail: () => `Temple of ${x.p.godName.split(' ')[0]}` }),
@@ -303,7 +318,8 @@ const INTENTS = {
   },
   attackNearest: (x) => attack(x, x.targets),
   attackWeakest: (x) => attack(x, x.targets, (c) => -G.defense(x.g, c.i)),
-  attackLeader: (x) => attack(x, x.of(x.g.claims?.length ? x.g.claims.flatMap((c) => G.claimGods(x.g, c)) : [leader(x.g)])),
+  // A god about to win is struck even at poor odds.
+  attackLeader: (x) => (x.g.claims?.length ? { ...attack(x, x.of(x.g.claims.flatMap((c) => G.claimGods(x.g, c)))), times: (c) => hostFor(x, c) || 1 } : attack(x, x.of([leader(x.g)]))),
   attackDark: (x) => attack(x, x.of(x.g.players.filter((q) => q.domains.some((d) => ['Darkness', 'Infernal', 'Death'].includes(d))).map((q) => q.id))),
   attackPeople: (x) => attack(x, x.targets.filter((c) => c.settlement.god !== null), (c) => (x.g.players.some((q) => q.chosen === c.settlement.people) ? 2 : 0)),
   attackSprawl: (x) => {
@@ -321,7 +337,7 @@ const INTENTS = {
     return attack(x, worst && worst[1] >= 2 ? x.of([+worst[0]]) : []);
   },
   attackCoast: (x) => attack(x, x.targets.filter((c) => nearWater(x.w, c))),
-  raidCoast: (x) => attack(x, x.targets.filter((c) => c.settlement.god !== null && G.coastal(x.w, c)), (c) => -G.defense(x.g, c.i)),
+  raidCoast: (x) => ({ ...attack(x, x.targets.filter((c) => c.settlement.god !== null && G.coastal(x.w, c)), (c) => -G.defense(x.g, c.i)), times: () => 1 }), // pays win or lose
   attackArtifact: (x) => attack(x, x.targets.filter((c) => x.g.artifacts.some((a) => a.hex === c.i))),
   stampCult: (x) => ({ type: 'cult', cands: x.own.filter((c) => c.settlement.cult), goal: (c) => (c.settlement.state !== null ? 2 : 1) }),
   callCult: (x) => ({ type: 'cult', cands: x.w.cells.filter((c) => c.settlement?.cult?.god === x.pid), goal: () => 1 }),
@@ -358,6 +374,9 @@ const INTENTS = {
   },
 };
 
+// Too close to a town this god founds this same round: only the first of the two would stand.
+const besideNew = (x, c) => G.ordersFor(x.g, x.pid).some((o) => ['settle', 'beget'].includes(o.type) && distance(x.w, o.hex, c.i) <= SETTLE_GAP);
+
 function settleIntent(x, extra) {
   const nearFoe = (c) => neighbors(x.w, c.i).some((n) => { const s = x.w.cells[n].settlement; return s && s.god !== x.pid; });
   const evils = x.w.cells.filter((c) => G.isBeast(c)).map((c) => c.i);
@@ -365,8 +384,8 @@ function settleIntent(x, extra) {
   const mine = x.orderedHexes();
   return {
     type: 'settle',
-    cands: x.w.cells.filter((c) => isLand(c) && !c.settlement && c.relief !== 'mountains' && !mine.has(c.i) && !doomed(c)),
-    goal: (c) => extra(c) + (G.trait(x.g, x.pid, 'wildfolk') && ['forest', 'taiga', 'jungle', 'swamp'].includes(c.biome) ? 2 : 0) + (x.own.length && x.dist(c.i) >= 2 ? 1 : 0) - (nearFoe(c) ? 2 : 0) - (G.actionCost(x.g, x.pid, 'settle', c.i) - 1) * 2,
+    cands: x.w.cells.filter((c) => isLand(c) && !c.settlement && c.relief !== 'mountains' && !mine.has(c.i) && !besideNew(x, c) && !doomed(c)),
+    goal: (c) => extra(c) + (G.trait(x.g, x.pid, 'wildfolk') && ['forest', 'taiga', 'jungle', 'swamp'].includes(c.biome) ? 2 : 0) + (x.own.length && x.dist(c.i) >= 2 ? 1 : 0) - (nearFoe(c) ? 2 : 0) - x.contested(c.i) - (G.actionCost(x.g, x.pid, 'settle', c.i) - 1) * 2,
   };
 }
 
@@ -378,7 +397,17 @@ function settleToward(x, cells, reach) {
 
 const feared = (c) => c.feature.might >= POWER_WILL.need - POWER_WILL.fear;
 
-const attack = (x, cands, goal = () => 0) => ({ type: 'attack', cands, goal });
+// The attack orders it takes to win a fight at least half the time, or 0 if this god can't muster that many this round.
+// A failed strike on an evil or a lesser power still wears it down, so those are always worth one order.
+function hostFor(x, c) {
+  if (!c.settlement && (c.feature?.threat !== undefined || c.feature?.might !== undefined)) return 1;
+  const sent = G.ordersFor(x.g, x.pid).filter((o) => o.type === 'attack' && o.hex === c.i).length;
+  const b = G.budget(x.g, x.pid), room = Math.floor((b.max - b.actions) / G.actionCost(x.g, x.pid, 'attack', c.i));
+  for (let n = 1; n <= room; n++) if (G.attackChance(x.g, x.pid, c.i, sent + n) >= FAIR_FIGHT) return n;
+  return 0;
+}
+
+const attack = (x, cands, goal = () => 0) => ({ type: 'attack', cands, goal, times: (c) => hostFor(x, c) });
 
 function dangers(x) {
   const out = x.w.cells.filter((c) => c.feature?.type === 'monster' || (c.feature?.type === 'evil' && c.feature.awake)).map((c) => c.i);
@@ -388,6 +417,13 @@ function dangers(x) {
 
 const isSeen = (x, c, type) => c.feature?.type === type && (!c.feature.hidden || x.p.known.includes(c.i));
 const isThrone = (x, c) => isSeen(x, c, 'throne');
+// Is an empty throne still worth settling beside? Not once another god's town stands there (it claims first), nor when RACERS other gods live closer.
+const inRace = (x, t) => {
+  const reach = {};
+  for (const [god, i] of x.rivals()) reach[god] = Math.min(reach[god] ?? Infinity, distance(x.w, i, t.i));
+  const near = Object.values(reach);
+  return !near.some((d) => d <= 1) && (x.p.child || near.filter((d) => d < x.dist(t.i)).length < RACERS);
+};
 
 // Effects that work once per god however many it holds, so a second copy is wasted.
 const ONCE_EFFECTS = ['hourglass', 'compass', 'dice', 'lawcode', 'orb', 'sunblade', 'heartwood'];
@@ -478,8 +514,9 @@ function tryIntent(x, name, domain) {
     .map((c) => ({ c, k: [goal(c), fav(c), -x.dist(c.i)] }))
     .filter((e) => it.min === undefined || e.k[0] >= it.min)
     .sort((a, b) => b.k[0] - a.k[0] || b.k[1] - a.k[1] || b.k[2] - a.k[2])
-    .find((e) => !G.checkOrder(x.g, x.pid, it.type, e.c.i));
+    .find((e) => !G.checkOrder(x.g, x.pid, it.type, e.c.i) && (!it.times || it.times(e.c)));
   if (!pick) return false;
+  for (let n = it.times ? it.times(pick.c) : 1; n > 1; n--) G.addOrder(x.g, x.pid, it.type, pick.c.i);
   return G.addOrder(x.g, x.pid, it.type, pick.c.i, it.detail ? it.detail(pick.c) : '') === null;
 }
 
