@@ -939,10 +939,16 @@ function godResult(x, place) {
   const p = g.players[x.id], t = G.tarot(g, x.id);
   const won = g.winner && (g.winner.ids || [g.winner.id]).includes(p.id);
   const n = (k, one) => `${k} ${one}${k === 1 ? '' : 's'}`;
-  return `<li><details><summary><span class="godline"><span class="place"><span class="sr-only">Place </span>${place}</span>${chip(p)}<strong>${esc(p.godName)}${p.ai ? '' : ` <span class="hint">${esc(p.name)}</span>`}${won ? ' <span class="tag">Winner</span>' : ''}</strong><span class="power">${x.power}<span class="sr-only"> Divine Power</span></span></span></summary>
+  // The other half of a schism: the god this twin split from, or the twin that split from this god.
+  const other = g.players.find((q) => q.id === p.twin || q.twin === p.id), card = other && G.tarot(g, other.id);
+  const drew = card ? ` That god's Tarot card: <strong>${esc(card.name)}</strong>.` : '';
+  const split = !other ? '' : p.twin === undefined ? `<li>Schism, round ${other.born}: ${chip(other)} ${esc(other.godName)} split away as its twin.${drew}</li>`
+    : `<li>Schism, round ${p.born}: split from ${chip(other)} ${esc(other.godName)}.${drew} ${esc(p.lore)}</li>`;
+  return `<li><details><summary><span class="godline"><span class="place"><span class="sr-only">Place </span>${place}</span>${chip(p)}<strong>${esc(p.godName)}${p.ai ? '' : ` <span class="hint">${esc(p.name)}</span>`}${p.twin !== undefined ? ` <span class="hint">twin of ${esc(other.godName)}</span>` : ''}${won ? ' <span class="tag">Winner</span>' : ''}</strong><span class="power">${x.power}<span class="sr-only"> Divine Power</span></span></span></summary>
     <ul><li>${esc(p.name)} · ${p.domains.map(esc).join(' & ')}</li><li>${n(x.followers, 'follower')}</li>
     <li>Legacy: ${n(x.artifacts, 'artifact')}, ${n(x.legends, 'legend')}, ${n(x.wonders, 'wonder')}, ${n(x.evils, 'evil')} fought down, ${n(x.thrones, 'throne')} claimed</li>
-    ${t ? `<li>Tarot: <strong>${esc(t.name)}</strong>, ${t.done ? 'fulfilled' : 'not fulfilled'}. ${esc(t.text)}: ${t.now} of ${t.target}</li>` : ''}</ul></details></li>`;
+    ${t ? `<li>Tarot: <strong>${esc(t.name)}</strong>, ${t.done ? 'fulfilled' : 'not fulfilled'}. ${esc(t.text)}: ${t.now} of ${t.target}</li>` : ''}
+    ${split}</ul></details></li>`;
 }
 
 function renderEnd() {
