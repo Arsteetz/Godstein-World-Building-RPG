@@ -3,6 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as G from '../js/game.js';
 import { isLand, neighbors, distance } from '../js/world.js';
+import { MORTAL_DEEDS } from '../js/data.js';
 
 function setup(seed, domains) {
   const g = G.newGame({ names: ['Ana', 'Bo', 'Cy'], rounds: 8, seed });
@@ -36,7 +37,10 @@ test('a first settlement never wakes an evil, and a woken evil strikes only from
   assert.ok(b.settlement, 'the new town still stands');
 });
 
-test('a razed home carries the signature artifact to the god\'s nearest settlement', () => {
+test('a razed home carries the signature artifact to the god\'s nearest settlement', (t) => {
+  const { max } = MORTAL_DEEDS;
+  t.after(() => { MORTAL_DEEDS.max = max; });
+  MORTAL_DEEDS.max = 0; // no deeds: a new wall could save the home
   const g = setup('relic', [['Twilight', 'Peace']]); // Twilight held: no dusk raid razes the home before the evil does
   const [a, b] = flat(g);
   G.addOrder(g, 0, 'settle', a.i, 'Home');
@@ -45,7 +49,7 @@ test('a razed home carries the signature artifact to the god\'s nearest settleme
   const relic = g.artifacts.find((x) => x.god === 0);
   assert.equal(relic.hex, a.i);
   a.feature = null;
-  a.settlement.fort = 0; // a deed may have walled it
+  a.settlement.fort = 0;
   ring(g, a).find((c) => isLand(c) && !c.settlement).feature = { type: 'evil', name: 'the Worm', awake: true, threat: 3 };
   assert.match(resolve(g), /razes Home/, 'the home falls'); // its peoples may found a new town on the ruins the same round
   assert.equal(relic.hex, b.i);
