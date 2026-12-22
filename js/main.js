@@ -6,6 +6,7 @@ import { PANTHEON, RELIC_TYPES, VICTORIES, PRAYER, PRAYERS, BUILDINGS, DEVOTION,
 import { renderMap, describeHex, hexFacts, MAP_KEY } from './map.js';
 import { hexLabel, generateWorld } from './world.js';
 import { toMarkdown, download } from './export.js';
+import { godTree, godTreeText } from './tree.js';
 import { randomSeed } from './rng.js';
 import * as SIM from './sim.js';
 import * as WT from './worldtest.js';
@@ -951,6 +952,13 @@ function godResult(x, place) {
     ${split}</ul></details></li>`;
 }
 
+// Folded, because it is as wide as the page; it opens above the ranking and the map.
+function familyTree() {
+  return `<details class="card tight" id="godtree"><summary>Family tree of the gods</summary>
+    <p class="hint">Each frame is a pantheon. A solid line leads down to a child or a risen demigod, a dashed line to a twin made by a schism.</p>
+    <div class="treewrap" tabindex="0" role="group" aria-label="Family tree of the gods">${godTree(g)}<ul class="sr-only">${godTreeText(g).map((t) => `<li>${esc(t)}</li>`).join('')}</ul></div></details>`;
+}
+
 function renderEnd() {
   stopTimer();
   const s = G.scores(g).sort(G.rank);
@@ -958,6 +966,7 @@ function renderEnd() {
   app.innerHTML = `<div class="game end">
     <header class="card tight"><h1 class="screen">The Age of Gods is over</h1><p class="outcome">${esc(g.winner?.text || '')}</p>
       <div class="row">${exportButtons()}<button id="newgame" class="ghost">${g.watch ? watchBack() : 'New game'}</button></div></header>
+    ${familyTree()}
     <aside class="side" aria-label="Results">
       <section class="card tight"><div class="rankhead"><h2>Final ranking</h2><button id="allgods" class="ghost">Open all</button></div>
       <p class="hint">By Divine Power. Open a god for its domains, followers${cards.length ? ', legacy and secret Tarot card' : ' and legacy'}.</p>
