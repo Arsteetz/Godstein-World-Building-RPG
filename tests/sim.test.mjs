@@ -19,6 +19,17 @@ test('AI Player Mode replays the same game from a seed and sums up a batch', () 
   for (const h of ['Domains', 'Races', 'Run time', 'did nothing', 'Orders given']) assert.match(md, new RegExp(h));
 });
 
+test('lineages count under every domain of the god whose state split', () => {
+  const run = SIM.runGame({ gods: 3, rounds: 1, seed: 'kin' });
+  const [a, b] = run.g.players[0].domains;
+  run.g.splits = [{ cause: 'belief', domains: [a, b], stay: {}, leave: {} }, { cause: 'land', domains: [a], stay: null, leave: {} }, { cause: 'land', domains: [], stay: null, leave: {} }];
+  const s = SIM.summarize([run]), made = (d) => SIM.lineageRows(s).find((x) => x.domain === d).made;
+  assert.deepEqual(s.lineages, { total: 4, games: 1, godless: 1, causes: { belief: 2, land: 2 }, domains: { [a]: 3, [b]: 2 } });
+  assert.deepEqual([made(a), made(b)], [3, 2]);
+  assert.equal(SIM.lineageRows(s).length, Object.keys(s.domains).length, 'a domain with no lineages still has a row');
+  assert.match(SIM.summaryMarkdown(s, { gods: 3, rounds: 1, seed: 'kin' }), /## Lineages\n\n4 lineages in 1 of 1 games/);
+});
+
 test('race traits count only when they change a rolled outcome', () => {
   const runs = Array.from({ length: 6 }, (_, k) => SIM.runGame({ gods: 6, rounds: 8, seed: `fire-${k}` }));
   const fired = runs.reduce((n, r) => n + Object.values(r.g.fired || {}).reduce((x, y) => x + y, 0), 0);
