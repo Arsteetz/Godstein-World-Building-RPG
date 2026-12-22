@@ -2,7 +2,7 @@
 // target order (goal, favored terrain, nearest), diplomacy stances, honesty rolls and the anti-runaway rule. No DOM here.
 import { makeRng } from './rng.js';
 import * as G from './game.js';
-import { RELIC_TYPES, LESSER_POWERS, AI_STRATEGY, FRIENDLY_PAIRS, RIVAL_PAIRS, PACT_KEEPERS, PACT_BREAKERS, AI_GOD_NAMES, AI_EPITHETS, ALIGNMENTS, BIOMES, ACTIONS,
+import { RELIC_TYPES, LESSER_POWERS, AI_STRATEGY, FRIENDLY_PAIRS, RIVAL_PAIRS, PACT_KEEPERS, PACT_BREAKERS, AI_GOD_NAMES, DOMAIN_TITLES, ALIGNMENTS, BIOMES, ACTIONS,
   DOMAIN_POWERS, RACES, PEOPLE_TRAITS, ARTIFACT_EFFECTS, PEOPLE_TRAIT_COUNT, MAX_DOMAINS, maxBuildings, choicesFor, TAROT } from './data.js';
 import { neighbors, distance, isLand } from './world.js';
 
@@ -21,17 +21,16 @@ function relicFor(p, rng) {
 }
 
 
-// Names each AI god. Its cards are kept, swapped and its sheet filled in as the draft reaches it (skipAiDraft).
+// Names each AI god; its title waits until its thrones are settled (the sheet step). Its cards are kept, swapped and its sheet filled in as the draft reaches it (skipAiDraft).
 export function setupAis(g) {
   const rng = makeRng(g.rng);
   const used = new Set(g.players.filter((p) => !p.ai).map((p) => p.letter));
   const names = rng.shuffle(AI_GOD_NAMES);
-  const epithets = rng.shuffle(AI_EPITHETS);
   for (const p of g.players.filter((x) => x.ai)) {
     const name = names.find((n) => !used.has(n[0])) || names[0];
     names.splice(names.indexOf(name), 1);
     used.add(name[0]);
-    Object.assign(p, { godName: `${name} ${epithets.pop()}`, letter: name[0], alignment: rng.pick(ALIGNMENTS) });
+    Object.assign(p, { godName: name, letter: name[0], alignment: rng.pick(ALIGNMENTS) });
   }
   g.rng = rng.state();
 }
@@ -53,6 +52,7 @@ function aiDraftStep(g, p, rng) {
     const effect = rng.pick(effects);
     const [artifactType, artifact] = relicFor(p, rng);
     Object.assign(p, {
+      godName: `${p.godName} the ${DOMAIN_TITLES[p.domains[0]][0]}-${DOMAIN_TITLES[p.domains[1]][1]}`,
       followers: a.people, people: { name: a.people, race: a.people }, traits: [pick1, rng.pick(traits.filter((t) => t !== pick1))].slice(0, PEOPLE_TRAIT_COUNT),
       artifact, artifactType, artifactEffect: effect, lore: `${a.archetype} and ${b.archetype}.`,
       // One Tarot card each, never one that repeats its own domains' Ambitions.

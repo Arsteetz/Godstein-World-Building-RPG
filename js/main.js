@@ -710,7 +710,7 @@ function soloDiplomacy() {
       : `<button data-pact="${a.id}">Propose a pact</button>`;
     return `<li>${chip(a)} <strong>${god(a.id)}</strong>${g.unclaimed.includes('Trickery') ? ` (${a.domains.map(esc).join(' & ')})` : ''} ${mood[AI.stance(g, a.id, me)]}. ${act}</li>`;
   };
-  return `<h2>Diplomacy</h2><p>${g.unclaimed.includes('Trickery') ? 'Trickery is unclaimed, so no god can hide its domains.' : 'The AI gods\' domains are hidden. Their mood toward you is the only clue.'}</p>
+  return `<h2>Diplomacy</h2><p>${g.unclaimed.includes('Trickery') ? 'Trickery is unclaimed, so no god can hide its domains.' : 'The AI gods\' domains are hidden. Their titles and their mood toward you are the only clues.'}</p>
     <ul class="pacts">${g.players.filter((p) => p.ai).map(row).join('')}</ul>
     ${ui.dip ? `<p role="status">${esc(ui.dip)}</p>` : ''}
     <p class="hint">In a pact, neither god attacks the other. Some gods always keep their word; some break it when it suits them. Breaking one yourself makes enemies.</p>
