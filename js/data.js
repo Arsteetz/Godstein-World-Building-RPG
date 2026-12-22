@@ -788,13 +788,13 @@ export const AI_GOD_NAMES = ['Vaelith', 'Orsk', 'Mirrade', 'Tolvan', 'Seshet', '
   'Qelara', 'Rhovan', 'Sylvane', 'Ulmeth', 'Vorrel', 'Wyndra', 'Xandrel', 'Yselle', 'Zorath', 'Ashkavar', 'Bryndolf', 'Cassivane', 'Drovenna', 'Elbrecht',
   'Fenmora', 'Galdris', 'Harvethe', 'Ixmara', 'Jedrun', 'Kolvane', 'Lirasel', 'Morrigath', 'Nethrin', 'Orvane', 'Phelor', 'Quorin', 'Rasmeth', 'Sevrin',
   'Tavorra', 'Uldane', 'Valkrae', 'Wenhaldt', 'Yrsolde', 'Zhaelos'];
-export const AI_EPITHETS = ['the Unseen', 'the Old', 'of the Long Road', 'the Bright-Eyed', 'Who Waits', 'the Many-Handed', 'of Salt and Ash', 'the Quiet',
-  'the Deep', 'of the First Fire', 'the Patient', 'the Hungry', 'the Winter-Veiled', 'Who Hides the Sun', 'the Bone-Crowned', 'Who Waits Below',
-  'of the Rusting Tide', 'Who Counts Teeth', 'of Broken Mirrors', 'the Unremembered', 'the Moon-Tearful', 'Who Keeps the Horn', 'of the Last Dawn', 'the Clockwork Saint',
-  'the Silken Hunger', 'the Brass-Hearted', 'Who Drowns Quietly', 'the Many-Eyed', 'of the Blood Night', 'the Hollow Crown', 'Who Bargains in Ink', 'the Ever-Watching',
-  'the Manyfaced', 'Who Lives in Many', 'of the Black Sun', 'of Sealed Tongues', 'Who Pays Every Price', 'the Unsleeping', 'the Courteous Knife', 'of the Endless Stair',
-  'Who Listens in Shadows', 'of the Third Harvest', 'Who Counts the Dead', 'of Rusted Iron', 'the Unforgetting', 'of Glass and Rain', 'the Last Lantern', 'Who Keeps the Wall',
-  'of Ten Thousand Doors', 'the Patient Flood', 'Who Gnaws the Dark', 'the Seventh Bell', 'of Borrowed Light', 'Mother of Mists', 'the Unwritten', 'of the Long Winter',
-  'Who Walks Behind', 'the Unanswering', 'Who Shattered Order', 'the Tidebound', 'of Salt and Thunder', 'the Hungering', 'Who Wears the Winter', 'the Forge-Father',
-  'of Cinder and Oath', 'the Cloud-Crowned', 'Who Dreams in Stone', 'the Sleeping Titan', 'the Wyrm-Throned', 'of the Drowned Court', 'the Sundered Crown', 'the Rimeheart',
-  'of the Hollow Halls', 'the Seventh Son', 'the Forgetful', 'the Twelve-Eyed'];
+// An AI god's title joins a word from each of its two drafted thrones: the first throne's [0] and the second's [1], as in "the Ember-Smith".
+// A claimed third throne adds its [1]: "the Ember-Smith and Warlord".
+export const DOMAIN_TITLES = {
+  Arcana: ['Spell', 'Mage'], Chaos: ['Havoc', 'Breaker'], Commerce: ['Coin', 'Merchant'], Darkness: ['Shadow', 'Shade'], Death: ['Bone', 'Reaper'],
+  Forge: ['Iron', 'Smith'], Infernal: ['Hell', 'Fiend'], Knowledge: ['Lore', 'Sage'], Life: ['Bloom', 'Healer'], Light: ['Sun', 'Lantern'],
+  Nature: ['Thorn', 'Hunter'], Order: ['Oath', 'Judge'], Peace: ['Calm', 'Dove'], Prophecy: ['Omen', 'Oracle'], Spirit: ['Soul', 'Shepherd'],
+  Tempest: ['Storm', 'Thunderer'], Time: ['Hour', 'Elder'], Trickery: ['Mask', 'Trickster'], Twilight: ['Dusk', 'Gatekeeper'], War: ['Battle', 'Warlord'],
+  Astral: ['Star', 'Voidwalker'], Blood: ['Crimson', 'Avenger'], Draconic: ['Dragon', 'Wyrm'], Earth: ['Stone', 'Titan'], Flame: ['Ember', 'Firebrand'],
+  Frost: ['Ice', 'Winterlord'], Grave: ['Tomb', 'Gravewarden'], Moon: ['Lunar', 'Moonchild'], Psychic: ['Mind', 'Dreamer'], Travel: ['Road', 'Wanderer'],
+};
