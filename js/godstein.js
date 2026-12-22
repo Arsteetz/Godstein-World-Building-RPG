@@ -4973,7 +4973,7 @@ function checkVictory(g) {
   return { id: best.id, path: 'divine power', text: `${godName(g, best.id)} ends the Age of Gods with the most Divine Power (${best.power}${by}).` };
 }
 
-return { MAX_ACTIONS, MAX_HEXES, YEARS_PER_ROUND, ART_FULL, POWER, HEGEMONY, hegemonyShare, CONCORD, WONDERS_WIN, FAITH, concordPacts, fullGods, newGame, migrate, keepDomains, finishKeep, resolveSwap, finishDraft, heldNatural, previewWorld, mapPicker, chooseMap, ENDLESS_TARGET, era, years, godName, has, trait, coastal, isBeast, hasArt, wonderHolder, powers, routesAt, riteDomains, actionCost, maxHexes, maxActions, ordersFor, budget, actionsFor, checkOrder, addOrder, findClashes, rollOff, hasPact, makePact, breakPact, standing, pantheonOf, allied, pantheonRoom, unaligned, unite, begetBlock, mates, sireBlock, sireMates, questText, dominionShare, claimant, claimGods, resolveRound, AMBITION_MEASURE, longGame, ambitionSteps, ambitions, tarot, previewOrder, LEGEND_TEXT, legendName, defense, fullMoon, stateMembers, schismatics, partnerState, hasBuilding, buildingWeights, deedCount, devotion, deedWeights, HOLY_REACH, holySites, spreadFaith, mortalMoves, demandMet, rollEvent, CUTS, nextPhase, scores, endAge, prayerFor, answers, claimPaths, checkVictory };
+return { MAX_ACTIONS, MAX_HEXES, YEARS_PER_ROUND, ART_FULL, POWER, HEGEMONY, hegemonyShare, CONCORD, WONDERS_WIN, FAITH, concordPacts, fullGods, newGame, migrate, keepDomains, finishKeep, resolveSwap, finishDraft, heldNatural, previewWorld, mapPicker, chooseMap, ENDLESS_TARGET, era, years, godName, has, trait, coastal, isBeast, hasArt, wonderHolder, powers, routesAt, riteDomains, actionCost, maxHexes, maxActions, ordersFor, budget, actionsFor, checkOrder, addOrder, findClashes, rollOff, hasPact, makePact, breakPact, standing, pantheonOf, allied, pantheonRoom, unaligned, unite, begetBlock, mates, sireBlock, sireMates, questText, dominionShare, claimant, claimGods, resolveRound, AMBITION_MEASURE, longGame, ambitionSteps, ambitions, tarot, previewOrder, LEGEND_TEXT, legendName, defense, fullMoon, stateMembers, schismatics, partnerState, hasBuilding, buildingWeights, deedCount, devotion, deedWeights, HOLY_REACH, holySites, spreadFaith, mortalMoves, demandMet, rollEvent, CUTS, nextPhase, scores, endAge, rank, prayerFor, answers, claimPaths, checkVictory };
 })();
 M.ai = (() => {
 // AI gods for solo play (PD section 8): hidden domains, a 2+1 action split from the domain priority table,
@@ -6503,7 +6503,7 @@ document.addEventListener('keydown', (e) => {
 
 // ---------- Keywords: game terms explain themselves on hover or focus; a click opens the wiki at them. ----------
 
-const NO_KW = 'a, button, select, option, input, textarea, label, svg, script, style, .kw, .map, .hextip, dialog, #mapkey';
+const NO_KW = 'a, button, summary, select, option, input, textarea, label, svg, script, style, .kw, .map, .hextip, dialog, #mapkey';
 function markKeywords(root) {
   const walk = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, { acceptNode: (n) => (n.nodeValue.trim().length > 3 && !n.parentElement.closest(NO_KW) ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT) });
   const nodes = [];
@@ -6946,7 +6946,7 @@ function mapPanel(opts = {}) {
   return `<div class="mapwrap" tabindex="0" id="map" role="application" aria-label="World map. Arrow keys move, Enter selects a hex." aria-describedby="hexinfo">
     <div style="width:${ui.zoom}%">${renderMap(g.world, { ...hexOpts(), selected: ui.selected, cursor: ui.cursor, event: g.phase === 'event' ? g.event?.hex : null, dim: aimDim(), ...opts })}</div></div>
     <div class="maptools"><label>Zoom <input type="range" id="zoom" min="100" max="300" step="25" value="${ui.zoom}"></label>
-    <details class="legend" id="mapkey" ${ui.keyClosed ? '' : 'open'}><summary>Map key</summary><div class="keygrid">${MAP_KEY.map((g) => `<table class="keytable"><caption>${esc(g.group)}</caption><thead><tr><th scope="col">Symbol</th><th scope="col">Meaning</th></tr></thead><tbody>${g.items.map((k) => `<tr><td>${k.svg}</td><th scope="row">${esc(k.label)}${k.note ? `<span class="hint">${esc(k.note)}</span>` : ''}</th></tr>`).join('')}</tbody></table>`).join('')}</div></details></div>
+    <details class="legend" id="mapkey" ${(g.stage === 'end' ? ui.endKeyOpen : !ui.keyClosed) ? 'open' : ''}><summary>Map key</summary><div class="keygrid">${MAP_KEY.map((g) => `<table class="keytable"><caption>${esc(g.group)}</caption><thead><tr><th scope="col">Symbol</th><th scope="col">Meaning</th></tr></thead><tbody>${g.items.map((k) => `<tr><td>${k.svg}</td><th scope="row">${esc(k.label)}${k.note ? `<span class="hint">${esc(k.note)}</span>` : ''}</th></tr>`).join('')}</tbody></table>`).join('')}</div></details></div>
     <div class="hextip card tight" id="hextip" hidden></div>`;
 }
 
@@ -7004,7 +7004,7 @@ function bindMap(onSelect) {
     tip.style.top = `${below ? Math.max(8, e.clientY - 12 - tip.offsetHeight) : e.clientY + 16}px`;
   };
   m.onpointerleave = () => { tip.hidden = true; tipAt = null; };
-  document.getElementById('mapkey').ontoggle = (e) => { ui.keyClosed = !e.target.open; };
+  document.getElementById('mapkey').ontoggle = (e) => { if (g.stage === 'end') ui.endKeyOpen = e.target.open; else ui.keyClosed = !e.target.open; };
   document.getElementById('zoom').oninput = (e) => {
     const fx = (m.scrollLeft + m.clientWidth / 2) / m.scrollWidth, fy = (m.scrollTop + m.clientHeight / 2) / m.scrollHeight;
     ui.zoom = +e.target.value; m.firstElementChild.style.width = `${ui.zoom}%`;
@@ -7113,13 +7113,14 @@ function phasePanel() {
 }
 
 // The standing pantheons and who is in them, children with their parents.
-function pantheons() {
+function pantheons(folded) {
   const all = G.standing(g);
   const heroes = G.powers(g, 'demigod').filter((c) => c.feature.quest);
   const seekers = g.players.filter((p) => p.child);
   if (!all.length && !heroes.length && !seekers.length) return '';
   const member = (m) => { const p = g.players[m]; return `<li>${chip(p)} ${god(m)}${p.parents ? ` <span class="hint">${p.demigod ? 'risen demigod, born of' : p.child ? 'godly child of' : 'grown child of'} ${[...p.parents.map(god), ...(p.mate ? [esc(p.mate)] : [])].join(' and ')}</span>` : ''}</li>`; };
-  return `<section class="card tight" id="pantheons">${all.length ? '<h3>Pantheons</h3>' : ''}${all.map((x) => `<h4>${esc(x.name)} <span class="hint">since round ${x.founded}</span></h4><ul class="pacts">${x.members.map(member).join('')}</ul>`).join('')}${heroes.length + seekers.length ? `<h3>Roads to godhood</h3><ul class="pacts">${seekers.map((p) => `<li>${chip(p)} <strong>${god(p.id)}</strong>, a godly child, seeks a hidden throne.</li>`).join('')}${heroes.map((c) => `<li><strong>${esc(c.feature.name)}</strong>, demigod of ${god(c.feature.patron)}, at ${hexLabel(g.world, c.i)}. ${esc(G.questText(g, c))}</li>`).join('')}</ul>` : ''}</section>`;
+  const body = `${all.length ? '<h3>Pantheons</h3>' : ''}${all.map((x) => `<h4>${esc(x.name)} <span class="hint">since round ${x.founded}</span></h4><ul class="pacts">${x.members.map(member).join('')}</ul>`).join('')}${heroes.length + seekers.length ? `<h3>Roads to godhood</h3><ul class="pacts">${seekers.map((p) => `<li>${chip(p)} <strong>${god(p.id)}</strong>, a godly child, seeks a hidden throne.</li>`).join('')}${heroes.map((c) => `<li><strong>${esc(c.feature.name)}</strong>, demigod of ${god(c.feature.patron)}, at ${hexLabel(g.world, c.i)}. ${esc(G.questText(g, c))}</li>`).join('')}</ul>` : ''}`;
+  return folded ? `<details class="card tight" id="pantheons"><summary>Pantheons and roads to godhood</summary>${body}</details>` : `<section class="card tight" id="pantheons">${body}</section>`;
 }
 
 // Solo: call your pact partners together, accept an invitation, or ask to join a pantheon.
@@ -7327,7 +7328,7 @@ function chronicle() {
 }
 
 // Save and export actions, folded away so the phase panel leads the sidebar.
-const menu = (extra) => `<details class="card tight menu" ${ui.confirmNew || g.stage === 'end' || g.watch ? 'open' : ''}><summary>Save, export &amp; new game</summary><div class="row">${exportButtons()}${extra}</div></details>`;
+const menu = (extra) => `<details class="card tight menu" ${ui.confirmNew || g.watch ? 'open' : ''}><summary>Save, export &amp; new game</summary><div class="row">${exportButtons()}${extra}</div></details>`;
 
 function exportButtons() {
   return `<button data-exp="md">Download setting (Markdown)</button><button data-exp="json">Save game file (JSON)</button><button data-exp="svg">Download map (SVG)</button>`;
@@ -7344,26 +7345,40 @@ function bindExports() {
 
 // ---------- End ----------
 
+// One line per god, best first; opening it shows everything else about how that god finished.
+function godResult(x, place) {
+  const p = g.players[x.id], t = G.tarot(g, x.id);
+  const won = g.winner && (g.winner.ids || [g.winner.id]).includes(p.id);
+  const n = (k, one) => `${k} ${one}${k === 1 ? '' : 's'}`;
+  return `<li><details><summary><span class="godline"><span class="place"><span class="sr-only">Place </span>${place}</span>${chip(p)}<strong>${esc(p.godName)}${p.ai ? '' : ` <span class="hint">${esc(p.name)}</span>`}${won ? ' <span class="tag">Winner</span>' : ''}</strong><span class="power">${x.power}<span class="sr-only"> Divine Power</span></span></span></summary>
+    <ul><li>${esc(p.name)} · ${p.domains.map(esc).join(' & ')}</li><li>${n(x.followers, 'follower')}</li>
+    <li>Legacy: ${n(x.artifacts, 'artifact')}, ${n(x.legends, 'legend')}, ${n(x.wonders, 'wonder')}, ${n(x.evils, 'evil')} fought down, ${n(x.thrones, 'throne')} claimed</li>
+    ${t ? `<li>Tarot: <strong>${esc(t.name)}</strong>, ${t.done ? 'fulfilled' : 'not fulfilled'}. ${esc(t.text)}: ${t.now} of ${t.target}</li>` : ''}</ul></details></li>`;
+}
+
 function renderEnd() {
   stopTimer();
-  const s = G.scores(g).sort((a, b) => b.power - a.power);
-  const cards = s.map((x) => ({ p: g.players[x.id], t: G.tarot(g, x.id) })).filter((x) => x.t);
-  app.innerHTML = `<div class="game">
-    <section class="mapcol" aria-label="World map">${mapPanel({ reveal: true })}</section>
-    <aside class="side">
-      <section class="card"><h1 class="screen">The Age of Gods is over</h1><p class="lead">${esc(g.winner?.text || '')}</p>
-      <table class="scores"><thead><tr><th scope="col">God</th><th scope="col">Power</th><th scope="col">Followers</th><th scope="col">Legacy</th></tr></thead><tbody>
-      ${s.map((x) => { const p = g.players[x.id]; return `<tr><th scope="row">${chip(p)} ${esc(p.godName)}<br><span class="hint">${esc(p.name)} · ${p.domains.map(esc).join(' & ')}</span></th><td>${x.power}</td><td>${x.followers}</td><td>${x.artifacts + x.wonders + x.legends}</td></tr>`; }).join('')}
-      </tbody></table>
-      ${cards.length ? `<h2>The AI gods' Tarot</h2><p class="hint">Each AI god held one card in secret and played toward it. Cards score no Divine Power.</p>
-      <ul id="tarot">${cards.map(({ p, t }) => `<li>${chip(p)} <strong>${esc(p.godName)}: ${esc(t.name)}</strong>, ${t.done ? 'fulfilled' : 'not fulfilled'}<br>${esc(t.text)}: ${t.now} of ${t.target}</li>`).join('')}</ul>` : ''}
-      <p class="hint">Hidden wonders and sealed evils are now shown on the map. The setting export has the whole history.</p></section>
-      ${pantheons()}
-      ${menu(`<button id="newgame" class="ghost">${g.watch ? watchBack() : 'New game'}</button>`)}
+  const s = G.scores(g).sort(G.rank);
+  const cards = s.map((x) => G.tarot(g, x.id)).filter(Boolean);
+  app.innerHTML = `<div class="game end">
+    <header class="card tight"><h1 class="screen">The Age of Gods is over</h1><p class="outcome">${esc(g.winner?.text || '')}</p>
+      <div class="row">${exportButtons()}<button id="newgame" class="ghost">${g.watch ? watchBack() : 'New game'}</button></div></header>
+    <aside class="side" aria-label="Results">
+      <section class="card tight"><div class="rankhead"><h2>Final ranking</h2><button id="allgods" class="ghost">Open all</button></div>
+      <p class="hint">By Divine Power. Open a god for its domains, followers${cards.length ? ', legacy and secret Tarot card' : ' and legacy'}.</p>
+      <ol class="ranking">${s.map((x) => godResult(x, 1 + s.filter((y) => G.rank(y, x) < 0).length)).join('')}</ol>
+      ${cards.length ? `<p class="hint">${cards.filter((t) => t.done).length} of ${cards.length} AI gods fulfilled their Tarot card. Cards score no Divine Power.</p>` : ''}</section>
+      ${pantheons(true)}
       ${chronicle()}
-    </aside></div>`;
-  bindMap(() => render());
+    </aside>
+    <section class="mapcol" aria-label="World map">${mapPanel()}
+      <section class="card tight" id="hexinfo"><p class="hint">Hidden wonders and sealed evils are now shown. Select a hex to see what is there.</p></section></section></div>`;
+  // Redraw only the map: a full render would shut every god the player has opened.
+  bindMap((cursorOnly) => { drawMap(); document.getElementById('hexinfo').innerHTML = hexCard(cursorOnly ? ui.cursor : ui.selected); });
   bindExports();
+  const gods = [...app.querySelectorAll('.ranking details')], all = document.getElementById('allgods');
+  all.onclick = () => { const open = gods.some((d) => !d.open); for (const d of gods) d.open = open; };
+  for (const d of gods) d.ontoggle = () => { all.textContent = gods.every((x) => x.open) ? 'Close all' : 'Open all'; };
   document.getElementById('newgame').onclick = () => { if (g.watch) return leaveWatch(); localStorage.removeItem(KEY); g = null; render(); };
 }
 

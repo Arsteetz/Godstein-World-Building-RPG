@@ -3362,7 +3362,7 @@ export function endAge(g) {
 
 // Most Divine Power first; a tie goes to more settlements, then thrones, then Ambition steps, never to seat order.
 const TIEBREAKS = [['settlements', 'settlements'], ['thrones', 'thrones'], ['ambition', 'Ambition steps']];
-const rank = (a, b) => b.power - a.power || TIEBREAKS.reduce((d, [k]) => d || b[k] - a[k], 0);
+export const rank = (a, b) => b.power - a.power || TIEBREAKS.reduce((d, [k]) => d || b[k] - a[k], 0);
 
 // ---------- Prayers ----------
 
