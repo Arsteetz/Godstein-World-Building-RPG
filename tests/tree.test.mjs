@@ -6,11 +6,12 @@ import { unite } from '../js/game.js';
 import { layoutTree, godTree, godTreeText } from '../js/tree.js';
 
 test('rows follow generations, no two cards overlap, and no line crosses a card', () => {
-  const n = (id, group, parents = [], split = false) => ({ id, group, parents, split });
+  const n = (id, group, parents = [], twin) => ({ id, group, parents, twin });
   // Two pantheons and loners: siblings, a grandchild of gods two rows apart, a twin across frames, and one god with several families.
-  const nodes = [n(0, 'a'), n(1, 'a'), n(2, 'a'), n(3, 'a'), n(7, 'a', [0, 2]), n(8, 'a', [0, 2]), n(9, 'a', [7, 1]), n(4, 'b'), n(5, 'b'), n(10, 'b', [4]), n(11, 'b', [4, 5]), n(6, null), n(12, null, [1], true), n(13, null, [9], true)];
-  const t = layoutTree(nodes), W = 136, H = 72;
-  assert.deepEqual([0, 7, 9, 12, 13].map((id) => t.at.get(id).row), [0, 1, 2, 1, 3]);
+  const nodes = [n(0, 'a'), n(1, 'a'), n(2, 'a'), n(3, 'a'), n(7, 'a', [0, 2]), n(8, 'a', [0, 2]), n(9, 'a', [7, 1]), n(4, 'b'), n(5, 'b'), n(10, 'b', [4]), n(11, 'b', [4, 5]), n(6, null), n(12, null, [], 1), n(13, null, [], 9), n(14, 'a', [], 2), n(15, 'a', [], 7), n(16, 'a', [14, 3])];
+  const t = layoutTree(nodes), W = 144, H = 72;
+  assert.deepEqual([0, 7, 9, 12, 13, 14, 15, 16].map((id) => t.at.get(id).row), [0, 1, 2, 0, 2, 0, 1, 1]); // a twin stands level with its original
+  for (const [a, b] of [[2, 14], [7, 15]]) assert.equal(t.at.get(b).x - t.at.get(a).x, W + 16, 'and right beside it in the same pantheon');
   const cards = nodes.map((x) => t.at.get(x.id));
   for (const a of cards) for (const b of cards) if (a !== b) assert.ok(a.y !== b.y || Math.abs(a.x - b.x) >= W);
   for (const x of nodes) { const a = t.at.get(x.id), box = t.boxes.find((q) => q.group === x.group); assert.ok(a.x >= box.x && a.x + W <= box.x + box.w); }
@@ -35,7 +36,9 @@ test('the tree shows every god, its pantheon and how it came to be, with names e
   assert.doesNotMatch(svg, /<Test>/);
   assert.match(svg, /Godly child, round 3/);
   assert.match(svg, /Twin, round 4/);
+  assert.equal(svg.match(/>Tarot: /g).length, 8);
+  assert.match(text[0], /\. Tarot: .*fulfilled\.$/);
   assert.equal(svg.match(/class="tcard/g).length, 8);
-  assert.ok(text[6].endsWith(`child of ${g.players[0].godName} and ${g.players[1].godName}: in the <Test> Court.`));
+  assert.ok(text[6].includes(`child of ${g.players[0].godName} and ${g.players[1].godName}: in the <Test> Court.`));
   assert.match(text[7], /twin of .*: in no pantheon/);
 });

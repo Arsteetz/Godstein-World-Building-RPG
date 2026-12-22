@@ -34,6 +34,7 @@ test('a state splits over its god, and the part that leaves follows an allied tw
   secede(g, st);
   const q = g.players[4];
   assert.equal(q.twin, 0);
+  assert.equal(q.letter, g.players[0].letter);
   assert.ok(q.ai && !q.child);
   assert.deepEqual(q.domains.toSorted(), p.domains.slice(0, 2).toSorted());
   assert.ok(q.tarot && q.tarot !== p.tarot);

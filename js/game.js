@@ -60,7 +60,7 @@ export function migrate(g) {
     p.traits ||= []; p.known ||= []; p.favor ||= 0; p.tally ||= {}; p.ambitions ||= {}; p.banked ||= 0; p.secrets ||= []; p.raceTraits ||= []; p.devotion ??= DEVOTION.start;
     p.people ||= { name: p.followers || '', race: '' };
     // A save file is untrusted, and colours and letters go into HTML and SVG as they are: keep them to what newGame makes.
-    p.color = TWIN_COLORS[p.twin] || GOD_COLORS[p.id]; p.letter = String(p.letter || p.id + 1).slice(0, 1);
+    p.color = TWIN_COLORS[p.twin] || GOD_COLORS[p.id]; p.letter = String(g.players[p.twin]?.letter || p.letter || p.id + 1).slice(0, 1); // a twin shares its original's letter
   }
   g.pool ||= []; g.lost ||= []; g.pantheons ||= [];
   for (const a of g.artifacts || []) a.type ||= relicType(a.name);
@@ -1698,7 +1698,7 @@ function schism(g, old, towns, plan, out, rng) {
   }
   const first = firstName(g, pid), race = folk?.race || p.people?.race || '', domains = p.domains.slice(0, 2);
   if (split?.cause === 'domain') domains.reverse(); // the twin puts the other domain first
-  const q = Object.assign(newPlayer(g.players.length, first, true), { name: 'AI', letter: seat.name[0].toUpperCase(), twin: pid, born: g.round, color: TWIN_COLORS[pid], domains, alignment: rng.pick(ALIGNMENTS),
+  const q = Object.assign(newPlayer(g.players.length, first, true), { name: 'AI', letter: p.letter, twin: pid, born: g.round, color: TWIN_COLORS[pid], domains, alignment: rng.pick(ALIGNMENTS),
     godName: `${first} of ${seat.name}, the ${DOMAIN_TITLES[domains[0]][0]}-${DOMAIN_TITLES[domains.at(-1)][1]}`, traits: [...(p.traits || [])], tarot: dealCard(g, domains, rng),
     lore: `The ${first} that ${st.name} believes in, since its schism from ${old.name}.` });
   g.players.push(q);
