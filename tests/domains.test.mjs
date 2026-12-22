@@ -40,20 +40,20 @@ test('Travel acts in 4 hexes, and a waystation must stand apart', () => {
   assert.equal(far.settlement?.god, 0);
 });
 
-test('Travel founds one free waystation on even rounds, on top of its 3 actions', () => {
+test('Travel fortifies once for free on even rounds, on top of its 3 actions', () => {
   const g = setup('travel', [['Travel', 'Peace'], ['Life', 'Peace'], ['Life', 'Peace']]);
-  town(g, 0, flat(g)[0]);
-  const spots = () => g.world.cells.filter((c) => G.checkOrder(g, 0, 'waystation', c.i) === null);
+  const [a, b] = flat(g);
+  town(g, 0, a);
+  town(g, 1, b);
   g.round = 3;
-  assert.equal(G.actionCost(g, 0, 'waystation', spots()[0].i), 1);
+  assert.equal(G.actionCost(g, 0, 'fortify', a.i), 1);
   g.round = 4;
-  assert.equal(G.actionCost(g, 1, 'waystation', spots()[0].i), 1, 'only for Travel');
-  for (const [k, cost] of [0, 1, 1, 1].entries()) {
-    assert.equal(G.addOrder(g, 0, 'waystation', spots()[0].i), null);
-    assert.equal(G.ordersFor(g, 0)[k].cost, cost);
-  }
-  assert.equal(G.budget(g, 0).hexes, 4);
-  assert.equal(spots().length, 0, 'no actions left');
+  assert.equal(G.actionCost(g, 1, 'fortify', b.i), 1, 'only for Travel');
+  assert.equal(G.addOrder(g, 0, 'fortify', a.i), null);
+  assert.equal(G.actionCost(g, 0, 'fortify', a.i), 1, 'only the first');
+  for (let k = 0; k < 3; k++) assert.equal(G.addOrder(g, 0, 'waystation', g.world.cells.find((c) => G.checkOrder(g, 0, 'waystation', c.i) === null).i), null);
+  const { actions, hexes } = G.budget(g, 0);
+  assert.deepEqual([actions, hexes], [3, 4]);
 });
 
 test('Grave lays ruins to rest as a tomb, and a dead legend gets one', () => {

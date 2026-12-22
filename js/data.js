@@ -86,7 +86,7 @@ export const DOMAIN_POWERS = {
   Grave: { passive: 'When one of your legends dies, it is laid in a tomb where it lived. Each of your tombs is worth 2 more Divine Power. The walking dead never harm your settlements on or next to a tomb.', action: 'inter' },
   Moon: { passive: 'Full moon (even rounds): +2 to your attacks. New moon (odd rounds): your peoples spread from every settlement.', action: 'madden' },
   Psychic: { passive: 'At the end of each round, you draw 1 Divine Power from the leading god if they lead you by 8 or more.', action: 'dream' },
-  Travel: { passive: 'You may act in 4 hexes a round, not 3. On even rounds, your first waystation costs no action.', action: 'waystation' },
+  Travel: { passive: 'You may act in 4 hexes a round, not 3. On even rounds, your first Fortify costs no action.', action: 'waystation' },
 };
 
 // Chosen-people builder: pick 2 traits from the shared ones and those of your domains. Effects live in game.js.
