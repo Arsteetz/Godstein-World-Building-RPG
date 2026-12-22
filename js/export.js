@@ -15,21 +15,27 @@ export function toMarkdown(g) {
   L.push(`# The World of ${w.seed}`, '', `A Godstein setting. ${g.round} rounds of ${50} years: about ${g.round * 50} years of history. Map seed: \`${w.seed}\` (${w.w}×${w.h} hexes). Hex coordinates are (column, row).`, '');
   if (g.winner) L.push(`**Outcome:** ${g.winner.text}`, '');
 
-  L.push('## Pantheon', '');
+  L.push('## Gods', '');
   for (const p of g.players) {
     const s = sc[p.id];
     L.push(`### ${p.godName || p.name}`, '',
       `- **Played by:** ${p.name}`,
       `- **Domains:** ${p.domains.join(' and ')}`,
+      ...(p.parents ? [`- **Parents:** ${[...p.parents.map((q) => godName(g, q)), ...(p.mate ? [p.mate] : [])].join(' and ')}. ${p.child ? `A divine child, born in round ${p.born}, that holds no throne yet` : `Born a divine child in round ${p.born}, now a full god`}.`] : []),
       `- **Alignment:** ${p.alignment || 'unknown'}`,
       `- **Domain powers:** ${p.domains.map((d) => `${d}: ${DOMAIN_POWERS[d].passive}`).join(' ')}`,
       `- **Chosen people:** ${p.people?.name || p.followers || 'unknown'}${p.people?.race ? ` (${p.people.race})` : ''}${RACE_TRAITS[raceTrait(p.people?.race)] ? `. Racial trait: ${RACE_TRAITS[raceTrait(p.people.race)].name} (${RACE_TRAITS[raceTrait(p.people.race)].text})` : ''}${p.traits?.length ? `. Traits: ${p.traits.map((t) => `${PEOPLE_TRAITS[t].name} (${PEOPLE_TRAITS[t].text})`).join('; ')}` : ''}`,
-      `- **Signature artifact:** ${p.artifact || `${p.godName}'s relic`}${RELIC_TYPES[p.artifactType] ? `, ${RELIC_TYPES[p.artifactType].name.toLowerCase()}` : ''}${ARTIFACT_EFFECTS[p.artifactEffect] ? ` (${ARTIFACT_EFFECTS[p.artifactEffect].name}: ${ARTIFACT_EFFECTS[p.artifactEffect].text})` : ''}`,
+      ...(p.parents ? [] : [`- **Signature artifact:** ${p.artifact || `${p.godName}'s relic`}${RELIC_TYPES[p.artifactType] ? `, ${RELIC_TYPES[p.artifactType].name.toLowerCase()}` : ''}${ARTIFACT_EFFECTS[p.artifactEffect] ? ` (${ARTIFACT_EFFECTS[p.artifactEffect].name}: ${ARTIFACT_EFFECTS[p.artifactEffect].text})` : ''}`]),
       `- **Ambitions:** ${ambitions(g, p.id).map((a) => `${a.domain}, ${a.name} (${a.text.toLowerCase()}: ${a.steps.join(', ')}): ${a.reached} of ${a.steps.length} steps`).join('; ')}`,
-      `- **Divine Power:** ${s.power} (${s.settlements} settlements, ${s.states} states, ${s.artifacts} artifacts, ${s.wonders} wonders, ${s.legends} legends, ${s.evils} evils fought down, ${s.thrones} thrones claimed, ${s.ambition} from Ambitions, ${s.trade + s.domain + s.faith + s.favor} from trade, domains, faith and favor)`);
+      `- **Divine Power:** ${s.power} (${s.settlements} settlements, ${s.states} states, ${s.artifacts} artifacts, ${s.wonders} wonders, ${s.legends} legends, ${s.evils} evils fought down, ${s.thrones} thrones claimed, ${s.ambition} from Ambitions, ${s.trade + s.domain + s.faith + s.favor + s.children} from trade, domains, faith, favor and divine children)`);
     const card = g.stage === 'end' && tarot(g, p.id); // secret until the game ends
     if (card) L.push(`- **Tarot:** ${card.name} (${card.text}: ${card.now} of ${card.target}), ${card.done ? 'fulfilled' : 'not fulfilled'}`);
     if (p.lore) L.push('', p.lore);
+    L.push('');
+  }
+  if (g.pantheons?.length) {
+    L.push('## Pantheons', '');
+    for (const x of g.pantheons) L.push(`- **${x.name}**, founded in round ${x.founded}${x.fallen === null ? '' : ` and fallen in round ${x.fallen}`}: ${x.members.map((m) => godName(g, m)).join(', ')}.`);
     L.push('');
   }
   if (g.unclaimed.length) {

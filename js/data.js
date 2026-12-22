@@ -301,8 +301,8 @@ export const VICTORIES = {
   hegemony: { name: 'Hegemony', suits: 'War, Darkness, Travel', claim: 'it holds 30% of all settlements, or its states cover a quarter of the land',
     text: 'Hold 30% of all settlements in the world, independents included (at least 6, and a bigger share with fewer than 5 gods: 1.5 divided by the number of gods), or a quarter of the land in your states.',
     win: 'holds Hegemony for a full round: the world bends to one god!' },
-  concord: { name: 'Concord', suits: 'Order, Peace, Commerce', claim: 'it rules 2 states, is bound by pacts to half the gods, and no god has attacked it in 3 rounds',
-    text: 'Rule 2 states, hold pacts with at least half the other gods, and suffer no attack on your lands by a god for 3 rounds.',
+  concord: { name: 'Concord', suits: 'Order, Peace, Commerce', claim: 'it rules 2 states, is bound by pacts to half the gods (one of them outside its pantheon), and no god has attacked it in 3 rounds',
+    text: 'Rule 2 states, hold pacts with at least half the other gods (at least one of them outside your pantheon), and suffer no attack on your lands by a god for 3 rounds.',
     win: 'keeps the Concord for a full round: the gods choose its law and its peace!' },
   faith: { name: 'Faith', suits: 'Life, Spirit, Nature, Moon', claim: 'its peoples live on 15% of the land, it holds 3 temples, and its Devotion is 8 or more',
     text: 'Have your peoples (settlements and tribes) on 15% of the land, hold 3 temples, and keep Devotion at 8 or more.',
@@ -316,7 +316,16 @@ export const VICTORIES = {
   legend: { name: 'Divine Power', suits: 'Everyone', claim: 'it has reached the Divine Power that ends an endless age',
     text: 'In an endless age, reach the Divine Power target and keep it for a round. In a game with a set length, the most Divine Power after the last round wins.',
     win: 'holds the Divine Power target for a full round and becomes the god above all gods!' },
+  dominion: { name: 'Dominion', suits: 'Pantheons', claim: 'its gods together hold enough of the world\'s settlements to rule it',
+    text: 'For a pantheon that has stood 3 rounds, with at least one full god outside it: its gods and their children together hold half of all settlements, or 10 points more than its full gods\' even share if that is higher (at most 85%). Three gods of six need 60%. The whole pantheon wins together.',
+    win: 'holds Dominion for a full round, and its gods win together' },
 };
+
+// Pantheons: 3 or more gods bound by pacts. share: how far past its members' even share of the settlements a pantheon must reach to win.
+// A divine child acts with fewer actions and can't win until it holds a throne: it takes one once it has lived `age` rounds and has `power`.
+export const PANTHEON = { min: 3, children: 2, actions: 2, age: 2, power: 12, stand: 3, settlements: 0.5, share: 0.1, cap: 0.85, child: 2, grown: 4 };
+export const PANTHEON_NAMES = ['the Elder Court', 'the Dawn Host', 'the Ember Throne', 'the Storm House', 'the Silver Table', 'the Deep Council', 'the First Flame',
+  'the Star Assembly', 'the Nine Gates', 'the High Hall', 'the Ashen Circle', 'the Golden Bough'];
 
 // Choices for a god's domains: shared entries plus those of the given domains.
 export const choicesFor = (table, domains) => Object.keys(table).filter((k) => !table[k].domain || domains.includes(table[k].domain));
@@ -327,7 +336,8 @@ export const ALIGNMENTS = ['Lawful Good', 'Neutral Good', 'Chaotic Good', 'Lawfu
 // Magic: The Gathering land types, as on the god sheet.
 
 // Okabe-Ito palette: stays distinct for colour-blind players. Each god also gets a letter on the map.
-export const GOD_COLORS = ['#E69F00', '#56B4E9', '#CC79A7', '#F0E442', '#D55E00', '#FFFFFF', '#009E73', '#BBCC33', '#B79FDD', '#A6761D'];
+export const GOD_COLORS = ['#E69F00', '#56B4E9', '#CC79A7', '#F0E442', '#D55E00', '#FFFFFF', '#009E73', '#BBCC33', '#B79FDD', '#A6761D',
+  '#FFB3A1', '#7FE0D0', '#8C9EFF', '#D9C7A3']; // the last 4 only ever go to divine children
 
 export const BIOMES = {
   deep: { name: 'Deep ocean', color: '#5f8aa6', terrain: 'island', defense: 0, water: true },
@@ -493,6 +503,7 @@ export const ACTIONS = {
   legend: { name: 'Raise a legend', help: 'A hero (fights evils and monsters), builder (walls and new towns), prophet (wins tribes, +1 power a round), archmage (wards its home, reveals secrets, founds a magic school) or tyrant (+2 to nearby attacks, conquers, may rebel), sage (wards its home, reveals secrets, +1 power a round), merchant prince (+1 power a round, +2 with a pact) or explorer (reveals far, founds a far town) rises among your people for 3 rounds.' },
   inspire: { target: 'own', name: 'Inspire your people', help: 'Your people raise the building you choose in this settlement (2 at most, 3 in a capital): a castle, temple, magic school, war camp, library, market hall, harbor (coast only) or barrow.' },
   cult: { target: 'cult', name: 'Answer a cult', help: 'In your own settlement, stamp out a cult. In another god\'s settlement whose cult worships you, call it to rise: the town turns to you on a 3+.' },
+  beget: { target: 'cradle', name: 'Raise a divine child', help: 'Only in a pantheon, once per god, 2 children to a pantheon. With another god of your pantheon, or a lesser power you are patron of, you bring a new AI god into your pantheon, on empty land within 2 hexes of your settlements. A demigod you are patron of joins as the child itself. Costs 2 actions.' },
   claim: { name: 'Claim the throne', help: 'Take the empty throne in this hex: its domain becomes yours. You need a settlement on or next to it. Already holding 3 domains? It gives 1 Divine Power and hides somewhere else.' },
   ascend: { name: 'Ascension rite', help: 'Spend your whole turn in a settlement holding two of your artifacts or a living legend to reach for an unclaimed domain. The gods above answer on a 4+.' },
   ley: { domain: 'Arcana', target: 'land', name: 'Bind the ley', help: 'This hex and its neighbours become ley lines, and hidden things within 2 hexes are revealed.' },
