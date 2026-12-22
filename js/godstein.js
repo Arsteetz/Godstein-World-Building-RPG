@@ -376,7 +376,7 @@ const VICTORIES = {
 // A godly child acts with fewer actions and can't win until it claims a throne. It senses hidden thrones within `sense` hexes of its towns, and 1 hex further each round it lives.
 // Schisms: a state of `size` towns, or of `mixed` towns with 2 or more of another people, may start to quarrel at the end of a round (`chance`, twice that
 // if mixed, `restless` more if Restless, half if Fervent). It splits `rounds` later unless a temple stands in one of the towns that would leave.
-const SCHISM = { size: 5, mixed: 4, chance: 1 / 5, restless: 1 / 4, rounds: 2 };
+const SCHISM = { size: 5, mixed: 4, chance: 1 / 3, restless: 1 / 4, rounds: 2 };
 const PANTHEON = { min: 3, children: 2, actions: 2, sense: 4, stand: 3, settlements: 0.5, share: 0.1, cap: 0.85, child: 2, grown: 4 };
 // The quest a demigod walks the map for: `walk` hexes a round to a site at least `far` away, then a trial a round (d6, `need` or more) until it
 // passes or fails `lives` times. Its patron's court that round adds `aid`; a lesser power as its other parent adds `blood`.
@@ -1468,11 +1468,7 @@ M.game = (() => {
 // Game rules: setup, orders, simultaneous resolution, events and scoring. No DOM here.
 const { makeRng, hashString } = M.rng;
 const { DOMAINS, NATURAL_DOMAINS, GOD_COLORS, BIOMES, RELIEF, ACTIONS, LEGEND_KINDS, EVENTS, EVENT_DECKS, DOMAIN_TITLES, MAX_DOMAINS, LEGEND_ROUNDS, ARTIFACT_EFFECTS, AMBITIONS, AMBITION_POWER, TAROT,
-<<<<<<< HEAD
-  BUILDINGS, MAX_BUILDINGS, maxBuildings, CULT_ROUNDS, PEACEFUL, LEGEND_NAMES, DEVOTION, MORTAL_DEEDS, SETTLE_GAP, DEEDS, VICTORIES, PRAYER, PRAYERS, LESSER_POWERS, POWER_FAVOR, POWER_DEMANDS, PANTHEON, SCHISM, PANTHEON_NAMES, QUEST, QUESTS, AI_GOD_NAMES, PEOPLE_TRAITS, ALIGNMENTS, choicesFor, RELIC_TYPES, CURSE_CHANCE, ANCIENT_ARTIFACTS, relicType, raceTrait } = M.data;
-=======
-  BUILDINGS, MAX_BUILDINGS, maxBuildings, CULT_ROUNDS, PEACEFUL, LEGEND_NAMES, DEVOTION, MORTAL_DEEDS, MORTAL_MOVES, SETTLE_GAP, DEEDS, VICTORIES, PRAYER, PRAYERS, LESSER_POWERS, POWER_FAVOR, POWER_DEMANDS, PANTHEON, PANTHEON_NAMES, QUEST, QUESTS, AI_GOD_NAMES, PEOPLE_TRAITS, ALIGNMENTS, choicesFor, RELIC_TYPES, CURSE_CHANCE, ANCIENT_ARTIFACTS, relicType, raceTrait } from './data.js';
->>>>>>> origin/main
+  BUILDINGS, MAX_BUILDINGS, maxBuildings, CULT_ROUNDS, PEACEFUL, LEGEND_NAMES, DEVOTION, MORTAL_DEEDS, MORTAL_MOVES, SETTLE_GAP, DEEDS, VICTORIES, PRAYER, PRAYERS, LESSER_POWERS, POWER_FAVOR, POWER_DEMANDS, PANTHEON, SCHISM, PANTHEON_NAMES, QUEST, QUESTS, AI_GOD_NAMES, PEOPLE_TRAITS, ALIGNMENTS, choicesFor, RELIC_TYPES, CURSE_CHANCE, ANCIENT_ARTIFACTS, relicType, raceTrait } = M.data;
 const { generateWorld, neighbors, distance, isLand, hexLabel, habitability, travelCost, findRoutes, findProvinces } = M.world;
 
 const MAX_ACTIONS = 3;
@@ -3112,7 +3108,8 @@ function schismatics(g, st) {
   for (const c of towns) if (c.settlement.people !== home && !c.settlement.capital) folk.set(c.settlement.people, [...(folk.get(c.settlement.people) || []), c]);
   const [other] = [...folk.values()].sort((a, b) => b.length - a.length);
   const mixed = towns.length >= SCHISM.mixed && other?.length >= 2;
-  const leave = mixed ? other : towns.length >= SCHISM.size ? farHalf(g, st, towns) : [];
+  // Once they quarrel, the towns named then are the ones that leave.
+  const leave = st.quarrel ? towns.filter((c) => st.quarrel.towns.includes(c.i) && !c.settlement.capital) : mixed ? other : towns.length >= SCHISM.size ? farHalf(g, st, towns) : [];
   return leave.length && !leave.some((c) => hasBuilding(c, 'temple')) ? { towns: leave, mixed } : null;
 }
 
@@ -3128,7 +3125,7 @@ function schisms(g, out, rng) {
     const pid = st.god, dv = devotion(g, pid);
     if (!st.quarrel) {
       if (rng.next() >= (SCHISM.chance * (who.mixed ? 2 : 1) + (dv <= DEVOTION.restless ? SCHISM.restless : 0)) * (dv >= DEVOTION.fervent ? 0.5 : 1)) continue;
-      st.quarrel = { round: g.round };
+      st.quarrel = { round: g.round, towns: who.towns.map((c) => c.i) };
       out(`${who.mixed ? `The ${peopleName(g, who.towns[0].settlement.people)}` : 'The far towns'} of ${st.name} quarrel over the true will of ${godName(g, pid)}. Unless a temple rises in ${who.towns.length > 1 ? 'one of ' : ''}${listed(who.towns.map((c) => c.settlement.name))}, the state splits at the end of round ${g.round + SCHISM.rounds}.`, 'state');
     } else if (g.round >= st.quarrel.round + SCHISM.rounds) {
       delete st.quarrel;
@@ -5939,7 +5936,7 @@ const stateText = (world, st, god) => {
   const towns = world.cells.filter((c) => c.settlement?.state === st.id).map((c) => c.settlement);
   const names = (key, name) => [...new Set(towns.map((s) => s[key]))].map(name).join(', ');
   return `${new Set(towns.map((s) => s.people)).size > 1 ? ` Peoples: ${names('people', (id) => world.peoples.find((p) => p.id === id)?.name)}.` : ''}${new Set(towns.map((s) => s.god)).size > 1 ? ` Gods who share it: ${names('god', god)}.` : ''}${
-    st.quarrel ? ` It quarrels over its god, and splits at the end of round ${st.quarrel.round + SCHISM.rounds} unless a temple rises in one of the towns that would leave.` : ''}`;
+    st.quarrel ? ` It quarrels over its god, and splits at the end of round ${st.quarrel.round + SCHISM.rounds} unless a temple rises in one of the towns that would leave: ${st.quarrel.towns.map((i) => world.cells[i].settlement?.name).filter(Boolean).join(', ')}.` : ''}`;
 };
 
 const traitText = (world, id) => {

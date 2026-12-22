@@ -325,7 +325,7 @@ export const VICTORIES = {
 // A godly child acts with fewer actions and can't win until it claims a throne. It senses hidden thrones within `sense` hexes of its towns, and 1 hex further each round it lives.
 // Schisms: a state of `size` towns, or of `mixed` towns with 2 or more of another people, may start to quarrel at the end of a round (`chance`, twice that
 // if mixed, `restless` more if Restless, half if Fervent). It splits `rounds` later unless a temple stands in one of the towns that would leave.
-export const SCHISM = { size: 5, mixed: 4, chance: 1 / 5, restless: 1 / 4, rounds: 2 };
+export const SCHISM = { size: 5, mixed: 4, chance: 1 / 3, restless: 1 / 4, rounds: 2 };
 export const PANTHEON = { min: 3, children: 2, actions: 2, sense: 4, stand: 3, settlements: 0.5, share: 0.1, cap: 0.85, child: 2, grown: 4 };
 // The quest a demigod walks the map for: `walk` hexes a round to a site at least `far` away, then a trial a round (d6, `need` or more) until it
 // passes or fails `lives` times. Its patron's court that round adds `aid`; a lesser power as its other parent adds `blood`.

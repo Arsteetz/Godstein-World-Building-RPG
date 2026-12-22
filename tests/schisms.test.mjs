@@ -26,11 +26,11 @@ function realm(n, seed = 'schism') {
   }
   return { g, st: g.states[0], towns };
 }
-const secede = (g, st) => { st.quarrel = { round: g.round - SCHISM.rounds }; G.resolveRound(g); };
+const secede = (g, st) => { st.quarrel = { round: g.round - SCHISM.rounds, towns: G.schismatics(g, st)?.towns.map((c) => c.i) || [] }; G.resolveRound(g); };
 
 test('a state splits over its god, and the part that leaves follows an allied twin with its own Tarot card', () => {
   const { g, st } = realm(8);
-  const p = g.players[0], leaving = G.schismatics(g, st).towns.map((c) => c.i);
+  const p = g.players[0];
   secede(g, st);
   const q = g.players[4];
   assert.equal(q.twin, 0);
@@ -40,9 +40,10 @@ test('a state splits over its god, and the part that leaves follows an allied tw
   assert.ok(G.hasPact(g, 0, q.id), 'they start with a pact');
   assert.equal(st.god, 0);
   assert.equal(g.world.cells[st.capital].settlement.god, 0, 'the first god keeps the capital');
-  for (const i of leaving) assert.equal(g.world.cells[i].settlement.god, q.id);
   const own = g.states.find((s) => s.god === q.id);
-  assert.ok(leaving.includes(own.capital) && g.world.cells[own.capital].settlement.capital);
+  const left = g.world.cells.filter((c) => c.settlement?.state === own.id);
+  assert.ok(left.length >= 4 && left.every((c) => c.settlement.god === q.id));
+  assert.ok(left.some((c) => c.i === own.capital && c.settlement.capital));
   assert.equal(g.world.peoples.find((x) => x.id === q.chosen).race, 'Elves', 'still the same race');
   assert.match(toMarkdown(g), /\*\*Twin of:\*\*/);
   g.phase = 'results';
@@ -72,8 +73,10 @@ test('another people leaves first, a temple among them prevents it, and a small 
   secede(h, h.states[0]);
   assert.equal(h.players[4].chosen, 'kin', 'the twin takes that people whole');
   assert.equal(h.world.peoples.find((x) => x.id === 'kin').god, 4);
+  st.quarrel = { round: g.round - SCHISM.rounds, towns: towns.slice(2).map((c) => c.i) };
+  assert.match(hexFacts(g.world, towns[0].i, { players: g.players, states: g.states }).rows.map((r) => r.text).join(' '), /It quarrels over its god/);
   towns[3].settlement.buildings = ['temple'];
-  secede(g, st);
+  G.resolveRound(g);
   assert.equal(g.players.length, 4);
   assert.equal(st.quarrel, undefined, 'reconciled');
 });
@@ -108,7 +111,8 @@ test('a spawned people founds a town by the next round and lends its race\'s tra
   G.resolveRound(g);
   assert.equal(g.world.cells[hex].settlement.god, 0);
   assert.ok(G.trait(g, 0, 'lucky'));
-  g.world.cells[hex].settlement = null;
+  const kin = g.world.cells[hex].settlement.people;
+  for (const c of g.world.cells) { if (c.settlement?.people === kin) c.settlement = null; if (c.people === kin) c.people = null; }
   G.resolveRound(g);
   assert.equal(G.trait(g, 0, 'lucky'), false);
 });

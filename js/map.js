@@ -230,7 +230,7 @@ const stateText = (world, st, god) => {
   const towns = world.cells.filter((c) => c.settlement?.state === st.id).map((c) => c.settlement);
   const names = (key, name) => [...new Set(towns.map((s) => s[key]))].map(name).join(', ');
   return `${new Set(towns.map((s) => s.people)).size > 1 ? ` Peoples: ${names('people', (id) => world.peoples.find((p) => p.id === id)?.name)}.` : ''}${new Set(towns.map((s) => s.god)).size > 1 ? ` Gods who share it: ${names('god', god)}.` : ''}${
-    st.quarrel ? ` It quarrels over its god, and splits at the end of round ${st.quarrel.round + SCHISM.rounds} unless a temple rises in one of the towns that would leave.` : ''}`;
+    st.quarrel ? ` It quarrels over its god, and splits at the end of round ${st.quarrel.round + SCHISM.rounds} unless a temple rises in one of the towns that would leave: ${st.quarrel.towns.map((i) => world.cells[i].settlement?.name).filter(Boolean).join(', ')}.` : ''}`;
 };
 
 const traitText = (world, id) => {
