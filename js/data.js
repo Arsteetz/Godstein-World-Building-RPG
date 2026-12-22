@@ -597,12 +597,14 @@ export const MAX_BUILDINGS = 2; // per settlement; a capital holds 1 more
 export const maxBuildings = (s) => MAX_BUILDINGS + (s?.capital ? 1 : 0);
 // Devotion (0 to 10): how a god's peoples feel about it. It tilts their deeds toward boons or troubles.
 export const DEVOTION = { start: 5, max: 10, fervent: 8, restless: 3, apostasyReset: 3 };
-// A god's peoples do 1 deed a round, plus 1 for every `per` settlements (at most `max` in all), plus 1 more when Fervent.
+// How many chances peoples get each round to raise a building and to march to war; their deeds are multiplied by it too.
+export const MORTAL_MOVES = 2;
+// A god's peoples do 1 deed a round, plus 1 for every `per` settlements (at most `max` in all), plus 1 more when Fervent, all times MORTAL_MOVES.
 export const MORTAL_DEEDS = { per: 5, max: 3 };
 // A god can't found a settlement within this many hexes of any other settlement. Peoples settling on their own can.
 export const SETTLE_GAP = 1;
 
-// Deeds a god's peoples do on their own, one a round (two when Fervent). Effects live in game.js (mortalDeed).
+// Deeds a god's peoples do on their own (how many a round: MORTAL_DEEDS). Effects live in game.js (mortalDeed).
 // domains and traits make a deed likelier; bad deeds are troubles, likelier when Restless.
 export const DEEDS = {
   walls: { family: 'Build', name: 'Raise walls', text: 'The people raise walls in their least-defended town (+1 wall).', domains: ['Forge', 'Earth', 'Order', 'Twilight', 'Frost', 'War'], traits: ['masons', 'mountainfolk'] },

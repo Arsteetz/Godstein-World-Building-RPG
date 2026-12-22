@@ -3,6 +3,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as G from '../js/game.js';
 import { isLand, neighbors, distance } from '../js/world.js';
+import { MORTAL_DEEDS } from '../js/data.js';
+
+MORTAL_DEEDS.max = 0; // peoples do no deeds here: a random wall or migration would blur the ability under test
 
 function setup(seed, domains, traits = [], round = 3) {
   const g = G.newGame({ names: ['Ana', 'Bo', 'Cy'], rounds: 12, seed });
