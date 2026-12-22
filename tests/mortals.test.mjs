@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as G from '../js/game.js';
 import { isLand, neighbors, distance } from '../js/world.js';
-import { MORTAL_DEEDS } from '../js/data.js';
+import { MORTAL_DEEDS, MORTAL_MOVES } from '../js/data.js';
 
 function setup(seed, domains) {
   const g = G.newGame({ names: ['Ana', 'Bo', 'Cy'], rounds: 30, seed });
@@ -32,7 +32,11 @@ test('Inspire raises the chosen building; a castle defends and a magic school ma
   assert.match(G.checkOrder(g, 0, 'inspire', home.i), /at most 2/);
 });
 
-test('a cult takes root where another god\'s faith spreads from its temple, and rises unless answered', () => {
+test('a cult takes root where another god\'s faith spreads from its temple, and rises unless answered', (t) => {
+  const { max } = MORTAL_DEEDS;
+  t.after(() => { MORTAL_DEEDS.max = max; });
+  MORTAL_DEEDS.max = 0; // no deeds: they can end a cult or plant one of their own
+  const calm = (g) => { g.players.forEach((p) => { p.devotion = 5; }); return resolve(g); }; // unanswered prayers would end in apostasy
   const g = setup('temple');
   const land = flat(g);
   const shrine = town(g, 1, land[0]);
@@ -44,7 +48,7 @@ test('a cult takes root where another god\'s faith spreads from its temple, and 
   for (let k = 0; k < 3; k++) G.spreadFaith(g); // the faith spreads one ring a round
   assert.equal(distance(g.world, a.i, shrine.i) === 2 ? a.faith : b.faith, 1);
   let out = '';
-  for (let k = 0; k < 20 && !a.settlement.cult && !b.settlement.cult; k++) out += resolve(g);
+  for (let k = 0; k < 20 && !a.settlement.cult && !b.settlement.cult; k++) out += calm(g);
   const victim = a.settlement.cult ? a : b;
   const other = victim === a ? b : a;
   assert.match(out, /a cult of God Bo takes root/);
@@ -52,16 +56,16 @@ test('a cult takes root where another god\'s faith spreads from its temple, and 
   // Answered in time, the cult is gone (the temple goes too, so no new cult takes root in its place).
   shrine.settlement.buildings = [];
   assert.equal(G.addOrder(g, 0, 'cult', victim.i), null);
-  const stamp = resolve(g);
+  const stamp = calm(g);
   assert.match(stamp, /stamps out the cult/);
-  // A deed (a schism) may plant a fresh cult the same round; the stamped one is gone either way.
+  // A fresh cult may take root the same round; the stamped one is gone either way.
   if (victim.settlement.cult) assert.match(stamp, new RegExp(`cult of .* takes root in God Ana's ${victim.settlement.name}`));
   // Left alone, a cult rises after 2 rounds and the town turns to the god it worships.
   other.settlement.cult = { god: 1, name: 'God Bo', round: g.round };
   victim.settlement.cult = undefined;
-  resolve(g); resolve(g);
+  calm(g); calm(g);
   assert.equal(other.settlement.god, 0);
-  assert.match(resolve(g), /cult of God Bo rises in .*turns to God Bo/); // checked in the log: an apostasy may follow the same round
+  assert.match(calm(g), /cult of God Bo rises in .*turns to God Bo/); // checked in the log: an apostasy may follow the same round
 });
 
 test('a god can call a cult that worships it to rise in a rival\'s town', () => {
@@ -158,11 +162,11 @@ test('gods cannot found a settlement next to another, and bigger realms do more 
   const next = neighbors(g.world, home.i).find((n) => isLand(g.world.cells[n]) && g.world.cells[n].relief !== 'mountains');
   assert.match(G.checkOrder(g, 0, 'settle', next), /Too close/);
   g.players[0].devotion = 5;
-  assert.equal(G.deedCount(g, 0, 1), 1);
-  assert.equal(G.deedCount(g, 0, 10), 3);
-  assert.equal(G.deedCount(g, 0, 40), MORTAL_DEEDS.max);
-  g.players[0].devotion = 9; // Fervent: one more
-  assert.equal(G.deedCount(g, 0, 40), MORTAL_DEEDS.max + 1);
+  assert.equal(G.deedCount(g, 0, 1), 2);
+  assert.equal(G.deedCount(g, 0, 10), 6);
+  assert.equal(G.deedCount(g, 0, 40), MORTAL_MOVES * MORTAL_DEEDS.max);
+  g.players[0].devotion = 9; // Fervent: two more
+  assert.equal(G.deedCount(g, 0, 40), MORTAL_MOVES * (MORTAL_DEEDS.max + 1));
 });
 
 test('a faith spreads a ring a round from a holy site, stops at water, loses to a stronger faith and fades without its site', () => {

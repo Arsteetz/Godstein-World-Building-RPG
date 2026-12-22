@@ -1,7 +1,7 @@
 // Game rules: setup, orders, simultaneous resolution, events and scoring. No DOM here.
 import { makeRng, hashString } from './rng.js';
 import { DOMAINS, NATURAL_DOMAINS, GOD_COLORS, BIOMES, RELIEF, ACTIONS, LEGEND_KINDS, EVENTS, EVENT_DECKS, DOMAIN_TITLES, MAX_DOMAINS, LEGEND_ROUNDS, ARTIFACT_EFFECTS, AMBITIONS, AMBITION_POWER, TAROT,
-  BUILDINGS, MAX_BUILDINGS, maxBuildings, CULT_ROUNDS, PEACEFUL, LEGEND_NAMES, DEVOTION, MORTAL_DEEDS, SETTLE_GAP, DEEDS, VICTORIES, PRAYER, PRAYERS, LESSER_POWERS, POWER_FAVOR, POWER_DEMANDS, PANTHEON, PANTHEON_NAMES, QUEST, QUESTS, AI_GOD_NAMES, PEOPLE_TRAITS, ALIGNMENTS, choicesFor, RELIC_TYPES, CURSE_CHANCE, ANCIENT_ARTIFACTS, relicType, raceTrait } from './data.js';
+  BUILDINGS, MAX_BUILDINGS, maxBuildings, CULT_ROUNDS, PEACEFUL, LEGEND_NAMES, DEVOTION, MORTAL_DEEDS, MORTAL_MOVES, SETTLE_GAP, DEEDS, VICTORIES, PRAYER, PRAYERS, LESSER_POWERS, POWER_FAVOR, POWER_DEMANDS, PANTHEON, PANTHEON_NAMES, QUEST, QUESTS, AI_GOD_NAMES, PEOPLE_TRAITS, ALIGNMENTS, choicesFor, RELIC_TYPES, CURSE_CHANCE, ANCIENT_ARTIFACTS, relicType, raceTrait } from './data.js';
 import { generateWorld, neighbors, distance, isLand, hexLabel, habitability, travelCost, findRoutes, findProvinces } from './world.js';
 
 export const MAX_ACTIONS = 3;
@@ -1793,8 +1793,8 @@ function pickWeighted(rng, wt) {
   return null;
 }
 
-// How many deeds a god's peoples do this round: more as its realm grows, and 1 more when Fervent.
-export const deedCount = (g, pid, towns) => Math.min(MORTAL_DEEDS.max, 1 + Math.floor(towns / MORTAL_DEEDS.per)) + (devotion(g, pid) >= DEVOTION.fervent ? 1 : 0);
+// How many deeds a god's peoples do this round: more as its realm grows, and more when Fervent.
+export const deedCount = (g, pid, towns) => MORTAL_MOVES * (Math.min(MORTAL_DEEDS.max, 1 + Math.floor(towns / MORTAL_DEEDS.per)) + (devotion(g, pid) >= DEVOTION.fervent ? 1 : 0));
 
 // Each round, after gods, legends and the world have acted: every god's people may raise a building, a legend may rise from one unbidden,
 // a cult may take root (and an old one rise up), and a warlike people may march on a neighbour without being told to.
@@ -1805,12 +1805,14 @@ function mortalsAct(g, out, rng) {
     const pid = p.id;
     const mine = w.cells.filter((c) => c.settlement?.god === pid);
     if (!mine.length) continue;
-    // Buildings: about every other round, an older town builds what its people lean toward.
-    const ready = mine.filter((c) => c.settlement.founded <= g.round - 2 && (c.settlement.buildings || []).length < maxBuildings(c.settlement));
-    if (ready.length && rng.next() < 0.5) {
-      const c = ready.sort((a, b) => a.settlement.founded - b.settlement.founded || (b.settlement.fort - a.settlement.fort))[0];
-      const b = pickWeighted(rng, buildingWeights(g, pid, c));
-      if (b) { addBuilding(g, c.settlement, b); out(`The ${peopleOf(g, c.settlement)} of ${c.settlement.name} raise a ${BUILDINGS[b].name.toLowerCase()}, with no god's word.`, 'mortal'); }
+    // Buildings: MORTAL_MOVES even chances a round for an older town to build what its people lean toward.
+    for (let k = MORTAL_MOVES; k > 0; k--) {
+      const ready = mine.filter((c) => c.settlement.founded <= g.round - 2 && (c.settlement.buildings || []).length < maxBuildings(c.settlement));
+      if (ready.length && rng.next() < 0.5) {
+        const c = ready.sort((a, b) => a.settlement.founded - b.settlement.founded || (b.settlement.fort - a.settlement.fort))[0];
+        const b = pickWeighted(rng, buildingWeights(g, pid, c));
+        if (b) { addBuilding(g, c.settlement, b); out(`The ${peopleOf(g, c.settlement)} of ${c.settlement.name} raise a ${BUILDINGS[b].name.toLowerCase()}, with no god's word.`, 'mortal'); }
+      }
     }
     // Legends rise unbidden from buildings, each building its own kind (BUILDINGS[b].legend); war camps sometimes give tyrants.
     const homes = mine.filter((c) => (c.settlement.buildings || []).length && !g.legends.some((l) => l.alive && l.hex === c.i));
@@ -1824,7 +1826,7 @@ function mortalsAct(g, out, rng) {
       out(`Unbidden, ${/^[aeiou]/.test(kind) ? 'an' : 'a'} ${kind} rises from the ${BUILDINGS[b].name.toLowerCase()} of ${c.settlement.name}: ${lname} of the ${peopleOf(g, c.settlement)}, for ${life} rounds. ${LEGEND_TEXT[kind]}`, 'mortal');
     }
     newCult(g, pid, mine, out, rng);
-    mortalWar(g, pid, mine, out, rng);
+    for (let k = MORTAL_MOVES; k > 0; k--) mortalWar(g, pid, mine, out, rng);
     apostasy(g, pid, out);
     for (let k = deedCount(g, pid, mine.length); k > 0; k--) mortalDeed(g, pid, out, rng);
   }
