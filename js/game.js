@@ -1,6 +1,6 @@
 // Game rules: setup, orders, simultaneous resolution, events and scoring. No DOM here.
 import { makeRng, hashString } from './rng.js';
-import { DOMAINS, NATURAL_DOMAINS, GOD_COLORS, TWIN_COLORS, BIOMES, RELIEF, ACTIONS, LEGEND_KINDS, EVENTS, EVENT_DECKS, DOMAIN_TITLES, MAX_DOMAINS, LEGEND_ROUNDS, ARTIFACT_EFFECTS, AMBITIONS, AMBITION_POWER, TAROT,
+import { DOMAINS, NATURAL_DOMAINS, GOD_COLORS, TWIN_COLORS, BIOMES, RELIEF, ACTIONS, LEGEND_KINDS, EVENTS, EVENT_DECKS, DOMAIN_TITLES, MAX_DOMAINS, HIDDEN_THRONES, LEGEND_ROUNDS, ARTIFACT_EFFECTS, AMBITIONS, AMBITION_POWER, TAROT,
   BUILDINGS, MAX_BUILDINGS, maxBuildings, CULT_ROUNDS, PEACEFUL, LEGEND_NAMES, DEVOTION, MORTAL_DEEDS, MORTAL_MOVES, SETTLE_GAP, DEEDS, MORTALS, GOALS, VICTORIES, PRAYER, PRAYERS, LESSER_POWERS, POWER_FAVOR, POWER_DEMANDS, PANTHEON, SCHISM, LINEAGE, LINEAGE_TRAITS, DOMAIN_VIEWS, LANDS, RIVAL_PAIRS, baseRace, PANTHEON_NAMES, QUEST, QUESTS, AI_GOD_NAMES, PEOPLE_TRAITS, ALIGNMENTS, choicesFor, RELIC_TYPES, CURSE_CHANCE, ANCIENT_ARTIFACTS, relicType, raceTrait } from './data.js';
 import { generateWorld, neighbors, distance, isLand, hexLabel, habitability, travelCost, findRoutes, findProvinces } from './world.js';
 
@@ -43,7 +43,7 @@ export function newGame({ names, ais = 0, rounds = 8, diplomacyMin = 5, planning
     version: 1, rng: hashString(seed || String(Date.now())), stage: 'draft', draftIndex: 0,
     rounds, diplomacyMin, planningMin, skipTimers, solo: ais > 0, mortals, pacts: [], pantheons: [], grudges: [], round: 0, phase: null, event: null, omen: null,
     players: names.map((name, id) => newPlayer(id, name, id >= names.length - ais)),
-    pool: [], lost: [], unclaimed: [], world: null, mapSeeds: [], orders: {}, planIndex: 0, clashes: [], log: [], artifacts: [], states: [], legends: [], evilsDefeated: [],
+    pool: [], unclaimed: [], world: null, mapSeeds: [], orders: {}, planIndex: 0, clashes: [], log: [], artifacts: [], states: [], legends: [], evilsDefeated: [],
   };
   const rng = rngOf(g);
   const deck = rng.shuffle(DOMAINS);
@@ -62,7 +62,7 @@ export function migrate(g) {
     // A save file is untrusted, and colours and letters go into HTML and SVG as they are: keep them to what newGame makes.
     p.color = TWIN_COLORS[p.twin] || GOD_COLORS[p.id]; p.letter = String(g.players[p.twin]?.letter || p.letter || p.id + 1).slice(0, 1); // a twin shares its original's letter
   }
-  g.pool ||= []; g.lost ||= []; g.pantheons ||= [];
+  g.pool ||= []; g.pantheons ||= [];
   for (const a of g.artifacts || []) a.type ||= relicType(a.name);
   if (g.stage === 'draft' && g.players.every((p) => p.domains.length === 2 && p.godName)) g.stage = 'maps';
   return g;
@@ -82,21 +82,20 @@ export function finishKeep(g) {
   g.draftIndex = 0;
 }
 
-// Picks are secret and simultaneous. A pool domain picked by two or more gods is lost to the world: hidden on the map as an empty throne.
+// Picks are secret and simultaneous. A pool domain picked by two or more gods goes to none of them and stays an empty throne.
 export function resolveSwap(g) {
   const takes = g.players.map((p) => p.swap?.take).filter(Boolean);
   const lost = [...new Set(takes.filter((d) => takes.filter((x) => x === d).length > 1))];
   for (const p of g.players) {
     const sw = p.swap;
     if (!sw?.take || !g.pool.includes(sw.take) || !p.domains.includes(sw.give)) { p.swapNote = 'You kept your domains.'; continue; }
-    if (lost.includes(sw.take)) { p.swapNote = `Another god also reached for ${sw.take}: it is lost to the world. You keep ${p.domains.join(' and ')}.`; continue; }
+    if (lost.includes(sw.take)) { p.swapNote = `Another god also reached for ${sw.take}, so neither of you gets it. You keep ${p.domains.join(' and ')}.`; continue; }
     p.domains = p.domains.map((d) => (d === sw.give ? sw.take : d));
     g.pool = g.pool.filter((d) => d !== sw.take).concat(sw.give);
     p.swapNote = `You traded ${sw.give} for ${sw.take}.`;
   }
-  g.lost = lost;
   g.pool = g.pool.filter((d) => !lost.includes(d));
-  for (const d of lost) log(g, `Two gods reached for ${d} at once, and it slipped from them both. Its throne lies hidden somewhere in the world.`, 'throne');
+  for (const d of lost) log(g, `Two gods reached for ${d} at once, and it slipped from them both. Its throne stands empty.`, 'throne');
   const traded = g.players.filter((p) => p.swapNote?.startsWith('You traded')).length;
   if (traded) log(g, `${traded} god${traded > 1 ? 's' : ''} traded a domain from the pool of discarded cards.`, 'note');
   g.stage = 'sheet';
@@ -125,7 +124,7 @@ export function chooseMap(g, seed) {
   g.phase = 'diplomacy'; // no event in round 1
   const rng = rngOf(g);
   const spots = rng.shuffle(g.world.cells.filter((c) => isLand(c) && !c.feature && c.relief !== 'mountains' && !c.people));
-  for (const d of g.lost) spots.pop().feature = { type: 'throne', domain: d, hidden: true };
+  for (const d of rng.shuffle(g.unclaimed).slice(0, Math.round(g.unclaimed.length * HIDDEN_THRONES))) spots.pop().feature = { type: 'throne', domain: d, hidden: true };
   g.rng = rng.state();
   for (const p of g.players) addArtifact(g, { name: p.artifact || `${p.godName}'s relic`, effect: p.artifactEffect || 'crown', type: p.artifactType, god: p.id, hex: null, origin: 'Starting artifact', round: 0 });
   log(g, `The world of seed "${seed}" is chosen. Humans stir in the north and the south.`, 'world');
