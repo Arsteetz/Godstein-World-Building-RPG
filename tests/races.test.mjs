@@ -10,7 +10,7 @@ test('every race has a trait, and typed races find theirs', () => {
   assert.equal(raceTrait('Wood elves'), 'elvish');
   assert.equal(raceTrait('Fire giants'), 'titans');
   assert.equal(raceTrait('Something else'), null);
-  assert.equal(new Set(Object.keys(RACE_TRAITS).map((k) => RACE_TRAITS[k].race)).size, RACES.length);
+  assert.equal(new Set(Object.keys(RACE_TRAITS).filter((k) => !RACE_TRAITS[k].old).map((k) => RACE_TRAITS[k].race)).size, RACES.length);
 });
 
 function setup(race) {
