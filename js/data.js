@@ -671,6 +671,18 @@ export const DEEDS = {
   purge: { family: 'Faith', bad: true, name: 'Counter-Intel Purge', text: 'A hunt for spies turns on its own: −1 Devotion, but every cult in its towns is rooted out.', domains: ['Order', 'Darkness', 'Psychic'], traits: [] },
 };
 
+// The Mortals bot (a trial, off unless a game is started with it): one bot gives every state a goal of its own, and the state makes one free move
+// toward it at the end of each round. rethink: rounds a goal lasts. weigh: the most places a state considers for a goal, which caps the bot's cost.
+// reach: how far it trades. war: how far it marches. dare: how far a town's defense may top the state's strength before it leaves it alone. walls: it stops at this many.
+export const MORTALS = { rethink: 3, weigh: 12, reach: 6, war: 3, dare: 4, walls: 3 };
+// domains and traits (of the state's god) make a goal likelier.
+export const GOALS = {
+  expand: { name: 'Expand', text: 'It founds a hamlet on the best free land 2 hexes from its towns.', domains: ['Life', 'Nature', 'Travel', 'Moon'], traits: ['fertile', 'hardy', 'founders'] },
+  trade: { name: 'Trade', text: 'It trades with the nearest state of another god within 6 hexes: both gods gain 1 Divine Power, and neither people marches on the other for 2 rounds.', domains: ['Commerce', 'Peace', 'Travel'], traits: ['merchants', 'wayfarers', 'gentle'] },
+  build: { name: 'Build', text: 'It raises a building in its oldest town with room for one, or else a wall in its weakest town.', domains: ['Forge', 'Order', 'Earth', 'Knowledge'], traits: ['masons', 'loremasters', 'mountainfolk'] },
+  fight: { name: 'Fight', text: 'It marches on the weakest town within 3 hexes, stronger the more towns it has. It spares pact partners, and a Peace god\'s states never choose this.', domains: ['War', 'Chaos', 'Blood', 'Darkness'], traits: ['warlike', 'berserkers', 'raiders'] },
+};
+
 export const CULT_ROUNDS = 2; // a cult nobody answers rises after this many rounds
 export const PEACEFUL = ['Peace']; // these gods' peoples never start wars
 
