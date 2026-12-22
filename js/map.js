@@ -234,8 +234,8 @@ const stateText = (world, st, god) => {
 };
 
 const traitText = (world, id) => {
-  const t = world.peoples.find((p) => p.id === id)?.traits || [];
-  return t.length ? ` Traits: ${t.map((k) => ALL_TRAITS[k]?.name).filter(Boolean).join(', ')}.` : '';
+  const people = world.peoples.find((p) => p.id === id), t = people?.traits || [];
+  return `${people?.lineage ? ` ${people.lineage.belief}` : ''}${t.length ? ` Traits: ${t.map((k) => ALL_TRAITS[k]?.name).filter(Boolean).join(', ')}.` : ''}`;
 };
 
 // One-sentence version, for screen readers.

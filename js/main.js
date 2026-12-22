@@ -2,16 +2,16 @@
 import * as G from './game.js';
 import * as AI from './ai.js';
 import { PANTHEON, RELIC_TYPES, VICTORIES, PRAYER, PRAYERS, BUILDINGS, DEVOTION, AMBITIONS, AMBITION_POWER, ALIGNMENTS, ACTIONS, BIOMES, RELIEF, UNCLAIMED_EFFECTS, LEGEND_KINDS, DOMAIN_INFO, DOMAIN_POWERS, PEOPLE_TRAITS, PEOPLE_TRAIT_COUNT,
-  ARTIFACT_EFFECTS, RACES, choicesFor, RACE_TRAITS, ALL_TRAITS, raceTrait, NATURAL_DOMAINS } from './data.js';
+  ARTIFACT_EFFECTS, RACES, choicesFor, RACE_TRAITS, ALL_TRAITS, SCHISM, LINEAGE, LINEAGE_TRAITS, raceTrait, NATURAL_DOMAINS } from './data.js';
 import { renderMap, describeHex, hexFacts, MAP_KEY } from './map.js';
 import { hexLabel, generateWorld } from './world.js';
 import { toMarkdown, download } from './export.js';
-import { godTree, godTreeText } from './tree.js';
+import { godTree, godTreeText, peopleTree } from './tree.js';
 import { randomSeed } from './rng.js';
 import * as SIM from './sim.js';
 import * as WT from './worldtest.js';
 import { guideStep, startGuide, suggestHex, locked, LOCKED } from './guide.js';
-import { wikiHtml, keywords, keywordParts } from './wiki.js';
+import { wikiHtml, wikiSections, lineageHtml, keywords, keywordParts } from './wiki.js';
 
 const KEY = 'godstein-save-v1';
 const app = document.getElementById('app');
@@ -464,7 +464,7 @@ function renderSheet() {
         <div class="row"><label>Their name <input name="pname" required maxlength="40" value="${esc(p.people?.name || '')}" placeholder="e.g. the Duskens"></label>
         <label>They are <select name="race" id="race">${opt(RACES, p.people?.race || 'Humans')}</select></label></div>
         <p id="racetrait" role="status"></p>
-        <p class="hint">Their race brings its own trait. Pick ${PEOPLE_TRAIT_COUNT} more. Shared traits suit any god; tagged ones come from your domains. They appear where you first settle or spawn a people.</p>
+        <p class="hint">Every people starts as a base race, and may split into lineages such as Lightning Elves during the game. Their race brings its own trait. Pick ${PEOPLE_TRAIT_COUNT} more. Shared traits suit any god; tagged ones come from your domains. They appear where you first settle or spawn a people.</p>
         <div class="picks">${traits.map((t) => `<label class="pick"><input type="checkbox" name="trait" value="${t}" ${p.traits.includes(t) ? 'checked' : ''}><span><strong>${esc(PEOPLE_TRAITS[t].name)}</strong>${tag(PEOPLE_TRAITS[t])}<br><span class="hint">${esc(PEOPLE_TRAITS[t].text)}</span></span></label>`).join('')}</div>
       </fieldset>
       <fieldset><legend>Your signature artifact</legend>
@@ -767,6 +767,27 @@ function picker(name, legend, items, id, want) {
   return `<fieldset class="picks"${id ? ` id="${id}" hidden` : ''}><legend>${legend}</legend>${items.map(([v, label, why]) => `<label class="pick${why ? ' no' : ''}"><input type="radio" name="${name}" value="${esc(v)}"${why ? ' disabled' : ''}${v === pick?.[0] ? ' checked' : ''}><span>${label}</span>${why ? `<span class="why">${esc(why)}</span>` : ''}</label>`).join('')}</fieldset>`;
 }
 
+// A state that is about to split asks its god what the quarrel is about, which names the lineages it makes.
+function quarrels(pid) {
+  return g.states.filter((st) => st.god === pid && st.quarrel).map((st) => {
+    const ask = G.splitChoice(g, st);
+    if (!ask) return '';
+    const { now, plan } = ask, names = { stay: 'Those who stay with you', leave: 'Those who leave' };
+    const side = (k) => { const x = now[k], mine = plan[k] || {};
+      return `<fieldset><legend>${names[k]}</legend><label>Their name <input name="${k}-name" maxlength="${LINEAGE.name}" value="${esc(mine.name || x.name)}"></label>
+        <div class="picks" role="radiogroup" aria-label="Their trait">${x.traits.map((t, i) => `<label class="pick"><input type="radio" name="${k}-trait" value="${t}" ${(x.traits.includes(mine.trait) ? t === mine.trait : !i) ? 'checked' : ''}><span>${esc(LINEAGE_TRAITS[t].name)}</span><span class="hint">${esc(LINEAGE_TRAITS[t].text)}</span></label>`).join('')}</div>
+        <label>What they believe <input name="${k}-belief" maxlength="${LINEAGE.belief}" value="${esc(mine.belief || x.belief)}"></label></fieldset>`; };
+    return `<details class="quarrel" open><summary><strong>${esc(st.name)} is about to split</strong></summary><form data-quarrel="${st.id}">
+      <p>${esc(ask.towns.map((c) => c.settlement.name).join(', '))} will leave at the end of round ${st.quarrel.round + SCHISM.rounds}, unless a temple rises in one of them. Decide what the quarrel is about. This costs no action.</p>
+      <label>They disagree about <select name="cause">${ask.causes.map((c) => `<option value="${esc(c.key)}" ${c === now ? 'selected' : ''}>${esc(c.label)}: ${esc(c.stay ? `${c.stay.name} and ${c.leave.name}` : c.leave.name)}</option>`).join('')}</select></label>
+      ${ask.sides.map(side).join('')}
+      ${ask.sides.includes('leave') ? '' : `<p class="hint">The side that leaves follows a twin god, who names them. They may become the ${esc(now.leave.name)}.</p>`}
+      ${now.first || ask.sides.includes('leave') ? '' : `<p class="hint">Those who stay keep their name.</p>`}
+      ${ui.splitErr?.id === st.id ? `<p class="error" role="alert">${esc(ui.splitErr.text)}</p>` : ''}
+      <p>${ask.sides.length ? '<button>Save this split</button>' : ''} ${st.quarrel.plan ? '<span class="hint">Saved. You can change it until the state splits.</span>' : '<span class="hint">If you leave it, your people decide for themselves.</span>'}</p></form></details>`;
+  }).join('');
+}
+
 function planningPanel() {
   const pid = g.planIndex;
   if (!G.actionsFor(g, pid).includes(ui.action)) ui.action = 'settle';
@@ -777,7 +798,7 @@ function planningPanel() {
   const shapes = [...Object.entries(RELIEF), ...Object.entries(BIOMES).filter(([, v]) => !v.water)].map(([k, v]) => [k, esc(v.name)]);
   const effects = choicesFor(ARTIFACT_EFFECTS, p.domains).map((k) => { const e = ARTIFACT_EFFECTS[k]; return [k, `${esc(e.name)}${e.domain ? ` (${esc(e.domain)})` : ''}<span class="hint">${esc(e.text)}</span>`]; });
   const actions = sel === null ? [] : G.actionsFor(g, pid).map((k) => { const a = ACTIONS[k]; return [k, `${esc(a.name)}${a.domain ? ` [${esc(a.domain)}]` : ''} (${G.actionCost(g, pid, k, sel)})`, G.checkOrder(g, pid, k, sel) || (locked(g, k, !!a.domain) ? LOCKED : null)]; });
-  const allTraits = [...new Set([...p.traits, raceTrait(p.people?.race), ...p.raceTraits])].filter(Boolean);
+  const allTraits = [...new Set([...p.traits, raceTrait(p.people?.race), ...p.raceTraits, ...G.kinTraits(g, pid)])].filter(Boolean);
   const traits = allTraits.map((t) => ALL_TRAITS[t]?.name).filter(Boolean);
   return `<h2>${chip(p)} ${esc(p.godName)}: plan in secret</h2>
     <p class="hint">${esc(p.name)} · Domains: <strong>${p.domains.map(esc).join(' & ')}</strong>${p.chosen ? ` · Chosen people: ${esc(g.world.peoples.find((x) => x.id === p.chosen)?.name)}` : ''}${traits.length ? ` (${traits.map(esc).join(', ')})` : ''}</p>
@@ -786,6 +807,7 @@ function planningPanel() {
       ${allTraits.map((t) => `<li><strong>${esc(ALL_TRAITS[t].name)}.</strong> ${esc(ALL_TRAITS[t].text)}</li>`).join('')}</ul></details>
     ${p.secrets.length ? `<details open><summary>Your secrets</summary><ul>${p.secrets.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></details>` : ''}
     ${p.prayer?.round === g.round ? `<p class="claim"><strong>Your peoples pray for ${esc(p.prayer.text)}.</strong> ${esc(PRAYERS[p.prayer.kind].answer)}${['peace', 'truce'].includes(p.prayer.kind) ? ' (pacts in diplomacy)' : ''}. Answered: +${PRAYER.power} Divine Power and +${PRAYER.devotion} Devotion. Ignored: ${PRAYER.ignored} Devotion.${orders.some((o) => G.answers(g, pid, p.prayer, o)) ? ' <strong>An order below answers it.</strong>' : ''}</p>` : ''}
+    ${quarrels(pid)}
     <p><strong>Actions ${b.actions}/${b.max}</strong>${b.max > G.MAX_ACTIONS ? ' (extra from saved time or an hourglass)' : ''} · Hexes ${b.hexes}/${G.maxHexes(g, pid)}</p>
     <ol class="orders">${orders.map((o, k) => `<li>${esc(ACTIONS[o.type].name)} at ${hexLabel(g.world, o.hex)}${o.detail ? `: ${esc(o.type === 'artifact' ? o.detail.replace(/^(\w+)\|/, (m, e) => `${ARTIFACT_EFFECTS[e]?.name || e}, `).replace(/\|(\w+)$/, (m, t) => ` (${RELIC_TYPES[t]?.name || t})`) : ['beget', 'sire'].includes(o.type) ? `with ${(o.type === 'sire' ? G.sireMates : G.mates)(g, pid).find(([k]) => k === o.detail)?.[1] || 'its other parent'}` : o.detail)}` : ''}${o.cost > 1 ? ` (${o.cost} actions)` : ''}${G.answers(g, pid, p.prayer?.round === g.round ? p.prayer : null, o) ? ' · <em>answers the prayer</em>' : ''}
       <button class="ghost" data-del="${k}" aria-label="Remove order ${k + 1}">✕</button></li>`).join('')}</ol>
@@ -856,6 +878,19 @@ function bindPhase() {
   for (const b of app.querySelectorAll('[data-roll]')) b.onclick = () => { const c = g.clashes[+b.dataset.roll]; G.rollOff(g, c); render(); settled(c); };
   for (const b of app.querySelectorAll('[data-win]')) b.onclick = () => { const [k, w] = b.dataset.win.split(':'); g.clashes[+k].winner = w === 'all' ? 'all' : +w; render(); settled(g.clashes[+k]); };
   for (const b of app.querySelectorAll('[data-show]')) b.onclick = () => { ui.selected = ui.cursor = +b.dataset.show; render(); centerOn(ui.selected); document.getElementById('map').focus(); };
+  for (const form of app.querySelectorAll('[data-quarrel]')) {
+    const st = g.states[+form.dataset.quarrel];
+    const save = (names) => {
+      const f = new FormData(form), side = (k) => (names ? { name: f.get(`${k}-name`), trait: f.get(`${k}-trait`), belief: f.get(`${k}-belief`) } : {});
+      const err = G.planSplit(g, st, { cause: f.get('cause'), stay: side('stay'), leave: side('leave') });
+      ui.splitErr = err && { id: st.id, text: err };
+      render();
+      if (names && !err) say('The split is saved.');
+      app.querySelector(`[data-quarrel="${st.id}"] ${names ? 'button' : 'select'}`)?.focus();
+    };
+    form.elements.cause.onchange = () => save(false); // a new cause brings its own names
+    form.onsubmit = (e) => { e.preventDefault(); save(true); };
+  }
   for (const b of app.querySelectorAll('[data-del]')) b.onclick = () => { G.ordersFor(g, g.planIndex).splice(+b.dataset.del, 1); render(); };
   const aim = (t) => { ui.action = t; const a = document.getElementById('aim'); if (a) a.value = t; drawMap(); if (ui.selected !== null) document.getElementById('hexinfo').innerHTML = hexCard(ui.selected); };
   const aimSel = document.getElementById('aim');
@@ -917,6 +952,14 @@ function chronicle() {
   return `<details class="card tight"><summary>Chronicle (${g.log.length} entries)</summary><ul class="log">${items.map((e) => `<li class="k-${esc(e.kind)}"><span class="hint">R${e.round}</span> ${esc(e.text)}</li>`).join('')}</ul></details>`;
 }
 
+// How the races of this world divided. Folded like the gods' tree, and full width for the same reason.
+function peoplesTree() {
+  const tree = G.familyTree(g);
+  return tree.length ? `<details class="card tight" id="peopletree"><summary>Family tree of the peoples</summary>
+    <p class="hint">Each frame is a race that split, with the small trait each lineage gained. What each one believes is below the drawing.</p>
+    <div class="treewrap" tabindex="0" role="group" aria-label="Drawing of the peoples">${peopleTree(tree)}</div>${lineageHtml(tree)}</details>` : '';
+}
+
 // Save and export actions, folded away so the phase panel leads the sidebar.
 const menu = (extra) => `<details class="card tight menu" ${ui.confirmNew || g.watch ? 'open' : ''}><summary>Save, export &amp; new game</summary><div class="row">${exportButtons()}${extra}</div></details>`;
 
@@ -966,7 +1009,7 @@ function renderEnd() {
   app.innerHTML = `<div class="game end">
     <header class="card tight"><h1 class="screen">The Age of Gods is over</h1><p class="outcome">${esc(g.winner?.text || '')}</p>
       <div class="row">${exportButtons()}<button id="newgame" class="ghost">${g.watch ? watchBack() : 'New game'}</button></div></header>
-    ${familyTree()}
+    <div class="trees">${familyTree()}${peoplesTree()}</div>
     <aside class="side" aria-label="Results">
       <section class="card tight"><div class="rankhead"><h2>Final ranking</h2><button id="allgods" class="ghost">Open all</button></div>
       <p class="hint">By Divine Power. Open a god for its domains, followers${cards.length ? ', legacy and secret Tarot card' : ' and legacy'}.</p>
@@ -1026,7 +1069,7 @@ function bindWiki() {
     count.textContent = words.length ? (shown ? `${shown} ${shown === 1 ? 'entry matches' : 'entries match'}.` : 'Nothing matches. Try another word.') : '';
   };
   document.getElementById('wikiopen').onclick = () => {
-    box.innerHTML = wikiHtml(); // rebuilt on each open, so it always shows the current rules
+    box.innerHTML = wikiHtml(wikiSections(g?.world ? G.familyTree(g) : [])); // rebuilt on each open, so it always shows the current rules
     filter();
     dlg.showModal();
     q.focus();

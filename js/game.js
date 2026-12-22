@@ -1,7 +1,7 @@
 // Game rules: setup, orders, simultaneous resolution, events and scoring. No DOM here.
 import { makeRng, hashString } from './rng.js';
 import { DOMAINS, NATURAL_DOMAINS, GOD_COLORS, TWIN_COLORS, BIOMES, RELIEF, ACTIONS, LEGEND_KINDS, EVENTS, EVENT_DECKS, DOMAIN_TITLES, MAX_DOMAINS, LEGEND_ROUNDS, ARTIFACT_EFFECTS, AMBITIONS, AMBITION_POWER, TAROT,
-  BUILDINGS, MAX_BUILDINGS, maxBuildings, CULT_ROUNDS, PEACEFUL, LEGEND_NAMES, DEVOTION, MORTAL_DEEDS, MORTAL_MOVES, SETTLE_GAP, DEEDS, MORTALS, GOALS, VICTORIES, PRAYER, PRAYERS, LESSER_POWERS, POWER_FAVOR, POWER_DEMANDS, PANTHEON, SCHISM, PANTHEON_NAMES, QUEST, QUESTS, AI_GOD_NAMES, PEOPLE_TRAITS, ALIGNMENTS, choicesFor, RELIC_TYPES, CURSE_CHANCE, ANCIENT_ARTIFACTS, relicType, raceTrait } from './data.js';
+  BUILDINGS, MAX_BUILDINGS, maxBuildings, CULT_ROUNDS, PEACEFUL, LEGEND_NAMES, DEVOTION, MORTAL_DEEDS, MORTAL_MOVES, SETTLE_GAP, DEEDS, MORTALS, GOALS, VICTORIES, PRAYER, PRAYERS, LESSER_POWERS, POWER_FAVOR, POWER_DEMANDS, PANTHEON, SCHISM, LINEAGE, LINEAGE_TRAITS, DOMAIN_VIEWS, LANDS, RIVAL_PAIRS, baseRace, PANTHEON_NAMES, QUEST, QUESTS, AI_GOD_NAMES, PEOPLE_TRAITS, ALIGNMENTS, choicesFor, RELIC_TYPES, CURSE_CHANCE, ANCIENT_ARTIFACTS, relicType, raceTrait } from './data.js';
 import { generateWorld, neighbors, distance, isLand, hexLabel, habitability, travelCost, findRoutes, findProvinces } from './world.js';
 
 export const MAX_ACTIONS = 3;
@@ -704,7 +704,8 @@ function resolveOrder(g, o, out, rng) {
   switch (o.type) {
     case 'spawn': {
       const first = p.chosen === null;
-      const people = first ? chosenPeople(g, o.pid, o.hex) : newPeople(g, o.detail || `Children of ${name}`, o.detail, o.pid, o.hex);
+      const kind = raceTrait(o.detail) || /^drow$/i.test(o.detail) ? baseRace(o.detail) : o.detail; // a lineage can't be spawned, only its race
+      const people = first ? chosenPeople(g, o.pid, o.hex) : newPeople(g, kind || `Children of ${name}`, kind, o.pid, o.hex);
       cell.people = people;
       out(`${name} spawns the ${peopleName(g, people)} at ${at}.`);
       if (wonderNear(g, o.pid, 'Place of Emergence', o.hex, 3) && !cell.feature) { out(`From the Place of Emergence, they found a home at once.`); foundSettlement(g, o.pid, o.hex, placeName(rng, g), 0, out, rng); }
@@ -781,6 +782,7 @@ function resolveOrder(g, o, out, rng) {
       const [effect, nm, type] = splitDetail(o.detail, g, o.pid);
       addArtifact(g, { name: nm || `Relic of ${name}`, effect, type, god: o.pid, hex: o.hex, origin: `Made by ${name} in ${s.name}`, round: g.round });
       out(`${name} forges ${nm || `Relic of ${name}`} in ${s.name}. ${ARTIFACT_TEXT(effect, g.artifacts.at(-1))}`, 'artifact');
+      if (lineageTrait(g, cell) === 'crafting') { g.players[o.pid].favor++; out(`The ${peopleName(g, s.people)} of ${s.name} are born makers (+1 Divine Power).`, 'artifact'); }
       if (artifactCost(g, o.pid, o.hex) < 1) { g.players[o.pid].favor++; out(`The making came so easily that ${name} gains 1 Divine Power.`, 'artifact'); }
       if (wonderNear(g, o.pid, 'Forge Beneath the Mountain', o.hex, 3)) {
         const twin = rng.pick(['ward', 'banner', 'crown', 'beacon', 'harvest'].filter((e) => e !== effect));
@@ -1194,7 +1196,7 @@ function gatherTraits(g) {
 // A people a god spawned founds its first town where it appeared, the round after.
 function spawnedSettle(g, out, rng) {
   const w = g.world;
-  for (const x of w.peoples.filter((y) => y.god !== null && y.round < g.round && y.id !== g.players[y.god].chosen && !w.cells.some((c) => c.settlement?.people === y.id))) {
+  for (const x of w.peoples.filter((y) => y.god !== null && y.round < g.round && !y.lineage && y.id !== g.players[y.god].chosen && !w.cells.some((c) => c.settlement?.people === y.id))) {
     const c = w.cells[x.origin];
     if (c.people !== x.id || c.settlement || !isLand(c) || c.relief === 'mountains' || isBeast(c) || c.feature?.type === 'power') continue;
     const hamlet = placeName(rng, g);
@@ -1222,6 +1224,7 @@ function foundSettlement(g, pid, hex, sName, fort, out, rng, people = null) {
   cell.people = people;
   out(`${name} founds ${sName} at ${hexLabel(w, hex)} (${BIOMES[cell.biome].name.toLowerCase()}).`);
   if (trait(g, pid, 'wayfarers') && ownCells(g, pid).length > 1 && !ownCells(g, pid).some((c) => c.i !== hex && distance(w, c.i, hex) <= 2)) { g.players[pid].favor++; out(`${name}'s wayfarers reach far lands (+1 Divine Power).`); }
+  if (kinTraits(g, pid).includes('wandering') && ownCells(g, pid).length > 1 && !ownCells(g, pid).some((c) => c.i !== hex && distance(w, c.i, hex) <= 3)) { g.players[pid].favor++; out(`${name}'s wanderers found ${sName} far from home (+1 Divine Power).`); }
   if (trait(g, pid, 'wildfolk') && FOREST.includes(cell.biome)) {
     const wild = neighbors(w, hex).map((i) => w.cells[i]).filter((c) => FOREST.includes(c.biome) && !c.people && !c.settlement && !isBeast(c));
     for (const c of wild) c.people = people;
@@ -1235,7 +1238,11 @@ function foundSettlement(g, pid, hex, sName, fort, out, rng, people = null) {
   discover(g, hex, pid, out, rng);
 }
 
-const peopleName = (g, id) => g.world.peoples.find((p) => p.id === id)?.name || 'Unknown people';
+const folkOf = (g, id) => g.world.peoples.find((p) => p.id === id);
+const peopleName = (g, id) => folkOf(g, id)?.name || 'Unknown people';
+const lineageTrait = (g, c) => folkOf(g, c.settlement?.people)?.lineage?.trait;
+// The small traits of the lineages that hold a town under this god.
+export const kinTraits = (g, pid) => [...new Set(ownCells(g, pid).map((c) => lineageTrait(g, c)).filter(Boolean))];
 const SYL = [['Ar', 'Bel', 'Cor', 'Dun', 'El', 'Fen', 'Gal', 'Har', 'Ist', 'Kar', 'Lor', 'Mor', 'Nar', 'Os', 'Pel', 'Quel', 'Ros', 'Sar', 'Tor', 'Ul', 'Val', 'Wyn', 'Yr', 'Zan'],
   ['a', 'e', 'i', 'o', 'u', 'ae', 'ia', 'or', 'en', 'an'], ['dor', 'heim', 'mere', 'gard', 'hold', 'ford', 'vale', 'rith', 'mar', 'stead', 'thal', 'wick']];
 // Re-rolls a few times so two towns rarely share a name.
@@ -1287,6 +1294,8 @@ export function defense(g, hex, roll = false) {
   if (trait(g, q, 'tombkeepers') && nearTomb(g, hex)) d++;
   if (g.artifacts.some((a) => a.hex === hex && a.god === q && a.effect === 'ward' && !a.dormant)) d += 2;
   if (artNear(g, q, 'lantern', hex, 2)) d++;
+  const kin = folkOf(g, s.people)?.lineage;
+  if (kin && ((kin.trait === 'homeland' && kin.land === landOf(w, c)) || (kin.trait === 'guarded' && hasBuilding(c, 'temple')))) d++;
   if (hasBuilding(c, 'castle')) d += 2;
   d += relicPower(g, q, 'armor', hex, 0);
   return d;
@@ -1313,6 +1322,7 @@ function attackRoll(g, pid, hex, strength, rng) {
   if (s && coastal(w, cell) && patronNear(g, pid, 'sea')) v++;
   if (patronNear(g, pid, 'genie', hex, 3)) v++;
   v += (has(g, pid, 'War') ? 1 : 0) + (trait(g, pid, 'warlike') ? 1 : 0) + (trait(g, pid, 'berserkers') ? 2 : 0) + (g.players[pid].fury >= g.round ? 1 : 0);
+  if (g.players[pid].fierce !== g.round && kinTraits(g, pid).includes('fierce')) { g.players[pid].fierce = g.round; v++; }
   if (artNear(g, pid, 'banner', hex, 2)) v++;
   if (wonderNear(g, pid, 'Hall of the Fallen', hex, 3)) v++;
   if (artNear(g, pid, 'warbanner', hex, 3)) v += 2;
@@ -1324,7 +1334,8 @@ function attackRoll(g, pid, hex, strength, rng) {
     if (trait(g, pid, 'starsworn') && ['rift', 'pretender'].includes(cell.feature.type)) v += 3;
     if (trait(g, pid, 'celestial') && fire(g, pid, 'celestial')) v++;
   } else if (s) {
-    const q = s.god;
+    const q = s.god, kin = folkOf(g, s.people)?.lineage;
+    if (kin?.trait === 'unseen' && kin.hid !== g.round) { kin.hid = g.round; v--; }
     if (has(g, pid, 'Light') && q !== null && isDark(g, q)) v += 2;
     if (has(g, pid, 'Death') && s.fort === 0) v++;
     if (trait(g, pid, 'breath') && s.fort === 0 && fire(g, pid, 'breath')) v++;
@@ -1662,41 +1673,186 @@ function schisms(g, out, rng) {
       st.quarrel = { round: g.round, towns: who.towns.map((c) => c.i) };
       out(`${who.mixed ? `The ${peopleName(g, who.towns[0].settlement.people)}` : 'The far towns'} of ${st.name} quarrel over the true will of ${godName(g, pid)}. Unless a temple rises in ${who.towns.length > 1 ? 'one of ' : ''}${listed(who.towns.map((c) => c.settlement.name))}, the state splits at the end of round ${g.round + SCHISM.rounds}.`, 'state');
     } else if (g.round >= st.quarrel.round + SCHISM.rounds) {
+      const { plan } = st.quarrel;
       delete st.quarrel;
-      schism(g, st, who.towns, out, rng);
+      schism(g, st, who.towns, plan, out, rng);
     }
   }
 }
 
+// Only one twin per god, and only while there is room for another god.
+const canTwin = (g, pid) => g.players[pid].twin === undefined && !g.players.some((q) => q.twin === pid) && g.players.length < GOD_COLORS.length;
+
 // A state splits in two over its god. The seceding half follows a twin of that god with the same domains and its own Tarot card.
 // With no room for another god, or a twin already in the world, both states keep the same god.
-function schism(g, old, towns, out, rng) {
+function schism(g, old, towns, plan, out, rng) {
   const w = g.world, pid = old.god, p = g.players[pid], seat = towns[0].settlement;
-  const folk = w.peoples.find((x) => x.id === seat.people);
-  const twin = p.twin === undefined && !g.players.some((q) => q.twin === pid) && g.players.length < GOD_COLORS.length;
-  const st = splitState(g, old, towns, `Realm of ${twin && folk?.id === p.chosen ? `the ${folk.name} of ${seat.name}` : peopleName(g, seat.people)}`);
+  const folk = folkOf(g, seat.people);
+  const twin = canTwin(g, pid), split = decideSplit(g, old, towns, plan, rng);
+  const st = splitState(g, old, towns, `Realm of ${split ? `the ${split.leave.name}` : twin && folk?.id === p.chosen ? `the ${folk.name} of ${seat.name}` : peopleName(g, seat.people)}`);
   devote(g, pid, -1);
-  if (!twin) { out(`Schism! ${old.name} splits in two over how to worship ${godName(g, pid)}. ${st.name} breaks away under the same god, with its capital at ${seat.name}.`, 'state'); return; }
-  const first = godName(g, pid).split(/ the |,| of /)[0], race = folk?.race || p.people?.race || '', domains = p.domains.slice(0, 2);
+  if (!twin) {
+    out(`Schism! ${old.name} splits in two over how to worship ${godName(g, pid)}. ${st.name} breaks away under the same god, with its capital at ${seat.name}.`, 'state');
+    if (split) partWays(g, folk, st, pid, split, out);
+    return;
+  }
+  const first = firstName(g, pid), race = folk?.race || p.people?.race || '', domains = p.domains.slice(0, 2);
+  if (split?.cause === 'domain') domains.reverse(); // the twin puts the other domain first
   const q = Object.assign(newPlayer(g.players.length, first, true), { name: 'AI', letter: seat.name[0].toUpperCase(), twin: pid, born: g.round, color: TWIN_COLORS[pid], domains, alignment: rng.pick(ALIGNMENTS),
     godName: `${first} of ${seat.name}, the ${DOMAIN_TITLES[domains[0]][0]}-${DOMAIN_TITLES[domains.at(-1)][1]}`, traits: [...(p.traits || [])], tarot: dealCard(g, domains, rng),
     lore: `The ${first} that ${st.name} believes in, since its schism from ${old.name}.` });
   g.players.push(q);
   g.pacts.push({ a: pid, b: q.id, round: g.round });
   giveState(g, st, towns, q.id);
-  // A people this god spawned follows the twin whole; any other people splits, and its towns and tribes in the new state are a people of their own.
-  if (folk && folk.god === pid && folk.id !== p.chosen) { folk.god = q.id; q.chosen = folk.id; }
-  else {
-    q.chosen = newPeople(g, `${folk?.name || race} of ${seat.name}`, race, q.id, towns[0].i);
-    if (folk?.culture) w.peoples.at(-1).culture = folk.culture;
-    for (const c of w.cells.filter((x) => x.state === st.id && x.people === folk?.id)) { c.people = q.chosen; if (c.settlement?.god === q.id) c.settlement.people = q.chosen; }
-    st.people = q.chosen;
-  }
-  const kin = w.peoples.find((x) => x.id === q.chosen);
-  kin.traits = [...new Set([...q.traits, raceTrait(race)].filter(Boolean))];
+  out(`Schism! ${old.name} splits in two over the true will of ${godName(g, pid)}. ${st.name} breaks away with ${towns.length} town${towns.length > 1 ? 's' : ''}, and the ${first} it worships is another god: ${q.godName}, a twin with a will of its own. A pact still binds the two.`, 'state');
+  // A people this god spawned follows the twin whole if none of it stays; any other people splits, and its towns and tribes in the new state are a people of their own.
+  if (split) q.chosen = partWays(g, folk, st, q.id, split, out);
+  else if (folk && folk.god === pid && folk.id !== p.chosen) { folk.god = q.id; q.chosen = folk.id; }
+  else q.chosen = leavers(g, folk, st, q.id, `${folk?.name || race} of ${seat.name}`, race);
+  const kin = folkOf(g, q.chosen);
+  kin.traits = [...new Set([...q.traits, raceTrait(race), kin.lineage?.trait].filter(Boolean))];
   q.people = { name: kin.name, race };
   q.followers = race;
-  out(`Schism! ${old.name} splits in two over the true will of ${godName(g, pid)}. ${st.name} breaks away with ${towns.length} town${towns.length > 1 ? 's' : ''}, and the ${first} it worships is another god: ${q.godName}, a twin with a will of its own. A pact still binds the two.`, 'state');
+}
+
+// The towns and tribes of a people in a new state become a people of their own. A lineage stays the lineage it was.
+function leavers(g, folk, st, god, name, race) {
+  const id = newPeople(g, name, race, god, st.capital), kin = folkOf(g, id);
+  if (folk?.culture) kin.culture = folk.culture;
+  if (folk?.lineage) { kin.lineage = { ...folk.lineage }; kin.traits.push(kin.lineage.trait); }
+  for (const c of g.world.cells.filter((x) => x.state === st.id && x.people === folk?.id)) { c.people = id; if (c.settlement?.state === st.id) c.settlement.people = id; }
+  st.people = id;
+  return id;
+}
+
+// ---------- Lineages: a people divided by a split state becomes two, each with a name, a belief and a small trait ----------
+
+const firstName = (g, pid) => godName(g, pid).split(/ the |,| of /)[0];
+// What a people's lineages are lineages of: its base race, or its own name for a group.
+const kindOf = (folk) => folk.lineage?.of || (raceTrait(folk.race) === 'devoted' ? folk.name.replace(/^the /i, '') : baseRace(folk.race));
+const lineageNames = (g, of) => (g.splits || []).filter((x) => x.of === of).flatMap((x) => [x.stay, x.leave]).filter(Boolean).map((x) => x.name);
+const lineageName = (word, of) => (word === 'Deep' && of === 'Elves' ? 'Drow' : `${word} ${of}`);
+
+// The kind of land a hex is, as its people would tell it (a key of LANDS).
+export function landOf(w, c) {
+  if ([c.i, ...neighbors(w, c.i)].some((n) => w.cells[n].feature?.type === 'chasm')) return 'Deep';
+  if (['volcanic', 'wastes'].includes(c.biome)) return 'Ash';
+  if (['tundra', 'ice'].includes(c.biome)) return 'Frost';
+  if (c.relief !== 'lowland') return 'Highland';
+  return { forest: 'Wood', taiga: 'Wood', jungle: 'Jungle', swamp: 'Marsh', desert: 'Sand' }[c.biome] || (coastal(w, c) ? 'Shore' : 'Lowland');
+}
+function mainLand(w, towns) {
+  const n = {};
+  for (const c of towns) { const k = landOf(w, c); n[k] = (n[k] || 0) + 1; }
+  return Object.keys(n).sort((a, b) => n[b] - n[a])[0];
+}
+
+// What this split could be about, or [] if no people stands on both sides or its race can hold no more lineages.
+// Each cause names both sides; `first` is false once the race has lineages, and then only the side that leaves gets a new name.
+export function splitCauses(g, st, towns) {
+  const w = g.world, folk = folkOf(g, towns[0]?.settlement.people);
+  const home = w.cells.filter((c) => c.settlement && c.settlement.people === folk?.id && !towns.includes(c));
+  if (!folk || !home.length) return [];
+  const of = kindOf(folk), taken = lineageNames(g, of), first = !taken.length;
+  if (taken.length >= LINEAGE.max) return [];
+  const keys = Object.keys(LINEAGE_TRAITS);
+  const lands = [mainLand(w, home), mainLand(w, towns.filter((c) => c.settlement.people === folk.id))];
+  const side = ([word, suits], land, belief) => ({ name: lineageName(word, of), land, belief, traits: [0, 3, 5].map((k) => keys[(keys.indexOf(suits) + k) % keys.length]) });
+  const causes = [];
+  // Of the words the leaving side could take, the first that no lineage of this race has yet.
+  const add = (key, label, a, words, believe) => {
+    const b = words.find(([word]) => !taken.includes(lineageName(word, of)) && !(first && word === a[0]));
+    if (b) causes.push({ key, cause: key.split(':')[0], label, first, of, folk: folk.id, stay: first ? side(a, lands[0], believe(a[0], 0)) : null, leave: side(b, lands[1], believe(b[0], 1)) });
+  };
+  if (st.god !== null) {
+    const ds = g.players[st.god].domains.slice(0, 2);
+    for (const d of ds) add(`belief:${d}`, `What ${d} means`, DOMAIN_VIEWS[d][0], [DOMAIN_VIEWS[d][1], DOMAIN_VIEWS[d][0]], (word) => `They call ${firstName(g, st.god)} the ${word} One.`);
+    if (ds.length > 1) add('domain', `${ds[0]} or ${ds[1]} first`, DOMAIN_VIEWS[ds[0]][0], DOMAIN_VIEWS[ds[1]], (word, k) => `They put ${ds[k]} before ${ds[1 - k]}.`);
+  }
+  if (lands[0] !== lands[1]) add('land', 'The land each side calls home', [lands[0], LANDS[lands[0]][1]], [[lands[1], LANDS[lands[1]][1]]], (word) => `They say ${LANDS[word][0]} made them.`);
+  return causes;
+}
+
+// Rival domains split by domain, different lands by land, and anything else by belief.
+function likelyCause(g, st, causes) {
+  const [a, b] = st.god === null ? [] : g.players[st.god].domains;
+  const rivals = RIVAL_PAIRS.some((x) => x.includes(a) && x.includes(b) && a !== b);
+  return (rivals && causes.find((x) => x.key === 'domain')) || causes.find((x) => x.key === 'land') || causes[0];
+}
+
+// What a quarrel in a state asks of the god who rules it: the causes, the one that stands now, and which sides that god names (a twin names its own).
+export function splitChoice(g, st) {
+  const who = st.quarrel && schismatics(g, st), causes = who ? splitCauses(g, st, who.towns) : [];
+  if (!causes.length) return null;
+  const now = causes.find((x) => x.key === st.quarrel.plan?.cause) || likelyCause(g, st, causes);
+  return { causes, now, sides: [...(now.first ? ['stay'] : []), ...(canTwin(g, st.god) ? [] : ['leave'])], plan: st.quarrel.plan || {}, towns: who.towns };
+}
+
+// Records what the ruling god decided about a quarrel. Returns an error message or null.
+export function planSplit(g, st, { cause, ...picked }) {
+  const ask = splitChoice(g, st), about = ask?.causes.find((x) => x.key === cause);
+  if (!about) return 'This quarrel can no longer make a lineage.';
+  const plan = { cause };
+  for (const k of ask.sides) {
+    const x = picked[k] || {}, name = String(x.name || '').trim().slice(0, LINEAGE.name);
+    if (name && nameTaken(g, name, about.first && about.folk)) return `A people is already called ${name}. Choose another name.`;
+    plan[k] = { name, trait: about[k].traits.includes(x.trait) ? x.trait : about[k].traits[0], belief: String(x.belief || '').trim().slice(0, LINEAGE.belief) };
+  }
+  if (plan.stay?.name && plan.stay.name.toLowerCase() === (plan.leave?.name || about.leave.name).toLowerCase()) return 'The two sides need different names.';
+  st.quarrel.plan = plan;
+  return null;
+}
+const nameTaken = (g, name, but) => g.world.peoples.some((x) => x.id !== but && x.name.toLowerCase() === name.toLowerCase());
+
+// Settles what a split is about: the ruling god's plan where it made one, else what an AI god would pick.
+function decideSplit(g, st, towns, plan, rng) {
+  const causes = splitCauses(g, st, towns);
+  if (!causes.length) return null;
+  const about = causes.find((x) => x.key === plan?.cause) || likelyCause(g, st, causes);
+  const settle = (k) => {
+    const mine = about.key === plan?.cause && plan[k], x = about[k];
+    return x && { name: mine?.name && !nameTaken(g, mine.name, about.first && about.folk) ? mine.name : x.name, trait: mine?.trait || rng.pick(x.traits), belief: mine?.belief || x.belief, land: x.land };
+  };
+  return { cause: about.cause, of: about.of, stay: settle('stay'), leave: settle('leave') };
+}
+
+// Divides a people: those in the new state leave as a new lineage, and in a race's first split those who stay become one too. Returns the new people's id.
+function partWays(g, folk, st, god, split, out) {
+  const { cause, of, stay, leave } = split, was = folk.name, told = /'s kin$/.test(was) ? of : was.replace(/^the /i, '');
+  const mark = (x, side) => {
+    x.name = side.name;
+    x.lineage = { of, cause, trait: side.trait, belief: side.belief, land: side.land, was, round: g.round };
+    x.traits = [...(x.traits || []).filter((t) => !LINEAGE_TRAITS[t]), side.trait];
+  };
+  const id = leavers(g, folk, st, god, leave.name, folk.race);
+  mark(folkOf(g, id), leave);
+  if (stay) {
+    mark(folk, stay);
+    for (const p of g.players) if (p.chosen === folk.id) p.people.name = stay.name;
+  }
+  const side = (x, people) => x && { name: x.name, trait: x.trait, belief: x.belief, people };
+  (g.splits ||= []).push({ round: g.round, of, cause, from: was, stay: side(stay, folk.id), leave: side(leave, id) });
+  out(stay ? `The ${told} are one people no longer. Those who stay are the ${stay.name}: ${stay.belief} Those who leave are the ${leave.name}: ${leave.belief}` : `A new lineage parts from the ${told}: the ${leave.name}. ${leave.belief}`, 'people');
+  return id;
+}
+
+// Every race that split, as a tree: [{ of, rows: [{ depth, name, text }] }]. What a twin god secretly wanted joins its people's belief when the game ends.
+export function familyTree(g) {
+  const cause = { belief: 'over belief', domain: 'over which domain comes first', land: 'by the land they lived on' };
+  return [...new Set((g.splits || []).map((x) => x.of))].map((of) => {
+    const splits = g.splits.filter((x) => x.of === of), rows = [];
+    const row = (x, split, depth) => {
+      const folk = folkOf(g, x.people), n = g.world.cells.filter((c) => c.settlement?.people === x.people).length;
+      const twin = g.stage === 'end' && g.players.find((p) => p.chosen === x.people && p.twin !== undefined), card = twin && tarot(g, twin.id);
+      rows.push({ depth, name: x.name, trait: LINEAGE_TRAITS[x.trait].name, round: split.round, text: `Parted ${cause[split.cause]} in round ${split.round}. ${x.belief}${card ? ` Their god secretly wanted this: ${card.text.toLowerCase()} (${card.name}).` : ''} ${LINEAGE_TRAITS[x.trait].name}: ${LINEAGE_TRAITS[x.trait].text} ${n ? `${n} town${n > 1 ? 's' : ''} today${folk?.god != null ? `, first led by ${godName(g, folk.god)}` : ''}.` : 'No town of theirs still stands.'}` });
+      for (const s of splits) if (s !== split && !s.stay && s.from === x.name) row(s.leave, s, depth + 1);
+    };
+    for (const s of splits) {
+      if (s.stay) row(s.stay, s, 1);
+      if (s.stay || !splits.some((o) => [o.stay?.name, o.leave.name].includes(s.from) && o !== s)) row(s.leave, s, 1);
+    }
+    return { of, was: splits[0].from, rows };
+  });
 }
 
 // A pact partner's state within 3 hexes of this town, which it could join as a guest.
@@ -1812,10 +1968,14 @@ function endOfRound(g, out, rng) {
     const q = c.settlement.god;
     // Each reason to spread every round; a second one reaches a second hex.
     const always = [has(g, q, 'Life'), trait(g, q, 'fertile'), has(g, q, 'Moon') && !fullMoon(g), trait(g, q, 'tideriders') && coastal(w, c) && fire(g, q, 'tideriders'),
-      COLD.includes(c.biome) && wonderNear(g, q, 'Land Beyond the North Wind', c.i), wonderNear(g, q, 'Paradise of Rain', c.i, 3), patronNear(g, q, 'mother', c.i, 3)].filter(Boolean).length;
+      COLD.includes(c.biome) && wonderNear(g, q, 'Land Beyond the North Wind', c.i), wonderNear(g, q, 'Paradise of Rain', c.i, 3), patronNear(g, q, 'mother', c.i, 3), g.round % 3 === 0 && lineageTrait(g, c) === 'fruitful'].filter(Boolean).length;
     if (n && (always || rng.next() < spread)) n.people = c.settlement.people;
     const more = ns.filter((x) => x !== n);
     if (always > 1 && more.length) rng.pick(more).people = c.settlement.people;
+  }
+  if (g.round % 4 === 0) for (const p of g.players.filter((q) => kinTraits(g, q.id).includes('seeking'))) {
+    const c = rng.pick(hiddenThings(g, p.id));
+    if (c) { learn(g, p.id, c); out(`Seekers among ${godName(g, p.id)}'s peoples learn where something hidden lies.`, 'note'); }
   }
   checkAmbitions(g, out);
   if (!g.rounds || g.round < g.rounds) rollOmen(g, rng);
@@ -2007,7 +2167,7 @@ function deedPlaces(g, pid, rng) {
   const mine = ownCells(g, pid);
   const near = (c, r) => mine.some((m) => distance(w, m.i, c.i) <= r);
   const free = (c) => isLand(c) && !c.settlement && !c.feature && !isBeast(c) && c.relief !== 'mountains';
-  const spawned = w.peoples.filter((x) => x.god === pid && x.id !== g.players[pid].chosen).map((x) => x.id);
+  const spawned = w.peoples.filter((x) => x.god === pid && !x.lineage && x.id !== g.players[pid].chosen).map((x) => x.id);
   const weakest = mine.slice().sort((a, b) => a.settlement.fort - b.settlement.fort)[0];
   const rivals = w.cells.filter((c) => c.settlement && c.settlement.god !== null && c.settlement.god !== pid);
   const rival = (r, ok = () => true) => rivals.find((c) => ok(c) && near(c, r));
@@ -3045,11 +3205,12 @@ function applyEvent(g, id, cell, out, rng) {
       const sizes = g.states.filter((s) => s.fallen === null).map((s) => ({ s, members: ruledTowns(g, s) }));
       const big = sizes.filter((x) => x.members.length >= 4).sort((a, b) => b.members.length - a.members.length)[0];
       if (!big) { out('Unrest simmers, but no state is large enough to split.'); break; }
-      const half = farHalf(g, big.s, big.members);
-      const st = splitState(g, big.s, half, `Free ${peopleName(g, big.s.people)}`);
+      const half = farHalf(g, big.s, big.members), folk = folkOf(g, half[0].settlement.people), split = decideSplit(g, big.s, half, null, rng);
+      const st = splitState(g, big.s, half, `Free ${split ? split.leave.name : peopleName(g, big.s.people)}`);
       giveState(g, st, half, null);
       g.event.hex = half[0].i;
       out(`${big.s.name} splits! ${st.name} breaks away as an independent state.`);
+      if (split) partWays(g, folk, st, null, split, out);
       break;
     }
     case 'evil':

@@ -1,7 +1,7 @@
 // Turns a game into a TTRPG setting a GM can build on (PD section 9, "Setting export").
 import { BIOMES, RELIEF, UNCLAIMED_EFFECTS, DOMAIN_POWERS, PEOPLE_TRAITS, ARTIFACT_EFFECTS, RELIC_TYPES, LESSER_POWERS, WONDER_TEXT, BUILDINGS, ALL_TRAITS, RACE_TRAITS, raceTrait } from './data.js';
 import { hexLabel } from './world.js';
-import { godName, scores, years, ambitions, questText, tarot } from './game.js';
+import { godName, scores, years, ambitions, questText, tarot, familyTree } from './game.js';
 
 export function toMarkdown(g) {
   const w = g.world;
@@ -58,6 +58,12 @@ export function toMarkdown(g) {
   L.push('');
   for (const s of g.states) L.push(`- **${s.name}** (state of the ${people(s.people)}): founded round ${s.founded} ${s.god === null ? 'as an independent state' : `under ${godName(g, s.god)}`}, capital at ${at(s.capital)}${s.fallen ? `; fell in round ${s.fallen}` : ''}.${provinces(s.id)}`);
   L.push('');
+
+  const tree = familyTree(g);
+  if (tree.length) {
+    L.push('## Lineages', '');
+    for (const t of tree) L.push(`### ${t.of}`, '', ...t.rows.map((r) => `${'  '.repeat(r.depth - 1)}- **${r.name}.** ${r.text}`), '');
+  }
 
   L.push('## Places', '');
   for (const c of w.cells.filter((x) => x.settlement)) {

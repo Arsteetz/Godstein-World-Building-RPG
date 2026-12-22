@@ -231,8 +231,10 @@ html { scroll-padding-bottom: 3.5rem; }
 /* End screen: the outcome across the top, then one line per god beside the map. */
 @media (min-width: 901px) { .game.end { grid-template-columns: 25rem minmax(0, 1fr); grid-template-rows: auto auto 1fr; } }
 .end > header { grid-column: 1 / -1; margin: 0; }
-/* Family tree of the gods: full width under the outcome; a wide one scrolls sideways in its own frame. */
-#godtree { grid-column: 1 / -1; margin: 0; min-width: 0; }
+/* Family trees of the gods and the peoples: full width under the outcome; a wide one scrolls sideways in its own frame. */
+.trees { grid-column: 1 / -1; min-width: 0; display: grid; gap: .75rem; }
+.trees > details { margin: 0; min-width: 0; }
+.lineage { margin: .25rem 0; }
 .treewrap { position: relative; overflow-x: auto; }
 .tree { display: block; max-width: 100%; height: auto; margin: 0 auto; font-family: var(--serif); fill: var(--text); }
 .tbox { fill: var(--card-2); stroke: var(--gilt); }

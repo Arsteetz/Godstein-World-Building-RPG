@@ -1,7 +1,7 @@
 // The in-game wiki: every rule a player can look up, built from the rules tables so it changes when they do.
 import { DOMAINS, DOMAIN_INFO, DOMAIN_POWERS, UNCLAIMED_EFFECTS, NATURAL_DOMAINS, PEOPLE_TRAITS, PEOPLE_TRAIT_COUNT, RACES, ARTIFACT_EFFECTS, ANCIENT_ARTIFACTS, PANTHEON, QUEST, QUESTS, VICTORIES, MORTAL_DEEDS, MORTAL_MOVES, PRAYER, PRAYERS, LESSER_POWERS, POWER_FAVOR, POWER_DEMANDS, RELIC_TYPES, CURSE_TEXT, CURSE_CHANCE,
   ANCIENT_EVILS, AMBITIONS, AMBITION_POWER, TAROT, ACTIONS, MAX_DOMAINS, LEGEND_KINDS, LEGEND_ROUNDS, EVENTS, EVENT_DECKS, WONDERS, WONDER_TEXT, WONDER_LORE, BIOMES, RELIEF,
-  BUILDINGS, MAX_BUILDINGS, CULT_ROUNDS, RACE_TRAITS, ALL_TRAITS, DEEDS, DEVOTION, SCHISM, MORTALS, GOALS } from './data.js';
+  BUILDINGS, MAX_BUILDINGS, CULT_ROUNDS, RACE_TRAITS, ALL_TRAITS, DEEDS, DEVOTION, SCHISM, LINEAGE, LINEAGE_TRAITS, MORTALS, GOALS } from './data.js';
 import { MAX_ACTIONS, MAX_HEXES, YEARS_PER_ROUND, ENDLESS_TARGET, LEGEND_TEXT, POWER, ART_FULL, HOLY_REACH, CUTS } from './game.js';
 import { swatch, FEATURE, FEATURE_NOTE } from './map.js';
 
@@ -27,7 +27,19 @@ const ROUND = [
   ['Results', `Read what happened. Each round is ${YEARS_PER_ROUND} years of history.`],
 ];
 
-export function wikiSections() {
+// A world's family tree (from familyTree in game.js) as nested lists.
+export const lineageHtml = (tree) => tree.map((t) => {
+  let html = `<h4>${esc(t.of)}</h4>`, depth = 0;
+  for (const r of t.rows) {
+    html += r.depth > depth ? '<ul class="lineage">' : `</li>${'</ul></li>'.repeat(depth - r.depth)}`;
+    html += `<li><strong>${esc(r.name)}.</strong> ${esc(r.text)}`;
+    depth = r.depth;
+  }
+  return `${html}${'</li></ul>'.repeat(depth)}`;
+}).join('');
+
+// tree: the family tree of the world being played, if any.
+export function wikiSections(tree = []) {
   const actions = Object.values(ACTIONS);
   return [
     { id: 'guide', title: 'How to play', entries: [
@@ -73,8 +85,14 @@ export function wikiSections() {
     { id: 'peoples', title: 'Races and traits', entries: [
       entry('Races', p(`A chosen people is one of: ${list(RACES)}. Its race brings one trait of its own, and it takes ${PEOPLE_TRAIT_COUNT} more: shared ones, or ones from your domains.`)),
       entry('Several peoples', p('Every people with a town of yours lends you its race\'s trait, for as long as it has one. A people you spawn founds its first town by the end of the next round, unless it stands on a mountain. Two peoples of one race lend the trait only once.')),
-      ...Object.values(RACE_TRAITS).map((t) => entry(t.name, p(t.text), { tag: t.race })),
+      ...Object.values(RACE_TRAITS).filter((t) => !t.old).map((t) => entry(t.name, p(t.text), { tag: t.race })),
       ...Object.values(PEOPLE_TRAITS).map((t) => entry(t.name, p(t.text), { tag: t.domain })),
+    ] },
+    { id: 'lineages', title: 'Lineages', entries: [
+      ...(tree.length ? [entry('The peoples of this world', lineageHtml(tree))] : []),
+      entry('How lineages form', p(`Every people starts as a base race. When a state splits in a schism or a civil war and a people has towns on both sides, it divides: the first split of a race makes two lineages, and the second makes a third. A race never has more than ${LINEAGE.max} in the whole world, so later splits make no new ones. A lineage keeps its race's trait and adds one small trait of its own.`)),
+      entry('What peoples split over', p('Belief: two views of one of their god\'s domains, such as Lightning Elves and Cloud Elves under a Tempest god. Domain: each side puts another of the god\'s domains first. Land: each side is named for the land it lives on. When a state you rule starts to quarrel, you choose the cause while you plan, and the name, trait and belief of your side. It costs no action. A twin god names its own side. AI gods split by domain if their domains are rivals, by land if the sides live on different land, and by belief otherwise.')),
+      ...Object.values(LINEAGE_TRAITS).map((t) => entry(t.name, p(t.text), { tag: 'Lineage' })),
     ] },
     { id: 'artifacts', title: 'Artifacts', entries: [
       entry('Ancient artifacts', p(`Lost in ruins, waiting to be found: ${list(ANCIENT_ARTIFACTS)}.`), { svg: feat('ruins') }),

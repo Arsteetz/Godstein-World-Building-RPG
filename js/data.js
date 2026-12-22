@@ -150,21 +150,54 @@ export const RACE_TRAITS = {
   feycharm: { name: 'Fey charm', race: 'Satyrs', text: 'Each round, an independent settlement within 2 hexes of one of yours may join you (5+).' },
   swampborn: { name: 'Swamp-born', race: 'Lizardfolk', text: '+1 defense in swamp and jungle.' },
   powerful: { name: 'Powerful build', race: 'Goliaths', text: 'Your walled settlements get +1 defense.' },
-  underdark: { name: 'Underdark', race: 'Drow', text: 'Your settlements in hills or mountains get +1 defense, or +2 on or next to a chasm.' },
+  underdark: { name: 'Underdark', race: 'Drow', old: true, text: 'Your settlements in hills or mountains get +1 defense, or +2 on or next to a chasm.' },
   raven: { name: 'The Raven\'s due', race: 'Shadar-kai', text: '+1 Divine Power each time one of your settlements is razed or taken from you.' },
   titans: { name: 'Giant strength', race: 'Giants', text: '+1 to attacks of strength 2 or more (stacked attacks or a warhost).' },
   tideriders: { name: 'Tide-riders', race: 'Merfolk', text: 'Your peoples spread every round from coastal settlements.' },
   devoted: { name: 'Bound by belief', race: 'A group (not a race)', text: 'Faith gives 1 Divine Power for every 4 hexes your people live in, not 5.' },
 };
-export const ALL_TRAITS = { ...PEOPLE_TRAITS, ...RACE_TRAITS };
+// Lineages: when a state splits and a people stands on both sides, each side becomes a lineage of its race with one small trait on top of the race's.
+// A race can hold `max` lineages in the whole world (2 splits).
+export const LINEAGE = { max: 3, name: 40, belief: 200 };
+export const LINEAGE_TRAITS = {
+  homeland: { name: 'Homeland', text: 'Their settlements on the kind of land that shaped them get +1 defense.' },
+  fierce: { name: 'Fierce', text: 'While you hold a settlement of theirs, your first attack each round gets +1.' },
+  guarded: { name: 'Guarded', text: 'Their settlements with a temple get +1 defense.' },
+  fruitful: { name: 'Fruitful', text: 'Every 3 rounds, each of their settlements spreads into one more free hex.' },
+  wandering: { name: 'Wandering', text: 'While you hold a settlement of theirs, founding one 4 or more hexes from your others gives 1 Divine Power.' },
+  unseen: { name: 'Unseen', text: 'The first attack on one of their settlements each round rolls −1.' },
+  seeking: { name: 'Seeking', text: 'Every 4 rounds, a god who holds a settlement of theirs learns where one hidden thing lies.' },
+  crafting: { name: 'Crafting', text: 'Making an artifact in one of their settlements gives 1 Divine Power.' },
+};
+export const ALL_TRAITS = { ...PEOPLE_TRAITS, ...RACE_TRAITS, ...LINEAGE_TRAITS };
+// Two views of each domain, as [word, the trait that suits it]. A split over belief sets them against each other; a split over domains uses the first word of each.
+export const DOMAIN_VIEWS = {
+  Arcana: [['Rune', 'seeking'], ['Wildspell', 'fierce']], Astral: [['Star', 'wandering'], ['Void', 'unseen']], Blood: [['Crimson', 'fierce'], ['Oath', 'guarded']],
+  Chaos: [['Wild', 'fierce'], ['Shifting', 'unseen']], Commerce: [['Gold', 'crafting'], ['Caravan', 'wandering']], Darkness: [['Shadow', 'unseen'], ['Deep', 'homeland']],
+  Death: [['Pale', 'unseen'], ['Bone', 'crafting']], Draconic: [['Scale', 'fierce'], ['Hoard', 'crafting']], Earth: [['Stone', 'homeland'], ['Crystal', 'crafting']],
+  Flame: [['Flame', 'fierce'], ['Ash', 'homeland']], Forge: [['Iron', 'crafting'], ['Bronze', 'fierce']], Frost: [['Frost', 'homeland'], ['Snow', 'unseen']],
+  Grave: [['Barrow', 'guarded'], ['Mourning', 'seeking']], Infernal: [['Brimstone', 'fierce'], ['Pact', 'crafting']], Knowledge: [['Scroll', 'seeking'], ['Secret', 'unseen']],
+  Life: [['Bloom', 'fruitful'], ['Harvest', 'homeland']], Light: [['Sun', 'guarded'], ['Dawn', 'seeking']], Moon: [['Silver', 'crafting'], ['Tide', 'fruitful']],
+  Nature: [['Wood', 'homeland'], ['Thorn', 'fierce']], Order: [['Law', 'guarded'], ['Crown', 'crafting']], Peace: [['Hearth', 'guarded'], ['Dove', 'fruitful']],
+  Prophecy: [['Omen', 'seeking'], ['Fate', 'guarded']], Psychic: [['Mind', 'seeking'], ['Dream', 'unseen']], Spirit: [['Ancestor', 'guarded'], ['Totem', 'homeland']],
+  Tempest: [['Lightning', 'fierce'], ['Cloud', 'wandering']], Time: [['Elder', 'guarded'], ['Hourglass', 'seeking']], Travel: [['Road', 'wandering'], ['Wind', 'unseen']],
+  Trickery: [['Mask', 'unseen'], ['Mist', 'seeking']], Twilight: [['Dusk', 'unseen'], ['Lantern', 'guarded']], War: [['Blade', 'fierce'], ['Banner', 'guarded']],
+};
+// The kinds of land that shape a people: word -> [what it is called in their story, the trait that suits it].
+export const LANDS = {
+  Highland: ['the high places', 'homeland'], Lowland: ['the open lowlands', 'fruitful'], Wood: ['the woods', 'unseen'], Jungle: ['the jungle', 'fierce'], Marsh: ['the marshes', 'unseen'],
+  Sand: ['the desert', 'wandering'], Frost: ['the cold', 'homeland'], Ash: ['the ash lands', 'fierce'], Shore: ['the sea', 'wandering'], Deep: ['the deep places', 'crafting'],
+};
 // The race trait for a race as typed, e.g. 'Wood elves' finds the Elves trait. null if none fits.
 export const raceTrait = (race) => {
   const r = String(race || '').toLowerCase();
-  return Object.keys(RACE_TRAITS).find((k) => RACE_TRAITS[k].race.toLowerCase() === r)
+  return Object.keys(RACE_TRAITS).find((k) => [r, `${r}s`].includes(RACE_TRAITS[k].race.toLowerCase()))
     || Object.keys(RACE_TRAITS).find((k) => RACE_TRAITS[k].race !== 'A group (not a race)' && r.includes(RACE_TRAITS[k].race.toLowerCase())) || null;
 };
+// The base race a typed race belongs to: 'Wood elves' are Elves. Anything unknown stays as typed.
+export const baseRace = (race) => (/^drow$/i.test(race) ? 'Elves' : RACE_TRAITS[raceTrait(race)]?.race || race);
 export const RACES = ['Humans', 'Elves', 'Dwarves', 'Halflings', 'Gnomes', 'Orcs', 'Goblins', 'Tieflings', 'Aasimar', 'Dragonborn', 'Firbolgs',
-  'Kenku', 'Tritons', 'Satyrs', 'Lizardfolk', 'Goliaths', 'Drow', 'Shadar-kai', 'Giants', 'Merfolk', 'A group (not a race)'];
+  'Kenku', 'Tritons', 'Satyrs', 'Lizardfolk', 'Goliaths', 'Shadar-kai', 'Giants', 'Merfolk', 'A group (not a race)'];
 
 // Artifact builder: one effect per artifact (PD section 6), shared or from the maker's domains. Effects live in game.js.
 export const ARTIFACT_EFFECTS = {
@@ -508,7 +541,7 @@ export const ANCIENT_EVILS = ['the Hollow King', 'the Worm Beneath', 'the Pale C
 // target: what the hex must hold (checked in game.js checkOrder). domain: only a god holding it may take the action.
 export const ACTIONS = {
   settle: { name: 'Found a settlement', help: 'Found a settlement of your people on a land hex, not next to another settlement. Reveals wonders, ruins and thrones there.' },
-  spawn: { name: 'Spawn a people', help: 'Create a new people (race or group) in a land hex. By the end of next round it founds a town there (not on a mountain), and while it has a town of yours, you gain its race\'s trait.' },
+  spawn: { name: 'Spawn a people', help: 'Create a new people (race or group) in a land hex. Lineages cannot be spawned, so "Wood elves" come as Elves. By the end of next round it founds a town there (not on a mountain), and while it has a town of yours, you gain its race\'s trait.' },
   fortify: { name: 'Fortify a settlement', help: 'Add +1 wall to one of your settlements.' },
   attack: { name: 'Attack', help: 'Send armies at another god\'s settlement, a monster, a planar rift, a would-be god or an awakened evil. Stack attacks for strength; other gods\' attacks on the same evil add up.' },
   shape: { name: 'Shape terrain', help: 'Change a land hex\'s biome or relief.' },
@@ -721,7 +754,7 @@ export const EVENTS = {
   teeth: { name: 'Tide of Teeth', text: 'Sea beasts swarm the coast: coastal settlements within 3 hexes lose a wall, unless a Tempest god or the Sea King guards them.' },
   treaty: { name: 'The Treaty Broken', text: 'Giants retake the nearest independent settlement: it loses its walls, and a giant war band lairs beside it.' },
   oldward: { name: 'The Old Ward Fails', text: 'The ancient ward on the most heavily walled settlement fails: it loses 2 walls.' },
-  succession: { name: 'The Giants\' Succession', text: 'Gods of giant peoples (Giants, Fire giants, Goliaths) get +1 to attacks for 3 rounds, but each of their settlements loses a wall.' },
+  succession: { name: 'The Giants\' Succession', text: 'Gods of giant peoples (Giants, Goliaths) get +1 to attacks for 3 rounds, but each of their settlements loses a wall.' },
   giantrank: { name: 'The Giants\' Rank Shatters', text: 'Every god of a giant people gets +1 to attacks for this round and the next.' },
   dragon: { name: 'Dragon Reprisal', text: 'A dragon takes revenge: settlements within 1 hex lose a wall, and it lairs nearby as a monster.' },
   queen: { name: 'The Queen\'s Murder', text: 'Suspicion spreads: two pacts break at random (no one counts as a betrayer).' },
@@ -756,14 +789,14 @@ export const AI_STRATEGY = {
   Arcana: { archetype: 'Seeker', terrain: 'island', people: 'Elves', legend: 'archmage', plan: ['settleMagic', 'artifact', 'power', 'fortify'] },
   Chaos: { archetype: 'Disruptor', terrain: 'swamp', people: 'Goblins', legend: 'tyrant', plan: ['attackNearest', 'power', 'settle', 'shape', 'landmark', 'spawn'] },
   Commerce: { archetype: 'Trader', terrain: 'island', people: 'Halflings', legend: 'merchant', plan: ['settleCoast', 'power', 'state', 'fortify'] },
-  Darkness: { archetype: 'Lurker', terrain: 'swamp', people: 'Drow', legend: 'tyrant', plan: ['settleUnder', 'power', 'attackPeople', 'spawn'] },
+  Darkness: { archetype: 'Lurker', terrain: 'swamp', people: 'Elves', legend: 'tyrant', plan: ['settleUnder', 'power', 'attackPeople', 'spawn'] },
   Death: { archetype: 'Reaper', terrain: 'swamp', people: 'Shadar-kai', legend: 'tyrant', plan: ['power', 'attackWeakest', 'settleRuins', 'legend'] },
   Forge: { archetype: 'Builder', terrain: 'mountain', people: 'Dwarves', legend: 'builder', plan: ['attackGrudge', 'artifact', 'power', 'fortify', 'settle'] },
   Infernal: { archetype: 'Tempter', terrain: 'mountain', people: 'Tieflings', legend: 'tyrant', plan: ['power', 'attackPeople', 'settle', 'artifact'] },
   Knowledge: { archetype: 'Scholar', terrain: 'island', people: 'Gnomes', legend: 'sage', plan: ['settleRuins', 'power', 'settleFar', 'landmark', 'state'] },
   Life: { archetype: 'Grower', terrain: 'plains', people: 'Halflings', legend: 'builder', plan: ['spawn', 'power', 'settle', 'fortify'] },
   Light: { archetype: 'Crusader', terrain: 'plains', people: 'Aasimar', legend: 'hero', plan: ['attackDark', 'attackMonster', 'power', 'legend', 'settle', 'fortify'] },
-  Nature: { archetype: 'Warden', terrain: 'forest', people: 'Wood elves', legend: 'hero', plan: ['attackSprawl', 'power', 'shape', 'settle'] },
+  Nature: { archetype: 'Warden', terrain: 'forest', people: 'Elves', legend: 'hero', plan: ['attackSprawl', 'power', 'shape', 'settle'] },
   Order: { archetype: 'Lawgiver', terrain: 'plains', people: 'Humans', legend: 'builder', plan: ['attackBetrayer', 'state', 'power', 'fortify', 'settle'] },
   Peace: { archetype: 'Mediator', terrain: 'plains', people: 'Firbolgs', legend: 'prophet', plan: ['attackAggressor', 'power', 'state', 'fortify', 'settle'] },
   Prophecy: { archetype: 'Seer', terrain: 'mountain', people: 'Kenku', legend: 'prophet', plan: ['fortifyEvent', 'power', 'settle', 'landmark'] },
@@ -776,11 +809,11 @@ export const AI_STRATEGY = {
   Astral: { archetype: 'Stargazer', terrain: 'mountain', people: 'Aasimar', legend: 'prophet', plan: ['power', 'settleStar', 'attackMonster', 'settle'] },
   Blood: { archetype: 'Avenger', terrain: 'swamp', people: 'Lizardfolk', legend: 'tyrant', plan: ['attackGrudge', 'power', 'spawn', 'settle', 'fortify'] },
   Draconic: { archetype: 'Hoarder', terrain: 'mountain', people: 'Dragonborn', legend: 'tyrant', plan: ['artifact', 'power', 'settle', 'fortify'] },
-  Earth: { archetype: 'Delver', terrain: 'mountain', people: 'Deep gnomes', legend: 'builder', plan: ['settleHigh', 'power', 'fortify', 'settle'] },
-  Flame: { archetype: 'Firebrand', terrain: 'plains', people: 'Fire giants', legend: 'tyrant', plan: ['power', 'settle', 'attackNearest', 'fortify'] },
+  Earth: { archetype: 'Delver', terrain: 'mountain', people: 'Gnomes', legend: 'builder', plan: ['settleHigh', 'power', 'fortify', 'settle'] },
+  Flame: { archetype: 'Firebrand', terrain: 'plains', people: 'Giants', legend: 'tyrant', plan: ['power', 'settle', 'attackNearest', 'fortify'] },
   Frost: { archetype: 'Endurer', terrain: 'mountain', people: 'Goliaths', legend: 'hero', plan: ['settleCold', 'power', 'fortify', 'settle'] },
   Grave: { archetype: 'Mourner', terrain: 'swamp', people: 'Humans', legend: 'hero', plan: ['power', 'legend', 'settleRuins', 'fortify'] },
-  Moon: { archetype: 'Huntress', terrain: 'forest', people: 'Moon elves', legend: 'hero', plan: ['power', 'attackWeakest', 'settleCoast', 'fortify'] },
+  Moon: { archetype: 'Huntress', terrain: 'forest', people: 'Elves', legend: 'hero', plan: ['power', 'attackWeakest', 'settleCoast', 'fortify'] },
   Psychic: { archetype: 'Dreamer', terrain: 'island', people: 'Kenku', legend: 'prophet', plan: ['power', 'settle', 'fortify', 'landmark'] },
   Travel: { archetype: 'Wanderer', terrain: 'plains', people: 'Halflings', legend: 'explorer', plan: ['power', 'settleFar', 'landmark', 'fortify'] },
 };

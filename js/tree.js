@@ -114,3 +114,17 @@ export function godTreeText(g) {
     return `${godName(g, p.id)}${from}: ${x ? `${x.fallen === null ? 'in' : 'once in'} ${x.name}` : 'in no pantheon'}.`;
   });
 }
+
+// The family tree of the peoples, from familyTree in game.js: one frame per race that split, with the lineages under the people they left.
+export function peopleTree(tree) {
+  const H = 57, nodes = [], cards = [];
+  const add = (group, parents, name, lines) => { nodes.push({ id: nodes.length, group, parents, split: true }); cards.push({ name, lines }); return nodes.length - 1; };
+  for (const t of tree) {
+    const path = [add(t.of, [], t.of, ['Base race'])];
+    for (const r of t.rows) path[r.depth] = add(t.of, [path[r.depth - 1]], r.name, [r.trait, `Split, round ${r.round}`]);
+  }
+  const t = layoutTree(nodes, H);
+  return `<svg class="tree" viewBox="0 0 ${t.width} ${t.height}" style="width:${t.width}px;min-width:${Math.round(t.width * 0.85)}px" aria-hidden="true">${t.boxes.map((b) => `<rect class="tbox" x="${b.x + 1}" y="1" width="${b.w - 2}" height="${t.height - 2}" rx="5" /><text class="thead" x="${b.x + PAD}" y="19">${esc(clip(b.group, Math.floor((b.w - 2 * PAD) / 7.4)))}</text>`).join('')}
+    ${t.lines.map((l) => `<path class="tlink split" stroke="#8b2e1f" d="${l.d}" />`).join('')}${cards.map((c, id) => { const { x, y } = t.at.get(id);
+    return `<g><title>${esc(c.name)}</title><rect class="tcard" x="${x}" y="${y}" width="${W}" height="${H}" rx="4" /><text class="tname" x="${x + 8}" y="${y + 17}">${esc(clip(c.name, 18))}</text>${c.lines.map((s, k) => `<text class="${k ? 'tnote' : 'tline'}" x="${x + 8}" y="${y + 32 + 15 * k}">${esc(s)}</text>`).join('')}</g>`; }).join('')}</svg>`;
+}
