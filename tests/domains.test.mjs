@@ -40,6 +40,22 @@ test('Travel acts in 4 hexes, and a waystation must stand apart', () => {
   assert.equal(far.settlement?.god, 0);
 });
 
+test('Travel founds one free waystation on even rounds, on top of its 3 actions', () => {
+  const g = setup('travel', [['Travel', 'Peace'], ['Life', 'Peace'], ['Life', 'Peace']]);
+  town(g, 0, flat(g)[0]);
+  const spots = () => g.world.cells.filter((c) => G.checkOrder(g, 0, 'waystation', c.i) === null);
+  g.round = 3;
+  assert.equal(G.actionCost(g, 0, 'waystation', spots()[0].i), 1);
+  g.round = 4;
+  assert.equal(G.actionCost(g, 1, 'waystation', spots()[0].i), 1, 'only for Travel');
+  for (const [k, cost] of [0, 1, 1, 1].entries()) {
+    assert.equal(G.addOrder(g, 0, 'waystation', spots()[0].i), null);
+    assert.equal(G.ordersFor(g, 0)[k].cost, cost);
+  }
+  assert.equal(G.budget(g, 0).hexes, 4);
+  assert.equal(spots().length, 0, 'no actions left');
+});
+
 test('Grave lays ruins to rest as a tomb, and a dead legend gets one', () => {
   const g = setup('grave', [['Grave', 'Peace'], ['Life', 'Peace'], ['Life', 'Peace']]);
   const [a] = flat(g);
