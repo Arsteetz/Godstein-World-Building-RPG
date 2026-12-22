@@ -687,7 +687,7 @@ AI-controlled gods let the game run with one player. Each AI god plays a strateg
 
 **AI turn, each round:**
 
-1. **Threats and prizes first:** claim a known empty throne or settle beside one, fight an evil or would-be god near its lands, and clear a lair beside its towns. From the middle era it sometimes performs an Ascension rite.
+1. **Threats and prizes first:** claim a known empty throne or settle beside one, fight an evil or would-be god near its lands, and clear a lair beside its towns. From the middle era it sometimes performs an Ascension rite. One round in two it also founds a town, so its lands keep growing.
 2. **Mortal agency:** stamp out cults in its own settlements, sometimes call a cult that worships it, inspire a building, or raise a legend (section 5).
 3. **Anti-runaway rule:** if one god clearly leads (at least 4 Divine Power, 3 ahead of second place and half as much again), every other AI god aims an attack at the leader.
 4. **Domain plan:** the primary domain picks 2 actions and the secondary domain picks 1, each from that domain's priorities (section 3). A claimed third domain takes the second slot every other round.

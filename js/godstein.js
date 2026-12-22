@@ -5018,7 +5018,7 @@ const INTENTS = {
   aid: (x) => ({ type: 'court', cands: G.powers(x.g, 'demigod').filter((c) => c.feature.patron === x.pid && c.feature.quest && !c.feature.quest.done && c.feature.quest.key !== 'labour' && distance(x.w, c.i, c.feature.quest.site) <= 1), goal: () => 0 }),
   claimThrone: (x) => ({ type: 'claim', cands: x.w.cells.filter((c) => c.feature?.type === 'throne'), goal: () => 5 }),
   seekThrone: (x) => settleToward(x, x.w.cells.filter((c) => isThrone(x, c)), 1),
-  settleThrone: (x) => settleIntent(x, (c) => (neighbors(x.w, c.i).some((n) => isThrone(x, x.w.cells[n])) || isThrone(x, c) ? 8 : 0)),
+  settleThrone: (x) => ({ ...settleIntent(x, (c) => (neighbors(x.w, c.i).some((n) => isThrone(x, x.w.cells[n])) || isThrone(x, c) ? 8 : 0)), min: 4 }),
   ascend: (x) => ({ type: 'ascend', cands: x.own, goal: () => 0, detail: () => pickRite(x) }),
   landmark: (x) => ({ type: 'landmark', cands: x.own.flatMap((c) => [c, ...neighbors(x.w, c.i).map((n) => x.w.cells[n])]).filter((c) => !c.landmark && isLand(c)),
     goal: (c) => (c.settlement ? 1 : 0), detail: () => `Temple of ${x.p.godName.split(' ')[0]}` }),
@@ -5235,6 +5235,8 @@ function planTurn(g, pid) {
   }
   if (room && G.era(g) !== 'early' && x.own.length && G.riteDomains(g).length && rng.die(6) === 1) tryIntent(x, 'ascend');
   if (room) tryIntent(x, 'claimThrone') || tryIntent(x, 'settleThrone');
+  // One round in two it founds a town for its own sake: with fewer towns on the map, a single god wins far too early.
+  if (rng.die(2) === 1) tryIntent(x, 'settle');
   const threat = x.w.cells.filter((c) => G.isBeast(c) && c.feature.type !== 'monster' && x.dist(c.i) <= 4);
   if (threat.length) { tryIntent(x, 'fightEvil'); if (threat.some((c) => x.dist(c.i) <= 2) || ['Light', 'Twilight'].some((d) => p.domains.includes(d))) tryIntent(x, 'fightEvil'); }
   if (g.round >= 3 && !G.begetBlock(g, pid) && rng.die(2) === 1) tryIntent(x, 'beget');

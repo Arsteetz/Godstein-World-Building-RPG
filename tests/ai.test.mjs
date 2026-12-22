@@ -5,6 +5,7 @@ import * as G from '../js/game.js';
 import * as AI from '../js/ai.js';
 import * as SIM from '../js/sim.js';
 import { DOMAINS, DOMAIN_TITLES } from '../js/data.js';
+import { neighbors, distance, isLand } from '../js/world.js';
 
 function soloGame(ais, seed) {
   const g = G.newGame({ names: ['Me'], ais, rounds: 8, skipTimers: true, seed });
@@ -121,4 +122,23 @@ test('an AI god\'s title comes from its thrones after the swap, and a claimed th
     thirds.push(...g.players.filter((p) => p.domains.length === 3));
   }
   assert.ok(thirds.length, 'some god claimed a third throne');
+});
+
+test('an AI god settles for a throne only beside one it knows of, and otherwise follows its domains', () => {
+  const g = SIM.setupGame({ gods: 4, rounds: 8, seed: 'throne-settle' });
+  const first = (known, rng) => {
+    const h = Object.assign(structuredClone(g), { rng }), p = h.players[0];
+    Object.assign(p, { domains: ['Life', 'Peace'], tarot: undefined, chosen: null });
+    for (const c of h.world.cells) if (c.feature?.type === 'throne') c.feature = null;
+    const spot = h.world.cells.find((c) => isLand(c) && !c.settlement && !c.feature && c.relief === 'lowland'
+      && neighbors(h.world, c.i).every((n) => isLand(h.world.cells[n]) && !h.world.cells[n].settlement && !h.world.cells[n].feature));
+    if (known) spot.feature = { type: 'throne', domain: 'War', hidden: false };
+    h.round = 1;
+    h.orders = {};
+    AI.planTurn(h, 0);
+    return { order: h.orders[0][0], gap: distance(h.world, spot.i, h.orders[0][0].hex) };
+  };
+  const rolls = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
+  assert.ok(rolls.some((r) => first(false, r).order.type === 'spawn'), 'with no throne in sight, Life often spawns its people first');
+  for (const { order, gap } of rolls.map((r) => first(true, r))) assert.ok(order.type === 'settle' && gap <= 1, 'a known throne draws a town beside it');
 });
