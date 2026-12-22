@@ -72,6 +72,7 @@ test('a power nobody courts turns wrathful, and a court calms it', () => {
   const g = setup('wrath');
   const [titan] = titanBeside(g, 0);
   titan.feature.courted = g.round - 3;
+  titan.feature.goal = { kind: 'rise', until: 99 }; // or it might offer a god a child, which calms it
   assert.match(resolve(g), /Old Titan has gone 3 rounds uncourted and turns wrathful/);
   assert.ok(G.isBeast(titan), 'a wrathful power can be fought like a beast');
   G.addOrder(g, 0, 'court', titan.i);

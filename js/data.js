@@ -384,7 +384,7 @@ export const ALIGNMENTS = ['Lawful Good', 'Neutral Good', 'Chaotic Good', 'Lawfu
 
 // Okabe-Ito palette: stays distinct for colour-blind players. Each god also gets a letter on the map.
 export const GOD_COLORS = ['#E69F00', '#56B4E9', '#CC79A7', '#F0E442', '#D55E00', '#FFFFFF', '#009E73', '#BBCC33', '#B79FDD', '#A6761D',
-  '#FFB3A1', '#7FE0D0', '#8C9EFF', '#D9C7A3', '#7AE64A', '#E8508F', '#3FD0E0', '#B84DFF']; // the last 8 only ever go to godly children and demigods
+  '#FFB3A1', '#7FE0D0', '#8C9EFF', '#D9C7A3', '#7AE64A', '#E8508F', '#3FD0E0', '#B84DFF']; // the last 8 only ever go to godly children, demigods and risen powers
 // The colour of each god's twin, in the same order: near its original's, but clearly another shade, and light enough for the dark letter on it.
 export const TWIN_COLORS = ['#FFD483', '#2F8FE8', '#FCAAF2', '#C4B400', '#FF8067', '#C9D3E6', '#25C986', '#809D00', '#997DA3', '#C99A6F',
   '#D67B74', '#6FAC9F', '#7080E8', '#FEF2C7', '#A6FFA0', '#FF9CB8', '#A8F2FF', '#D98CFF'];
@@ -709,16 +709,17 @@ export const DEEDS = {
   purge: { family: 'Faith', bad: true, name: 'Counter-Intel Purge', text: 'A hunt for spies turns on its own: −1 Devotion, but every cult in its towns is rooted out.', domains: ['Order', 'Darkness', 'Psychic'], traits: [] },
 };
 
-// The Mortals bot (a trial, off unless a game is started with it): one bot gives every state a goal of its own, and the state makes one free move
-// toward it at the end of each round. rethink: rounds a goal lasts. weigh: the most places a state considers for a goal, which caps the bot's cost.
-// reach: how far it trades. war: how far it marches. dare: how far a town's defense may top the state's strength before it leaves it alone. walls: it stops at this many.
-export const MORTALS = { rethink: 3, weigh: 12, reach: 6, war: 3, dare: 4, walls: 3 };
-// domains and traits (of the state's god) make a goal likelier.
-export const GOALS = {
-  expand: { name: 'Expand', text: 'It founds a hamlet on the best free land 2 hexes from its towns.', domains: ['Life', 'Nature', 'Travel', 'Moon'], traits: ['fertile', 'hardy', 'founders'] },
-  trade: { name: 'Trade', text: 'It trades with the nearest state of another god within 6 hexes: both gods gain 1 Divine Power, and neither people marches on the other for 2 rounds.', domains: ['Commerce', 'Peace', 'Travel'], traits: ['merchants', 'wayfarers', 'gentle'] },
-  build: { name: 'Build', text: 'It raises a building in its oldest town with room for one, or else a wall in its weakest town.', domains: ['Forge', 'Order', 'Earth', 'Knowledge'], traits: ['masons', 'loremasters', 'mountainfolk'] },
-  fight: { name: 'Fight', text: 'It marches on the weakest town within 3 hexes, stronger the more towns it has. It spares pact partners, and a Peace god\'s states never choose this.', domains: ['War', 'Chaos', 'Blood', 'Darkness'], traits: ['warlike', 'berserkers', 'raiders'] },
+// The Lesser powers bot: one bot plays every lesser power in turn, one free move each at the end of a round.
+// rethink: rounds a goal lasts. need: the might that lifts a power to the edge of godhood; it takes a throne a round later unless a god pulls it back under.
+// flock: towns within `near` hexes that make a round of worship worth 1 more. reach: how far it looks for a god to have a child with. child and risen: might from
+// a demigod born to it, and more when that demigod becomes a god. strike and bind: might a god's failed attack, or a court by its patron, takes from it. ward: the most it adds to its defense.
+// fear: how close to `need` a power may come before AI gods try to hold it down.
+export const POWER_WILL = { rethink: 3, need: 10, flock: 3, near: 3, reach: 6, child: 2, risen: 3, strike: 2, bind: 2, ward: 2, fear: 4 };
+// domains (that suit the kind of power) make a goal likelier.
+export const POWER_GOALS = {
+  rise: { name: 'Reach for godhood', did: 'gathered worshippers', wants: 'gather worshippers and rise to godhood', text: `It draws worshippers: 1 might, or 2 with ${POWER_WILL.flock} or more towns within ${POWER_WILL.near} hexes.`, domains: ['War', 'Draconic', 'Flame', 'Tempest', 'Chaos', 'Astral', 'Death'] },
+  child: { name: 'Seek a child', did: 'offered a god a child', wants: 'have a demigod child with a god', text: `It gives 1 favour to a god within ${POWER_WILL.reach} hexes that has no demigod by a lesser power, so that the two can raise one. Its wrath is set aside.`, domains: ['Life', 'Nature', 'Moon', 'Spirit', 'Trickery', 'Travel'] },
+  ward: { name: 'Ward itself', did: 'warded themselves', wants: 'guard itself against the gods', text: `After a god strikes it, it adds 1 to its defense, up to ${POWER_WILL.ward} more.`, domains: ['Earth', 'Forge', 'Frost', 'Grave', 'Arcana'] },
 };
 
 export const CULT_ROUNDS = 2; // a cult nobody answers rises after this many rounds

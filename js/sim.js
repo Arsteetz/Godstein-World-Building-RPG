@@ -6,8 +6,8 @@ import { ACTIONS, RACE_TRAITS, raceTrait } from './data.js';
 const ENDLESS_CAP = 60; // an endless test game that nobody wins is stopped here
 
 // Sets up an all-AI game up to round 1. The same seed always gives the same game, so a batch game can be replayed to watch it.
-export function setupGame({ gods, rounds, seed, mortals }) {
-  const g = G.newGame({ names: [], ais: gods, rounds, skipTimers: true, seed, mortals });
+export function setupGame({ gods, rounds, seed }) {
+  const g = G.newGame({ names: [], ais: gods, rounds, skipTimers: true, seed });
   g.watch = true;
   AI.setupAis(g);
   AI.skipAiDraft(g);
@@ -90,7 +90,7 @@ export const MORTAL = [
   ['Pantheons founded', / found a pantheon: /], ['Gods who joined a pantheon later', / joins? the .*\.$/], ['Gods cast out of a pantheon', /is cast out of/], ['Godly children born', /^A godly child is born to/], ['Godly children who became full gods', /^A child no longer/], ['Demigods raised by gods', /have a child: the demigod/], ['Demigods who fell', /fails its trial again and falls/], ['Demigods risen to godhood', /rises to godhood/],
   ['State quarrels over a god', /quarrel over the true will/], ['State quarrels healed', /are reconciled, and the state/], ['Schisms that made a twin god', /^Schism! .* another god/], ['Schisms under one god', /^Schism! .* under the same god/],
   ['Peoples that split in two', /are one people no longer/], ['Lineages that split off later', /^A new lineage parts from/], ['Towns that joined a partner\'s state', /two gods now share it/], ['Spawned peoples that built a town', /^The .* settle down and build/],
-  ['Mortals bot: states that spread', / spreads: settlers from /], ['Mortals bot: trades', / trades with .* each gain/], ['Mortals bot: builds', / builds: .* gains a /], ['Mortals bot: conquests', /^With no god's word, .* march for .* and take it/], ['Mortals bot: marches driven back', /^With no god's word, .* march for .* are driven back/],
+  ['Lesser powers: rounds of worship', / draws worshippers of its own /], ['Lesser powers: children offered to gods', / a child \(favour 1\)/], ['Lesser powers: powers that warded themselves', / wards itself against the gods/], ['Lesser powers: powers held back by their patron', / in its service \(might/], ['Lesser powers: powers weakened by a strike', / its might wanes /], ['Lesser powers: powers at the edge of godhood', / stands at the edge of godhood/], ['Lesser powers: powers risen to full godhood', / is a lesser power no longer/],
   ['Prayers answered', /answers its peoples' prayer/], ['Powers courted', /courts .* \(favour/], ['New patrons', /as its patron/], ['Powers wrathful', /turns wrathful/], ['Powers slain', /takes the Heart of/], ['Demigods', /ascends as a demigod|comes of age at/], ['Prayers ignored', /prayed for .* and heard nothing/],
 ];
 

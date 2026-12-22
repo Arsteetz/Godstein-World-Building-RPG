@@ -676,10 +676,23 @@ Neutral beings that every god can court. World generation places 1 for every 2 g
 | Demigod hero | Where a legend ascended, or the event struck | Each round fights the nearest evil, monster or would-be god within 4 hexes for the patron, like a hero |
 
 - **Demands:** each round a power asks for one thing, shown on its hover card: tribute (any court pays it), a temple within 3 hexes, an artifact held within 3 hexes, an attack on a named god (last round or this one), or peace (no attack on any god last round or this one). A court that meets the demand is worth 2 favour instead of 1. AI gods prefer powers whose demand they meet.
-- **Wrath:** a power nobody courts for 3 rounds turns wrathful. It counts as a beast, batters the weakest settlement within 2 hexes on a 4+, and in the late era may reach for an empty throne on a 6, becoming a would-be god. Any court calms it.
+- **Wrath:** a power nobody courts for 3 rounds turns wrathful. It counts as a beast and batters the weakest settlement within 2 hexes on a 4+. Any court calms it.
 - **Slaying:** any god may attack a lesser power (defense d6 + 4; gods attacking together add up, with no clash). Each slayer gains 4 Divine Power and the hardest striker takes its heart as a relic (a crown). Every other god with favour loses 1 Devotion, and powers of the same kind drop the slayers' favour to 0.
 - **Demigods:** the middle-era event A Demigod Is Born adds a demigod hero with no patron. A legend its god raised that lives out a full span of 3 rounds or more ascends as a demigod on a 12 on a d12 instead of dying, with its god as patron (favour 3). Unbidden legends don't ascend. Any god can also raise 2 demigods itself: one with its people, and one with a lesser power it has courted.
 - **Apotheosis victory:** be the patron of 3 lesser powers at once (demigods the god had itself don't count), or the patron of a demigod risen from one of your own legends. Claimed and won like the other early wins. In AI test games it ends about 1 game in 12 at 10 rounds and 1 in 5 at 20.
+
+**Lesser powers bot (built):** in every game, one AI plays every lesser power except demigods, one free move each at the end of a round. A power keeps a goal for 3 rounds, picked by what is possible and what suits its kind:
+
+| Goal | Move |
+| --- | --- |
+| Reach for godhood | +1 might, or +2 with 3 or more towns within 3 hexes |
+| Seek a child | Gives 1 favour to the nearest god within 6 hexes that has no demigod by a lesser power, so that the two can raise one; sets its wrath aside |
+| Ward itself | After a god strikes it, +1 defense, up to +2 |
+
+- **Children:** a power gains 2 might when its demigod is born and 3 more when that demigod becomes a god.
+- **Rising:** at 10 might a power stands at the edge of godhood. If it still has 10 a round later, it takes an empty throne (one of its own domains if it can) and becomes a full AI god with no pacts and no patron. It waits if no throne is free or the game already has 18 gods.
+- **Holding it down:** an attack that fails to slay it costs it 2 might, and a court by its patron costs it 2. AI gods do so from 6 might, and before anything else once a power stands at the edge. They also keep courting a power that favours them and has no patron, to bind it to their service. Until it stands at the edge they spare a power they could still have a child with, and one that serves a pantheon fellow.
+- **Test runs:** a power became a god in 2 of 40 games with 4 gods over 10 rounds, and in 7 of 20 endless games with 6 gods. Children between gods and powers more than doubled.
 
 ## 8. Solo play and AI gods
 

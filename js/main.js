@@ -3,7 +3,7 @@ import * as G from './game.js';
 import * as AI from './ai.js';
 import { PANTHEON, RELIC_TYPES, VICTORIES, PRAYER, PRAYERS, BUILDINGS, DEVOTION, AMBITIONS, AMBITION_POWER, ALIGNMENTS, ACTIONS, BIOMES, RELIEF, UNCLAIMED_EFFECTS, LEGEND_KINDS, DOMAIN_INFO, DOMAIN_POWERS, PEOPLE_TRAITS, PEOPLE_TRAIT_COUNT,
   ARTIFACT_EFFECTS, RACES, choicesFor, RACE_TRAITS, ALL_TRAITS, SCHISM, LINEAGE, LINEAGE_TRAITS, raceTrait, NATURAL_DOMAINS } from './data.js';
-import { renderMap, describeHex, hexFacts, MAP_KEY } from './map.js';
+import { renderMap, describeHex, hexFacts, MAP_KEY, willText } from './map.js';
 import { hexLabel, generateWorld } from './world.js';
 import { toMarkdown, download } from './export.js';
 import { godTree, godTreeText, peopleTree } from './tree.js';
@@ -163,7 +163,6 @@ function renderLobby() {
         <label>Games <input name="games" type="number" min="1" max="500" value="20" required></label>
         <label>Rounds (0 = endless) <input name="rounds" type="number" min="0" max="60" value="0" required></label></div>
         <label>Seed (optional: the same seed replays the same games) <input name="seed" maxlength="40" autocomplete="off"></label>
-        <label class="check"><input type="checkbox" name="mortals"> Mortals bot (trial): every state picks a goal of its own (expand, trade, build or fight) and makes one free move a round</label>
         <button class="primary">Run the games</button>`
       : solo ? `<div class="row"><label>Your name <input name="p0" required maxlength="24" value="${esc(app.dataset.p0 || '')}" autocomplete="off"></label>
         <label>AI gods <select id="ais">${[2, 3, 4, 5, 6, 7, 8, 9].map((k) => `<option ${k === ais ? 'selected' : ''}>${k}</option>`).join('')}</select></label></div>
@@ -179,7 +178,6 @@ function renderLobby() {
       </div>
       ${solo ? '' : '<label class="check"><input type="checkbox" name="skip"> Skip timers (for quick testing)</label>'}
       ${solo ? '' : '<p class="hint">Hot-seat: pass one device around the table. Each player\'s cards and orders stay hidden behind a "pass the device" screen.</p>'}
-      <label class="check"><input type="checkbox" name="mortals"> Mortals bot (trial): every state picks a goal of its own (expand, trade, build or fight) and makes one free move a round</label>
       <button class="primary">Start the domain draft</button>`}
     </form>
     ${aiOnly ? `<form id="worldform">
@@ -225,9 +223,9 @@ function renderLobby() {
   document.getElementById('lobby').onsubmit = (e) => {
     e.preventDefault();
     const f = new FormData(e.target);
-    if (aiOnly) return runSims({ gods: +f.get('gods'), games: +f.get('games'), rounds: +f.get('rounds'), mortals: !!f.get('mortals'), seed: f.get('seed').trim() || randomSeed() });
+    if (aiOnly) return runSims({ gods: +f.get('gods'), games: +f.get('games'), rounds: +f.get('rounds'), seed: f.get('seed').trim() || randomSeed() });
     const names = [...Array(solo ? 1 : n)].map((_, k) => f.get(`p${k}`).trim());
-    g = G.newGame({ names, ais: solo ? ais : 0, rounds: +f.get('rounds'), diplomacyMin: +f.get('dip') || 5, planningMin: +f.get('plan') || 3, skipTimers: solo || !!f.get('skip'), mortals: !!f.get('mortals'), seed: randomSeed() });
+    g = G.newGame({ names, ais: solo ? ais : 0, rounds: +f.get('rounds'), diplomacyMin: +f.get('dip') || 5, planningMin: +f.get('plan') || 3, skipTimers: solo || !!f.get('skip'), seed: randomSeed() });
     if (solo) AI.setupAis(g);
     ui.curtain = true; ui.msg = '';
     render();
@@ -706,10 +704,10 @@ function phasePanel() {
 function pantheons(folded) {
   const all = G.standing(g);
   const heroes = G.powers(g, 'demigod').filter((c) => c.feature.quest);
-  const seekers = g.players.filter((p) => p.child);
-  if (!all.length && !heroes.length && !seekers.length) return '';
+  const seekers = g.players.filter((p) => p.child), wills = G.willful(g);
+  if (!all.length && !heroes.length && !seekers.length && !wills.length) return '';
   const member = (m) => { const p = g.players[m]; return `<li>${chip(p)} ${god(m)}${p.parents ? ` <span class="hint">${p.demigod ? 'risen demigod, born of' : p.child ? 'godly child of' : 'grown child of'} ${[...p.parents.map(god), ...(p.mate ? [esc(p.mate)] : [])].join(' and ')}</span>` : ''}</li>`; };
-  const body = `${all.length ? '<h3>Pantheons</h3>' : ''}${all.map((x) => `<h4>${esc(x.name)} <span class="hint">since round ${x.founded}</span></h4><ul class="pacts">${x.members.map(member).join('')}</ul>`).join('')}${heroes.length + seekers.length ? `<h3>Roads to godhood</h3><ul class="pacts">${seekers.map((p) => `<li>${chip(p)} <strong>${god(p.id)}</strong>, a godly child, seeks a hidden throne.</li>`).join('')}${heroes.map((c) => `<li><strong>${esc(c.feature.name)}</strong>, demigod of ${god(c.feature.patron)}, at ${hexLabel(g.world, c.i)}. ${esc(G.questText(g, c))}</li>`).join('')}</ul>` : ''}`;
+  const body = `${all.length ? '<h3>Pantheons</h3>' : ''}${all.map((x) => `<h4>${esc(x.name)} <span class="hint">since round ${x.founded}</span></h4><ul class="pacts">${x.members.map(member).join('')}</ul>`).join('')}${heroes.length + seekers.length + wills.length ? `<h3>Roads to godhood</h3><ul class="pacts">${seekers.map((p) => `<li>${chip(p)} <strong>${god(p.id)}</strong>, a godly child, seeks a hidden throne.</li>`).join('')}${heroes.map((c) => `<li><strong>${esc(c.feature.name)}</strong>, demigod of ${god(c.feature.patron)}, at ${hexLabel(g.world, c.i)}. ${esc(G.questText(g, c))}</li>`).join('')}${wills.map((c) => `<li><strong>${esc(c.feature.name)}</strong>, a lesser power, at ${hexLabel(g.world, c.i)}. ${willText(c.feature)}</li>`).join('')}</ul>` : ''}`;
   return folded ? `<details class="card tight" id="pantheons"><summary>Pantheons and roads to godhood</summary>${body}</details>` : `<section class="card tight" id="pantheons">${body}</section>`;
 }
 

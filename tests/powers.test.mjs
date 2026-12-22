@@ -12,6 +12,7 @@ function setup(seed = 'powers', domains) {
   G.resolveSwap(g);
   G.finishDraft(g);
   G.chooseMap(g, g.mapSeeds[0]);
+  for (const c of G.powers(g)) c.feature = null; // they act on their own, which would stir the dice
   g.phase = 'planning';
   return g;
 }
@@ -64,7 +65,7 @@ test('two gods picking the same pool domain both miss it, and half the empty thr
 });
 
 test('a throne taken by a god that already holds 3 domains gives 1 Divine Power and hides elsewhere', () => {
-  const g = setup('overflow');
+  const g = setup('overflow-2');
   g.players[0].domains = ['Peace', 'Order', 'Life'];
   const [home] = flat(g);
   town(g, 0, home);
@@ -196,6 +197,7 @@ test('an endless age runs past 10 rounds and ends by target, dominance or by han
   G.finishKeep(g); G.resolveSwap(g); G.finishDraft(g);
   assert.equal(g.rounds, 0, 'Time unclaimed does not roll a length for an endless age');
   G.chooseMap(g, g.mapSeeds[0]);
+  for (const c of G.powers(g)) c.feature = null; // in 12 idle rounds one would become a god
   while (g.round < 12 && g.stage === 'play') G.nextPhase(g);
   assert.equal(g.stage, 'play');
   assert.equal(G.era(g), 'late');
