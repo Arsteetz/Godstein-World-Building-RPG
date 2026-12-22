@@ -591,6 +591,7 @@ export const ACTIONS = {
 };
 
 export const MAX_DOMAINS = 3; // a god holds 2, and may claim one empty throne
+export const HIDDEN_THRONES = 0.5; // share of the empty thrones hidden on the map at the start; the rest wait for rites, would-be gods, children and demigods
 export const LEGEND_ROUNDS = 3;
 
 export const LEGEND_KINDS = ['hero', 'builder', 'prophet', 'archmage', 'tyrant', 'sage', 'merchant', 'explorer'];

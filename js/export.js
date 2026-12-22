@@ -41,7 +41,7 @@ export function toMarkdown(g) {
   }
   if (g.unclaimed.length) {
     L.push('### Unclaimed domains (empty thrones)', '');
-    for (const d of g.unclaimed) L.push(`- **${d}**${UNCLAIMED_EFFECTS[d] ? `: ${UNCLAIMED_EFFECTS[d]}` : ''}${g.lost?.includes(d) ? ' Lost to the world when two gods reached for it.' : ''}`);
+    for (const d of g.unclaimed) L.push(`- **${d}**${UNCLAIMED_EFFECTS[d] ? `: ${UNCLAIMED_EFFECTS[d]}` : ''}`);
     L.push('');
   }
 

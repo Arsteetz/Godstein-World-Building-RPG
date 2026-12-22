@@ -428,7 +428,7 @@ function renderSwap() {
   app.innerHTML = `<section class="card narrow wide">
     <h1 class="screen">${esc(p.name)}: swap a domain?</h1>
     <p>You hold <strong>${p.domains.map(esc).join(' and ')}</strong>. These cards were discarded by the gods. Take one in place of one of yours, or keep what you have.</p>
-    <p class="hint"><strong>Beware:</strong> picks are secret. If another god reaches for the same card, you both lose it <em>to the world</em>: it is hidden somewhere on the map as an empty throne, and you keep your own domains.</p>
+    <p class="hint"><strong>Beware:</strong> picks are secret. If another god reaches for the same card, neither of you gets it: it becomes an empty throne, and you keep your own domains.</p>
     <form id="swap">
       <fieldset><legend>Take from the pool</legend>
         <div class="cards">${['', ...pool].map((d) => d ? domainCard(d, `<input type="radio" name="take" value="${esc(d)}">`)
@@ -511,8 +511,8 @@ function renderMaps() {
     <h1 class="screen">The pantheon is formed</h1>
     <p>${g.players.map((p) => `${chip(p)} <strong>${esc(p.godName)}</strong> (${esc(p.name)})`).join(' · ')}</p>
     <h3>Unclaimed domains shape the world</h3>
-    <ul class="unclaimed">${g.unclaimed.map((d) => `<li><strong>${esc(d)}</strong>: ${esc(UNCLAIMED_EFFECTS[d] || '')}${g.lost.includes(d) ? ' <em>Lost to the world: its throne is hidden on the map.</em>' : ''}</li>`).join('')}</ul>
-    <p class="hint">Every unclaimed domain is an empty throne. A god can claim one (up to 3 domains) by finding a hidden throne and settling beside it, by slaying a would-be god that reaches for one, or by an Ascension rite in a settlement holding an artifact or a living legend.</p>
+    <ul class="unclaimed">${g.unclaimed.map((d) => `<li><strong>${esc(d)}</strong>: ${esc(UNCLAIMED_EFFECTS[d] || '')}</li>`).join('')}</ul>
+    <p class="hint">Every unclaimed domain is an empty throne, and about half of them are hidden on the map. A god can claim one (up to 3 domains) by finding a hidden throne and settling beside it, by slaying a would-be god that reaches for one, or by an Ascension rite in a settlement holding an artifact or a living legend.</p>
     ${g.unclaimed.includes('Time') && g.rounds ? `<p><strong>Time is unclaimed:</strong> this Age of Gods lasts ${g.rounds} rounds.</p>` : ''}
     <h3>Choose a world</h3>
     <p>${picker?.ai ? `${esc(picker.godName)} holds Nature and has chosen a world. <button class="primary" id="aipick">See the chosen world</button>`
