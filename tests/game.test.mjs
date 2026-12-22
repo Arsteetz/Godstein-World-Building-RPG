@@ -42,7 +42,7 @@ test('a full game runs from draft to export', () => {
   assert.ok(g.winner);
   assert.ok(g.states.length >= 1);
   const md = toMarkdown(g);
-  assert.match(md, /## Pantheon/);
+  assert.match(md, /## Gods/);
   assert.match(md, /## History/);
   assert.doesNotThrow(() => JSON.parse(JSON.stringify(g)));
 });

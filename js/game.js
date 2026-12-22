@@ -1,7 +1,7 @@
 // Game rules: setup, orders, simultaneous resolution, events and scoring. No DOM here.
 import { makeRng, hashString } from './rng.js';
 import { DOMAINS, NATURAL_DOMAINS, GOD_COLORS, BIOMES, RELIEF, ACTIONS, LEGEND_KINDS, EVENTS, EVENT_DECKS, DOMAIN_TITLES, MAX_DOMAINS, LEGEND_ROUNDS, ARTIFACT_EFFECTS, AMBITIONS, AMBITION_POWER, TAROT,
-  BUILDINGS, MAX_BUILDINGS, maxBuildings, CULT_ROUNDS, PEACEFUL, LEGEND_NAMES, DEVOTION, MORTAL_DEEDS, SETTLE_GAP, DEEDS, VICTORIES, PRAYER, PRAYERS, LESSER_POWERS, POWER_FAVOR, POWER_DEMANDS, RELIC_TYPES, CURSE_CHANCE, ANCIENT_ARTIFACTS, relicType, raceTrait } from './data.js';
+  BUILDINGS, MAX_BUILDINGS, maxBuildings, CULT_ROUNDS, PEACEFUL, LEGEND_NAMES, DEVOTION, MORTAL_DEEDS, SETTLE_GAP, DEEDS, VICTORIES, PRAYER, PRAYERS, LESSER_POWERS, POWER_FAVOR, POWER_DEMANDS, PANTHEON, PANTHEON_NAMES, AI_GOD_NAMES, PEOPLE_TRAITS, ALIGNMENTS, choicesFor, RELIC_TYPES, CURSE_CHANCE, ANCIENT_ARTIFACTS, relicType, raceTrait } from './data.js';
 import { generateWorld, neighbors, distance, isLand, hexLabel, habitability, travelCost, findRoutes, findProvinces } from './world.js';
 
 export const MAX_ACTIONS = 3;
@@ -16,17 +16,24 @@ export const ART_FULL = 2; // artifacts past this many are worth 1 Divine Power 
 export const POWER = { settlement: 1, state: 3, artifact: 2, landmark: 1, wonder: 2, legend: 3, deadLegend: 1, evil: 3, faithPer: 5 }; // a claimed domain scores nothing itself: only what its passive and action earn
 // Hegemony: a share of all settlements (more with few gods, and at least MIN), or of the land in your states.
 export const HEGEMONY = { settlements: 0.3, perGod: 1.5, min: 6, land: 0.25 };
-export const hegemonyShare = (g) => Math.max(HEGEMONY.settlements, HEGEMONY.perGod / g.players.length);
+export const hegemonyShare = (g) => Math.max(HEGEMONY.settlements, HEGEMONY.perGod / fullGods(g).length);
 export const CONCORD = { states: 2, quiet: 3 }; // plus pacts with half the other gods
 export const WONDERS_WIN = 4; // wonders held at once
 export const FAITH = { land: 0.15, temples: 3 }; // plus Devotion at Fervent
-export const concordPacts = (g) => Math.max(1, Math.ceil((g.players.length - 1) / 2));
+export const concordPacts = (g) => Math.max(1, Math.ceil((fullGods(g).length - 1) / 2));
 const FOREST = ['forest', 'taiga', 'jungle', 'swamp'];
 const WOODS = ['forest', 'taiga', 'jungle']; // what burns
 const COLD = ['tundra', 'taiga'];
 const SHIELDED = ['corrupt', 'bargain', 'steal', 'madden', 'dream']; // Mind-shielded peoples turn these aside
 
+// Divine children don't count as gods for win conditions until they hold a throne.
+export const fullGods = (g) => g.players.filter((p) => !p.child);
+
 const rngOf = (g) => makeRng(g.rng); // callers write back g.rng = rng.state() so saves resume the same dice
+
+const newPlayer = (id, name, ai) => ({ id, name, color: GOD_COLORS[id], letter: (name.trim()[0] || String(id + 1)).toUpperCase(),
+  hand: [], domains: [], godName: '', alignment: '', followers: '', people: { name: '', race: '' }, traits: [], artifact: '', artifactEffect: '',
+  lore: '', chosen: null, secrets: [], known: [], favor: 0, tally: {}, ambitions: {}, banked: 0, devotion: DEVOTION.start, swap: null, ai });
 
 // ais: number of AI gods added after the human players (solo mode, PD section 8).
 export function newGame({ names, ais = 0, rounds = 8, diplomacyMin = 5, planningMin = 3, skipTimers = false, seed }) {
@@ -34,10 +41,8 @@ export function newGame({ names, ais = 0, rounds = 8, diplomacyMin = 5, planning
   names = [...names, ...Array(ais).fill('AI')];
   const g = {
     version: 1, rng: hashString(seed || String(Date.now())), stage: 'draft', draftIndex: 0,
-    rounds, diplomacyMin, planningMin, skipTimers, solo: ais > 0, pacts: [], grudges: [], round: 0, phase: null, event: null, omen: null,
-    players: names.map((name, id) => ({ id, name, color: GOD_COLORS[id], letter: (name.trim()[0] || String(id + 1)).toUpperCase(),
-      hand: [], domains: [], godName: '', alignment: '', followers: '', people: { name: '', race: '' }, traits: [], artifact: '', artifactEffect: '',
-      lore: '', chosen: null, secrets: [], known: [], favor: 0, tally: {}, ambitions: {}, banked: 0, devotion: DEVOTION.start, swap: null, ai: id >= names.length - ais })),
+    rounds, diplomacyMin, planningMin, skipTimers, solo: ais > 0, pacts: [], pantheons: [], grudges: [], round: 0, phase: null, event: null, omen: null,
+    players: names.map((name, id) => newPlayer(id, name, id >= names.length - ais)),
     pool: [], lost: [], unclaimed: [], world: null, mapSeeds: [], orders: {}, planIndex: 0, clashes: [], log: [], artifacts: [], states: [], legends: [], evilsDefeated: [],
   };
   const rng = rngOf(g);
@@ -57,7 +62,7 @@ export function migrate(g) {
     // A save file is untrusted, and colours and letters go into HTML and SVG as they are: keep them to what newGame makes.
     p.color = GOD_COLORS[p.id]; p.letter = String(p.letter || p.id + 1).slice(0, 1);
   }
-  g.pool ||= []; g.lost ||= [];
+  g.pool ||= []; g.lost ||= []; g.pantheons ||= [];
   for (const a of g.artifacts || []) a.type ||= relicType(a.name);
   if (g.stage === 'draft' && g.players.every((p) => p.domains.length === 2 && p.godName)) g.stage = 'maps';
   return g;
@@ -147,6 +152,7 @@ const isDark = (g, pid) => DARK.some((d) => has(g, pid, d));
 export const isBeast = (c) => (c.feature?.type === 'evil' && c.feature.awake) || ['monster', 'pretender', 'rift'].includes(c.feature?.type) || (c.feature?.type === 'power' && !!c.feature.wrath);
 // Anything gods fight together rather than god by god: beasts, and any lesser power (a god may slay one it isn't courting).
 const fightable = (c) => isBeast(c) || c.feature?.type === 'power';
+const listed = (xs) => (xs.length < 2 ? xs.join('') : `${xs.slice(0, -1).join(', ')} and ${xs.at(-1)}`);
 const cap = (t) => t[0].toUpperCase() + t.slice(1);
 
 function log(g, text, kind = 'note') {
@@ -181,7 +187,8 @@ const patronNear = (g, pid, kind, hex, r = Infinity) => pid !== null && pid !== 
 const pinned = (g, hex) => powers(g, 'colossus').some((c) => c.feature.patron !== null && !c.feature.wrath && distance(g.world, c.i, hex) <= 3);
 // Open roads, trails and sea lanes that end at a settlement.
 export const routesAt = (w, hex) => (w.routes || []).filter((r) => !r.cut && (r.a === hex || r.b === hex)).length;
-const pactCount = (g, pid) => (g.pacts || []).filter((x) => x.a === pid || x.b === pid).length;
+// Pacts with full gods: a divine child's word brings no trade and no Concord.
+const pactCount = (g, pid) => (g.pacts || []).filter((x) => (x.a === pid && !g.players[x.b].child) || (x.b === pid && !g.players[x.a].child)).length;
 
 // Domains a god may claim by the Ascension rite: unclaimed ones whose throne isn't on the map (hidden thrones and would-be gods hold the rest).
 export const riteDomains = (g) => g.unclaimed.filter((d) => !g.world?.cells.some((c) => c.feature?.domain === d));
@@ -206,13 +213,15 @@ export function actionCost(g, pid, type, hex) {
   if (type === 'artifact') cost = Math.max(1, artifactCost(g, pid, hex));
   if ((type === 'attack' || type === 'warhost') && unclaimed(g, 'War')) cost++;
   if (type === 'legend' || type === 'dragonfire') cost = type === 'dragonfire' && trait(g, pid, 'dragonblooded') ? 1 : 2;
-  if (type === 'ascend') cost = 3;
+  if (type === 'ascend') cost = baseActions(g, pid);
+  if (type === 'beget') cost = 2;
   return cost;
 }
 
 // Actions this god may spend this round: 3, plus an Hourglass, plus actions a Time god saved.
 export const maxHexes = (g, pid) => MAX_HEXES + (has(g, pid, 'Travel') ? 1 : 0) + (hasArt(g, pid, 'compass') ? 1 : 0) + (patronNear(g, pid, 'isle') ? 1 : 0);
-export const maxActions = (g, pid) => MAX_ACTIONS + (hasArt(g, pid, 'hourglass') ? 1 : 0) + (has(g, pid, 'Time') ? g.players[pid].banked || 0 : 0) - (g.godswalk === g.round ? 1 : 0);
+const baseActions = (g, pid) => (g.players[pid].child ? PANTHEON.actions : MAX_ACTIONS);
+export const maxActions = (g, pid) => baseActions(g, pid) + (hasArt(g, pid, 'hourglass') ? 1 : 0) + (has(g, pid, 'Time') ? g.players[pid].banked || 0 : 0) - (g.godswalk === g.round ? 1 : 0);
 
 export function ordersFor(g, pid) {
   return g.orders[pid] || (g.orders[pid] = []);
@@ -259,6 +268,15 @@ export function checkOrder(g, pid, type, hex) {
       if (type === 'settle' && unclaimed(g, 'Travel') && ownCells(g, pid).length && !nearOwn(g, pid, hex, 4)) return 'Travel is unclaimed: settle within 4 hexes of your own settlements.';
       if (type === 'settle' && crowded(g, hex)) return `Too close: a god can't found a settlement within ${SETTLE_GAP} hex${SETTLE_GAP > 1 ? 'es' : ''} of another. Only peoples settling on their own may.`;
       break;
+    case 'cradle': {
+      const why = begetBlock(g, pid);
+      if (why) return why;
+      if (ordersFor(g, pid).some((o) => o.type === 'beget')) return 'You are already raising a divine child this round.';
+      if (!isLand(cell) || s || cell.feature || cell.relief === 'mountains') return 'Pick an empty land hex (not mountains).';
+      if (!nearOwn(g, pid, hex, 2)) return 'It must be within 2 hexes of one of your settlements.';
+      if (crowded(g, hex)) return 'Too close to another settlement.';
+      break;
+    }
     case 'far':
       if (!isLand(cell) || s) return 'Pick a land hex with no settlement.';
       if (isBeast(cell) || cell.feature?.type === 'power') return 'Something lairs here. Pick another hex.';
@@ -392,6 +410,7 @@ export function makePact(g, a, b) {
 export function breakPact(g, a, b) {
   g.pacts = g.pacts.filter((x) => !samePact(x, a, b));
   (g.betrayers ||= []).push(a);
+  if (allied(g, a, b)) leavePantheon(g, a);
   devote(g, a, -1);
   for (const c of wonders(g, 'Bridge of Judgment')) {
     const judge = wonderHolder(g, c);
@@ -401,9 +420,112 @@ export function breakPact(g, a, b) {
   }
 }
 
+// ---------- Pantheons and divine children ----------
+
+// { id, name, members: [god ids, the head first], founded, fallen }: a god is in one standing pantheon at a time.
+export const standing = (g) => (g.pantheons || []).filter((x) => x.fallen === null);
+export const pantheonOf = (g, pid) => standing(g).find((x) => x.members.includes(pid));
+export const allied = (g, a, b) => !!pantheonOf(g, a)?.members.includes(b);
+const childrenIn = (g, pan) => pan.members.filter((m) => g.players[m].parents);
+// Half the full gods at most, but always room for 3. Children take no room, even once grown.
+const pantheonCap = (g) => Math.max(PANTHEON.min, Math.ceil(g.players.filter((p) => !p.parents).length / 2));
+export const pantheonRoom = (g, pan) => pantheonCap(g) - (pan ? pan.members.length - childrenIn(g, pan).length : 0);
+export const unaligned = (g) => fullGods(g).filter((p) => !pantheonOf(g, p.id));
+
+// Founds a pantheon of these gods (pan null), or brings them into a standing one. Every member swears a pact with every other.
+// Returns an error message, or null when it is done.
+export function unite(g, ids, pan = null, name = '') {
+  if (!ids.length || ids.some((i) => !unaligned(g).some((p) => p.id === i))) return 'Pick full gods that are in no pantheon.';
+  if (!pan && ids.length < PANTHEON.min) return `A pantheon needs ${PANTHEON.min} or more gods.`;
+  if (ids.length > pantheonRoom(g, pan)) return `A pantheon holds at most ${pantheonCap(g)} gods in this game, children aside.`;
+  const given = String(name).trim().slice(0, 60);
+  const rng = rngOf(g);
+  const free = PANTHEON_NAMES.filter((n) => !g.pantheons.some((x) => x.name === n));
+  if (pan) pan.members.push(...ids);
+  else {
+    pan = { id: g.pantheons.length, name: given || (free.length ? rng.pick(free) : `the Pantheon of ${godName(g, ids[0])}`), members: [...ids], founded: g.round, fallen: null };
+    g.pantheons.push(pan);
+  }
+  g.rng = rng.state();
+  for (const a of ids) for (const b of pan.members) if (a !== b && !hasPact(g, a, b)) g.pacts.push({ a, b, round: g.round });
+  const who = ids.map((i) => godName(g, i));
+  log(g, pan.members.length === ids.length ? `${listed(who)} found a pantheon: ${pan.name}.` : `${listed(who)} ${who.length > 1 ? 'join' : 'joins'} ${pan.name}.`, 'pantheon');
+  return null;
+}
+
+// A god that breaks its word to a fellow member is cast out; with fewer than 3 gods left, the pantheon falls.
+function leavePantheon(g, pid) {
+  const pan = pantheonOf(g, pid);
+  pan.members = pan.members.filter((m) => m !== pid);
+  log(g, `${godName(g, pid)} is cast out of ${pan.name}.`, 'pantheon');
+  if (pan.members.length < PANTHEON.min) { pan.fallen = g.round; log(g, `Too few gods are left, and ${pan.name} falls apart.`, 'pantheon'); }
+}
+
+// Why this god can't raise a divine child now, or null.
+export function begetBlock(g, pid) {
+  const pan = pantheonOf(g, pid);
+  if (!pan) return 'Only a god in a pantheon can raise a divine child.';
+  if (g.players[pid].child) return 'A divine child must hold a throne before it raises children of its own.';
+  if (g.players.some((p) => p.parents?.[0] === pid)) return 'You have already raised a divine child.';
+  if (childrenIn(g, pan).length >= PANTHEON.children || g.players.length >= GOD_COLORS.length) return 'Your pantheon has no room for another child.';
+  if (!mates(g, pid).length) return 'You need another full god in your pantheon, or a lesser power you are patron of.';
+  return null;
+}
+
+// Who this god can have a child with: [order detail, name].
+export const mates = (g, pid) => [
+  ...(pantheonOf(g, pid)?.members || []).filter((m) => m !== pid && !g.players[m].child).map((m) => [`god:${m}`, godName(g, m)]),
+  ...powers(g).filter((c) => c.feature.patron === pid && !c.feature.wrath).map((c) => [`power:${c.i}`, c.feature.name]),
+];
+
+// A divine child: a new AI god with one domain of its parents' and a first town. A demigod joins as the child itself.
+function bearChild(g, pid, detail, hex, out, rng) {
+  const options = mates(g, pid);
+  const [key, mateName] = options.find(([k]) => k === detail) || options[0];
+  const [kind, at] = key.split(':');
+  const power = kind === 'power' ? g.world.cells[+at] : null;
+  const hero = power?.feature.kind === 'demigod';
+  const parents = power ? [pid] : [pid, +at];
+  const domains = [...parents.flatMap((q) => g.players[q].domains), ...(power ? LESSER_POWERS[power.feature.kind].domains : [])].filter((d) => !unclaimed(g, d));
+  const d = rng.pick(domains);
+  const names = AI_GOD_NAMES.filter((n) => !g.players.some((p) => p.godName.startsWith(n)));
+  const fresh = names.filter((n) => !g.players.some((p) => p.letter === n[0]));
+  const first = hero ? cap(power.feature.name.replace(/^the /, '')) : rng.pick(fresh.length ? fresh : names);
+  const race = g.players[rng.pick(parents)].people?.race || '';
+  const traits = choicesFor(PEOPLE_TRAITS, [d]).filter((t) => PEOPLE_TRAITS[t].domain);
+  const cards = Object.keys(TAROT).filter((k) => TAROT[k].by !== d && !g.players.some((p) => p.tarot === k));
+  const child = Object.assign(newPlayer(g.players.length, first, true), { name: 'AI', firstName: first, godName: `${first} the ${DOMAIN_TITLES[d][0]}-Born`, domains: [d], alignment: rng.pick(ALIGNMENTS),
+    followers: race, people: { name: `${first}'s kin`, race }, traits: traits.length ? [rng.pick(traits)] : [], tarot: cards.length ? rng.pick(cards) : undefined,
+    child: true, parents, mate: power ? mateName : null, born: g.round, lore: `Child of ${godName(g, pid)} and ${mateName}.` });
+  g.players.push(child);
+  if (hero) power.feature = null;
+  const pan = pantheonOf(g, pid);
+  for (const m of pan.members) g.pacts.push({ a: m, b: child.id, round: g.round });
+  pan.members.push(child.id);
+  out(hero ? `${godName(g, pid)} raises the demigod ${mateName} among the gods: ${child.godName} joins ${pan.name}.`
+    : `A divine child is born to ${godName(g, pid)} and ${mateName}: ${child.godName} joins ${pan.name}.`, 'pantheon');
+  foundSettlement(g, child.id, hex, placeName(rng, g), 1, out, rng);
+}
+
+// Children old and strong enough take a free throne and become full gods.
+function childrenGrow(g, out, rng) {
+  if (!g.players.some((p) => p.child)) return;
+  const s = scores(g);
+  for (const p of g.players.filter((q) => q.child && g.round - q.born >= PANTHEON.age && s[q.id].power >= PANTHEON.power)) {
+    const opts = riteDomains(g);
+    if (opts.length) claimDomain(g, p.id, rng.pick(opts), out, 'as it comes into its power', rng);
+  }
+}
+
+// The share of all settlements a pantheon must hold to win together: more, the more of the gods it counts.
+export const dominionShare = (g, pan) => Math.min(PANTHEON.cap, Math.max(PANTHEON.settlements, pan.members.filter((m) => !g.players[m].child).length / fullGods(g).length + PANTHEON.share));
+// Whose claim it is: a god's, or a whole pantheon's.
+export const claimant = (g, c) => (c.pantheon === undefined ? godName(g, c.id) : cap(g.pantheons[c.pantheon].name));
+export const claimGods = (g, c) => (c.pantheon === undefined ? [c.id] : g.pantheons[c.pantheon].members);
+
 // ---------- Resolution ----------
 
-const ORDER_SEQUENCE = ['court', 'claim', 'ascend', 'spawn', 'settle', 'waystation', 'raise', 'fortify', 'inspire', 'cult', 'hall', 'ward', 'sanctuary', 'shape', 'upheaval', 'upthrust', 'glacier', 'ley',
+const ORDER_SEQUENCE = ['court', 'claim', 'ascend', 'spawn', 'settle', 'beget', 'waystation', 'raise', 'fortify', 'inspire', 'cult', 'hall', 'ward', 'sanctuary', 'shape', 'upheaval', 'upthrust', 'glacier', 'ley',
   'landmark', 'inter', 'artifact', 'market', 'bloodrite', 'state', 'law', 'legend', 'lore', 'dawn', 'bloom', 'convert', 'corrupt', 'bargain', 'steal', 'madden', 'dream', 'erode',
   'dragonfire', 'wildfire', 'storm', 'starfall', 'beasts', 'broker', 'attack', 'warhost', 'custom'];
 
@@ -422,7 +544,7 @@ export const resolveRound = playing((g) => {
 
   // Time gods save what they don't spend, and pay back what they borrowed.
   for (const p of g.players.filter((q) => has(g, q.id, 'Time'))) {
-    const base = MAX_ACTIONS + (hasArt(g, p.id, 'hourglass') ? 1 : 0);
+    const base = baseActions(g, p.id) + (hasArt(g, p.id, 'hourglass') ? 1 : 0);
     const used = ordersFor(g, p.id).reduce((s, o) => s + o.cost, 0);
     const was = p.banked || 0;
     p.banked = Math.max(0, Math.min(MAX_BANKED, was + base - used));
@@ -457,6 +579,7 @@ export const resolveRound = playing((g) => {
   }
   for (const [hex, list] of beasts) fightBeast(g, hex, list, out, rng);
   endOfRound(g, out, rng);
+  childrenGrow(g, out, rng);
   stakeClaims(g, out);
   mapRoutes(g, out);
   for (const p of g.players) p.prayer = prayerFor(g, p.id, rng);
@@ -477,7 +600,7 @@ function resolveOrder(g, o, out, rng) {
   const at = hexLabel(w, o.hex);
   const target = ACTIONS[o.type].target;
   if ((['fortify', 'artifact', 'state', 'ascend'].includes(o.type) || ['own', 'ownstate'].includes(target)) && (!s || s.god !== o.pid)) { out(`${name}'s ${ACTIONS[o.type].name.toLowerCase()} at ${at} has nothing to act on.`); return; }
-  if (['settle', 'spawn', 'raise', 'waystation'].includes(o.type) && (s || !isLand(cell) || isBeast(cell))) { out(`${name}'s ${ACTIONS[o.type].name.toLowerCase()} at ${at} fails: the hex is taken.`); return; }
+  if (['settle', 'spawn', 'raise', 'waystation', 'beget'].includes(o.type) && (s || !isLand(cell) || isBeast(cell))) { out(`${name}'s ${ACTIONS[o.type].name.toLowerCase()} at ${at} fails: the hex is taken.`); return; }
   if (o.type === 'settle' && crowded(g, o.hex)) { out(`${name}'s ${ACTIONS[o.type].name.toLowerCase()} at ${at} fails: another settlement rose too close.`); return; }
   if (['rival', 'godtown', 'relic', 'town'].includes(target) && (!s || s.god === o.pid || (target === 'godtown' && s.god === null))) { out(`${name}'s ${ACTIONS[o.type].name.toLowerCase()} at ${at} finds nothing to act on.`); return; }
   if (SHIELDED.includes(o.type) && trait(g, s.god, 'telepaths')) { out(`${name} reaches for ${s.name}, but its people are mind-shielded.`); return; }
@@ -493,6 +616,12 @@ function resolveOrder(g, o, out, rng) {
     case 'settle':
       foundSettlement(g, o.pid, o.hex, o.detail || placeName(rng, g), trait(g, o.pid, 'masons') ? 1 : 0, out, rng);
       break;
+    case 'beget': {
+      const why = begetBlock(g, o.pid) || (crowded(g, o.hex) ? 'another settlement rose too close.' : null);
+      if (why) { out(`${name}'s divine child at ${at} is not to be: ${why}`); break; }
+      bearChild(g, o.pid, o.detail, o.hex, out, rng);
+      break;
+    }
     case 'raise':
       out(`${name} raises the dead from the ruins at ${at}.`);
       foundSettlement(g, o.pid, o.hex, o.detail || `${placeName(rng, g)} of the Dead`, 1, out, rng);
@@ -855,7 +984,7 @@ export function tarot(g, pid) {
   if (!card) return null;
   const measure = TAROT_MEASURE[card.by] || AMBITION_MEASURE[card.by];
   const now = measure ? measure(g, pid) : scores(g)[pid][card.by];
-  const target = Math.min(longGame(g) && !card.fixed ? Math.ceil(card.target * 1.5) : card.target, card.by === 'Peace' ? g.players.length - 1 : Infinity);
+  const target = Math.min(longGame(g) && !card.fixed ? Math.ceil(card.target * 1.5) : card.target, card.by === 'Peace' ? fullGods(g).length - (g.players[pid].child ? 0 : 1) : Infinity);
   return { name: card.name, text: card.text, now, target, done: now >= target };
 }
 
@@ -928,7 +1057,11 @@ function claimDomain(g, pid, d, out, how, rng) {
   p.domains.push(d);
   g.unclaimed = g.unclaimed.filter((x) => x !== d);
   out(`${godName(g, pid)} claims the empty throne of ${d} ${how}! Its power is theirs, and its absence no longer shapes the world.`, 'throne');
-  if (p.ai) p.godName += ` and ${DOMAIN_TITLES[d][1]}`; // a third throne joins the title; the old title stays readable in the log
+  if (p.child) {
+    p.child = false;
+    p.godName = `${p.firstName} the ${DOMAIN_TITLES[p.domains[0]][0]}-${DOMAIN_TITLES[d][1]}`;
+    out(`A divine child no longer: ${p.godName} takes its place as a full god.`, 'pantheon');
+  } else if (p.ai) p.godName += ` and ${DOMAIN_TITLES[d][1]}`; // a third throne joins the title; the old title stays readable in the log
 }
 
 function newPeople(g, name, race, god, hex) {
@@ -994,6 +1127,7 @@ export function defense(g, hex, roll = false) {
   let d = BIOMES[c.biome].defense + RELIEF[c.relief].defense + (s?.fort || 0) + (c.river ? 1 : 0);
   const q = s?.god;
   if (q === null || q === undefined) return d;
+  if (pantheonOf(g, q) && w.cells.some((x) => x.settlement && x.settlement.god !== q && distance(w, x.i, hex) <= 2 && allied(g, q, x.settlement.god))) d++;
   if (has(g, q, 'Arcana') && c.ley) d++;
   if (c.river && patronNear(g, q, 'river', hex, 4)) d++;
   if (patronNear(g, q, 'dragon', hex, 3) && g.artifacts.some((a) => a.hex === hex && a.god === q)) d++;
@@ -2728,7 +2862,7 @@ function applyEvent(g, id, cell, out, rng) {
       break;
     }
     case 'queen': {
-      const broken = rng.shuffle(g.pacts || []).slice(0, 2);
+      const broken = rng.shuffle((g.pacts || []).filter((x) => !allied(g, x.a, x.b))).slice(0, 2);
       g.pacts = (g.pacts || []).filter((x) => !broken.includes(x));
       for (const x of broken) out(`The pact between ${godName(g, x.a)} and ${godName(g, x.b)} breaks.`);
       if (!broken.length) out('A queen is murdered, but there are no pacts left to sour.');
@@ -2887,12 +3021,13 @@ export function scores(g) {
       + (trait(g, pid, 'devout') ? Math.floor(settlements / 4) : 0) + ley;
     const faith = Math.floor(followers / (POWER.faithPer - (trait(g, pid, 'devoted') ? 1 : 0))) + mine.filter((c) => hasBuilding(c, 'temple')).length;
     const ambition = Object.values(p.ambitions || {}).reduce((s, n) => s + n, 0) * AMBITION_POWER;
-    const bonus = { trade: trade + markets + halls, domain, faith, favor: p.favor || 0, ambition };
+    const children = g.players.filter((q) => q.parents?.includes(pid)).reduce((t, q) => t + (q.child ? PANTHEON.child : PANTHEON.grown), 0);
+    const bonus = { trade: trade + markets + halls, domain, faith, favor: p.favor || 0, ambition, children };
     // shortcut: draft point values from PD section 2 and first-guess bonuses; balance after playtests.
     const artPower = has(g, pid, 'Draconic') ? artifacts * POWER.artifact : Math.min(artifacts, ART_FULL) * POWER.artifact + Math.max(0, artifacts - ART_FULL);
     const relics = liveArts(g, pid).reduce((t, a) => t + (a.cursed ? 2 : 1) * ((a.type === 'jewel' ? 1 : 0) + (a.type === 'regalia' && w.cells[a.hex].settlement.capital ? 1 : 0)), 0);
     const power = settlements * POWER.settlement + states.length * stateValue + artPower + relics + arts.filter((a) => a.effect === 'crown' && !a.dormant).length + marks
-      + held * POWER.wonder + gold + patronage + legendPower + blessed + navel + evils * POWER.evil + bonus.trade + bonus.domain + bonus.faith + bonus.favor + ambition;
+      + held * POWER.wonder + gold + patronage + legendPower + blessed + navel + evils * POWER.evil + bonus.trade + bonus.domain + bonus.faith + bonus.favor + ambition + children;
     return { id: pid, settlements, states: states.length, territory, share: territory / land, artifacts, landmarks, wonders: held, legends, evils, thrones, followers, ...bonus, power };
   });
 }
@@ -2989,10 +3124,13 @@ export function claimPaths(g, s = scores(g)) {
   const w = g.world;
   const towns = w.cells.filter((c) => c.settlement).length;
   const land = w.cells.filter(isLand).length;
-  return s.flatMap((x) => {
+  const dominion = standing(g).filter((pan) => g.round - pan.founded >= PANTHEON.stand && fullGods(g).some((p) => !pan.members.includes(p.id))
+    && pan.members.reduce((t, m) => t + s[m].settlements, 0) >= towns * dominionShare(g, pan)).map((pan) => ({ id: pan.members[0], path: 'dominion', pantheon: pan.id }));
+  return dominion.concat(s.filter((x) => !g.players[x.id].child).flatMap((x) => {
     const paths = [];
     if ((x.settlements >= HEGEMONY.min && x.settlements >= towns * hegemonyShare(g)) || x.share >= HEGEMONY.land) paths.push('hegemony');
     if (g.round >= CONCORD.quiet && x.states >= CONCORD.states && pactCount(g, x.id) >= concordPacts(g)
+      && fullGods(g).some((q) => hasPact(g, x.id, q.id) && !allied(g, x.id, q.id))
       && !(g.grudges || []).some((r) => r.on === x.id && r.by !== x.id && r.round > g.round - CONCORD.quiet)) paths.push('concord');
     if (x.followers >= land * FAITH.land && w.cells.filter((c) => c.settlement?.god === x.id && hasBuilding(c, 'temple')).length >= FAITH.temples && devotion(g, x.id) >= DEVOTION.fervent) paths.push('faith');
     if (x.wonders >= WONDERS_WIN) paths.push('wonders');
@@ -3000,30 +3138,36 @@ export function claimPaths(g, s = scores(g)) {
     if (patron.length >= POWER_FAVOR.apotheosis || patron.some((c) => c.feature.raised === x.id)) paths.push('apotheosis');
     if (!g.rounds && x.power >= ENDLESS_TARGET) paths.push('legend');
     return paths.map((path) => ({ id: x.id, path }));
-  });
+  }));
 }
 
 function stakeClaims(g, out) {
   const old = g.claims || [];
-  g.claims = claimPaths(g).map((c) => old.find((o) => o.id === c.id && o.path === c.path) || { ...c, round: g.round });
+  const same = (o, c) => o.path === c.path && (c.pantheon === undefined ? o.id === c.id : o.pantheon === c.pantheon);
+  g.claims = claimPaths(g).map((c) => old.find((o) => same(o, c)) || { ...c, round: g.round });
   for (const c of g.claims) {
     const v = VICTORIES[c.path];
-    if (c.round === g.round) out(`${godName(g, c.id)} claims ${v.name}: ${v.claim}. If it still holds at the end of next round, ${godName(g, c.id)} wins.`, 'claim');
-    else out(`${godName(g, c.id)} has held ${v.name} for a full round!`, 'claim');
+    if (c.round === g.round) out(`${claimant(g, c)} claims ${v.name}: ${v.claim}. If it still holds at the end of next round, ${claimant(g, c)} wins.`, 'claim');
+    else out(`${claimant(g, c)} has held ${v.name} for a full round!`, 'claim');
   }
-  for (const o of old.filter((o) => !g.claims.some((c) => c.id === o.id && c.path === o.path))) out(`${godName(g, o.id)}'s claim to ${VICTORIES[o.path].name} is broken.`, 'claim');
+  for (const o of old.filter((o) => !g.claims.some((c) => same(o, c)))) out(`${claimant(g, o)}'s claim to ${VICTORIES[o.path].name} is broken.`, 'claim');
 }
 
 export function checkVictory(g) {
   const s = scores(g);
   if (!g.ended) {
     const held = (g.claims || []).filter((c) => c.round < g.round).map((c) => ({ ...c, ...s[c.id] })).sort(rank)[0];
+    if (held?.path === 'dominion') {
+      const ids = g.pantheons[held.pantheon].members;
+      return { id: ids[0], ids: [...ids], path: held.path, text: `${claimant(g, held)} ${VICTORIES.dominion.win}: ${listed(ids.map((i) => godName(g, i)))}.` };
+    }
     if (held) return { id: held.id, path: held.path, text: `${godName(g, held.id)} ${VICTORIES[held.path].win}` };
   }
-  const [best, next] = s.slice().sort(rank);
+  const field = s.filter((x) => !g.players[x.id].child);
+  const [best, next] = field.slice().sort(rank);
   if (!g.ended && (!g.rounds || g.round < g.rounds)) return null;
   if (next && !rank(best, next)) {
-    const tied = s.filter((x) => !rank(best, x)).map((x) => godName(g, x.id));
+    const tied = field.filter((x) => !rank(best, x)).map((x) => godName(g, x.id));
     return { id: null, path: 'tie', text: `${tied.join(' and ')} end the Age of Gods tied on Divine Power (${best.power}), settlements, thrones and Ambitions: they share the age.` };
   }
   const by = next?.power === best.power ? `, tied on Divine Power but ahead on ${TIEBREAKS.find(([k]) => best[k] !== next[k])[1]}` : '';

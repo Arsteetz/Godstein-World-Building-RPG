@@ -87,9 +87,11 @@ export const MORTAL = [
   ['Deeds: pilgrimage', /^Pilgrims of/], ['Deeds: expedition', /^Explorers set out/], ['Deeds: festival', /holds a great festival/], ['Deeds: saint', /^A saint of/], ['Deeds: tithes', /pay tithes to/], ['Deeds: spoils', /bring home spoils/],
   ['Deeds: intermarriage', /people wed the people of/], ['Deeds: caravan', /^Caravans of/], ['Deeds: petition', /petitions to join/],
   ['Deeds: schism', /^A schism splits/], ['Deeds: feud', /^A feud breaks out/], ['Deeds: bandits', /^Bandits raid/], ['Deeds: rebellion', /^Rebellion!|^Unrest in/], ['Apostasy', /^Apostasy!/],
+  ['Pantheons founded', / found a pantheon: /], ['Gods who joined a pantheon later', / joins? the .*\.$/], ['Gods cast out of a pantheon', /is cast out of/], ['Divine children born', /^A divine child is born to|raises the demigod/], ['Children who became full gods', /^A divine child no longer/],
   ['Prayers answered', /answers its peoples' prayer/], ['Powers courted', /courts .* \(favour/], ['New patrons', /as its patron/], ['Powers wrathful', /turns wrathful/], ['Powers slain', /takes the Heart of/], ['Demigods', /ascends as a demigod|comes of age at/], ['Prayers ignored', /prayed for .* and heard nothing/],
 ];
 
+const won = (g, pid) => !!g.winner && (g.winner.ids || [g.winner.id]).includes(pid);
 const count = (obj, k, n = 1) => { obj[k] = (obj[k] || 0) + n; };
 const sorted = (obj) => Object.entries(obj).sort((a, b) => b[1] - a[1]);
 
@@ -108,7 +110,7 @@ export function summarize(runs) {
       const r = (s.races[race] ||= { trait: t ? RACE_TRAITS[t].name : '', played: 0, won: 0, power: 0, fired: 0, firedGames: 0 });
       r.played++;
       r.power += sc[p.id].power;
-      if (g.winner?.id === p.id) r.won++;
+      if (won(g, p.id)) r.won++;
       if (t && !seen.has(race)) { seen.add(race); r.fired += g.fired?.[t] || 0; if (g.fired?.[t]) r.firedGames++; }
     }
     count(s.paths, g.winner?.path || 'none');
@@ -116,7 +118,7 @@ export function summarize(runs) {
       s.domains[d] ||= { played: 0, won: 0, power: 0 };
       s.domains[d].played++;
       s.domains[d].power += sc[p.id].power;
-      if (g.winner?.id === p.id) s.domains[d].won++;
+      if (won(g, p.id)) s.domains[d].won++;
     }
     for (const [k, n] of Object.entries(orders)) count(s.actions, k, n);
     for (const l of g.legends) count(s.legends, l.kind);
@@ -138,7 +140,7 @@ export function summarize(runs) {
       for (const [label, re] of DUDS) if (re.test(t)) count(s.duds, label);
     }
     const w = g.winner && g.players[g.winner.id];
-    s.games_.push({ seed, rounds: g.round, ms, winner: stuck ? 'stopped' : w ? w.godName : 'nobody', domains: w ? w.domains : [], power: w ? sc[w.id].power : 0, path: g.winner?.path || '', stuck: stuck?.why || '' });
+    s.games_.push({ seed, rounds: g.round, ms, winner: stuck ? 'stopped' : g.winner?.ids ? g.pantheons.find((x) => x.members.includes(g.winner.id)).name : w ? w.godName : 'nobody', domains: w ? w.domains : [], power: w ? sc[w.id].power : 0, path: g.winner?.path || '', stuck: stuck?.why || '' });
   }
   return s;
 }

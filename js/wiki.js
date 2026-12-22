@@ -1,5 +1,5 @@
 // The in-game wiki: every rule a player can look up, built from the rules tables so it changes when they do.
-import { DOMAINS, DOMAIN_INFO, DOMAIN_POWERS, UNCLAIMED_EFFECTS, NATURAL_DOMAINS, PEOPLE_TRAITS, PEOPLE_TRAIT_COUNT, RACES, ARTIFACT_EFFECTS, ANCIENT_ARTIFACTS, VICTORIES, MORTAL_DEEDS, PRAYER, PRAYERS, LESSER_POWERS, POWER_FAVOR, POWER_DEMANDS, RELIC_TYPES, CURSE_TEXT, CURSE_CHANCE,
+import { DOMAINS, DOMAIN_INFO, DOMAIN_POWERS, UNCLAIMED_EFFECTS, NATURAL_DOMAINS, PEOPLE_TRAITS, PEOPLE_TRAIT_COUNT, RACES, ARTIFACT_EFFECTS, ANCIENT_ARTIFACTS, PANTHEON, VICTORIES, MORTAL_DEEDS, PRAYER, PRAYERS, LESSER_POWERS, POWER_FAVOR, POWER_DEMANDS, RELIC_TYPES, CURSE_TEXT, CURSE_CHANCE,
   ANCIENT_EVILS, AMBITIONS, AMBITION_POWER, TAROT, ACTIONS, MAX_DOMAINS, LEGEND_KINDS, LEGEND_ROUNDS, EVENTS, EVENT_DECKS, WONDERS, WONDER_TEXT, WONDER_LORE, BIOMES, RELIEF,
   BUILDINGS, MAX_BUILDINGS, CULT_ROUNDS, RACE_TRAITS, ALL_TRAITS, DEEDS, DEVOTION } from './data.js';
 import { MAX_ACTIONS, MAX_HEXES, YEARS_PER_ROUND, ENDLESS_TARGET, LEGEND_TEXT, POWER, ART_FULL, HOLY_REACH, CUTS } from './game.js';
@@ -38,7 +38,7 @@ export function wikiSections() {
     ] },
     { id: 'win', title: 'Win conditions', entries: [
       entry('Claims', p('Every early win works the same way. A god that meets its condition at the end of a round claims it, and every god is told. If the god still meets it at the end of the next round, it wins. That gives the table one round to stop it, and every AI god turns on a claimant.')),
-      ...['hegemony', 'concord', 'faith', 'wonders', 'apotheosis'].map((k) => entry(VICTORIES[k].name, p(`${VICTORIES[k].text} An early win, by Claim. Suits ${VICTORIES[k].suits}.`))),
+      ...['hegemony', 'concord', 'faith', 'wonders', 'apotheosis', 'dominion'].map((k) => entry(VICTORIES[k].name, p(`${VICTORIES[k].text} An early win, by Claim. Suits ${VICTORIES[k].suits}.`))),
       entry('Most Divine Power', p('When the last round ends, the god with the most Divine Power wins. A tie goes to the god with more settlements, then more thrones, then more Ambition steps; if all are equal, the gods share the age.')),
       entry('Endless age', p(`With no round limit, the age runs until a god wins early, claims ${ENDLESS_TARGET} Divine Power and still has it a round later, or the table ends it after any round (the most Divine Power wins).`)),
       entry('Long games', p('In games of 15 rounds or more, and in an endless age, every Ambition has a 4th and 5th step, at 1.5 and 2 times its 3rd.')),
@@ -52,6 +52,7 @@ export function wikiSections() {
         `${POWER.evil} for each ancient evil you helped defeat`,
         `1 for every ${POWER.faithPer} hexes where your peoples live, and 1 for each temple in your settlements`,
         `${AMBITION_POWER} for each Ambition step reached`,
+        `${PANTHEON.child} for each divine child you are a parent of, ${PANTHEON.grown} once it is a full god`,
         'Plus trade from pacts and markets, and the bonuses domains, traits and artifacts give',
       ].map((t) => `<li>${esc(t)}</li>`).join('')}</ul>`),
     ] },
@@ -90,6 +91,12 @@ export function wikiSections() {
       entry('Slaying a power', p(`Any god may attack a lesser power (defense d6 + ${POWER_FAVOR.defense}; gods attacking it together add up). Each slayer gains ${POWER_FAVOR.slay} Divine Power and the hardest striker takes its heart as a relic, but every other god with favour loses 1 Devotion, and powers of the same kind drop the slayers' favour to 0.`)),
       entry('Demigods', p(`The middle-era event A Demigod Is Born adds a demigod hero to the map. A legend that lives out a full span may also ascend as a demigod instead of dying (on a ${POWER_FAVOR.ascend} on a d12), with its god as patron. That counts toward the Apotheosis victory.`)),
       ...Object.values(LESSER_POWERS).map((k) => entry(k.name, p(`${k.boon} Found at: ${k.site.toLowerCase()}. Suits ${k.domains.join(', ')}.`))),
+    ] },
+    { id: 'pantheons', title: 'Pantheons and divine children', entries: [
+      entry('Pantheons', p(`When ${PANTHEON.min} or more gods agree in diplomacy, they can found a pantheon. Every member holds a pact with every other, and a town within 2 hexes of a fellow member's town gets +1 defense. A pantheon holds at most half the gods (but always ${PANTHEON.min}), not counting children. In solo games you call the gods you hold pacts with, or ask to join a pantheon one of them is in; each answers with the pact roll, +2 for the pact you share.`)),
+      entry('Betraying a pantheon', p(`A god that attacks a fellow member breaks the pact and is cast out. With fewer than ${PANTHEON.min} gods left, the pantheon falls apart.`)),
+      entry('Divine children', p(`${ACTIONS.beget.help} The child holds one domain of its parents' (or one its lesser power suits), swears pacts with the whole pantheon, and plays its own turns with ${PANTHEON.actions} actions a round. It can't win on its own while it is a child, but shares its pantheon's Dominion.`)),
+      entry('Becoming a full god', p(`A divine child becomes a full god, with ${MAX_ACTIONS} actions and every way to win, when it takes a throne: by any of the usual ways, or by itself once it is ${PANTHEON.age} rounds old and has ${PANTHEON.power} Divine Power.`)),
     ] },
     { id: 'legends', title: 'Legends', entries: [
       entry('Raising a legend', p(`${ACTIONS.legend.help} A legend lives ${LEGEND_ROUNDS} rounds.`)),

@@ -107,22 +107,50 @@ export function stance(g, a, b) {
 }
 
 // Reaction roll: 2d6 + stance (+3 friendly, -3 rival) + 1 for Order or Peace; 8 or more accepts.
-export function proposePact(g, from, to) {
+function react(g, from, to, extra = 0) {
   const rng = makeRng(g.rng);
   const st = stance(g, to, from);
-  const mod = (st === 'friendly' ? 3 : st === 'rival' ? -3 : 0) + (g.players[to].domains.some((d) => PACT_KEEPERS.includes(d)) ? 1 : 0);
+  const mod = extra + (st === 'friendly' ? 3 : st === 'rival' ? -3 : 0) + (g.players[to].domains.some((d) => PACT_KEEPERS.includes(d)) ? 1 : 0);
   const roll = rng.die(6) + rng.die(6);
   g.rng = rng.state();
+  return { accepted: roll + mod >= 8, roll, mod, stance: st };
+}
+export function proposePact(g, from, to) {
+  const r = react(g, from, to);
   (g.asked ||= []).push(to);
-  const accepted = roll + mod >= 8;
-  if (accepted) G.makePact(g, from, to);
-  return { accepted, roll, mod, stance: st };
+  if (r.accepted) G.makePact(g, from, to);
+  return r;
+}
+
+// The gods this god could call into its pantheon: full gods in no pantheon that already hold a pact with it.
+export const callable = (g, from) => G.unaligned(g).filter((p) => p.id !== from && G.hasPact(g, from, p.id));
+
+// Calls every pact partner in no pantheon to found one with this god, or to join the one it is in. A pact already sworn is worth +2.
+// Each god makes one call a round. Returns { ok, rolls: [{ to, accepted, roll, mod }] }.
+export function callPantheon(g, from, name = '', partners = callable(g, from)) {
+  (g.called ||= []).push(from);
+  const pan = G.pantheonOf(g, from);
+  const rolls = partners.map((p) => ({ to: p.id, ...react(g, from, p.id, 2) }));
+  // The warmest take the places there are.
+  const yes = rolls.filter((r) => r.accepted).sort((a, b) => b.roll + b.mod - a.roll - a.mod).slice(0, G.pantheonRoom(g, pan) - (pan ? 0 : 1)).map((r) => r.to);
+  return { ok: G.unite(g, pan ? yes : [from, ...yes], pan, name) === null, rolls };
+}
+
+// Asks a pantheon to take this god in: the member it knows best (a pact partner) answers for them all.
+export function askToJoin(g, from, pan) {
+  (g.called ||= []).push(from);
+  const rank = { friendly: 2, neutral: 1, rival: 0 };
+  const friend = pan.members.filter((m) => !g.players[m].child && G.hasPact(g, from, m)).sort((a, b) => rank[stance(g, b, from)] - rank[stance(g, a, from)])[0];
+  const r = { to: friend, ...react(g, from, friend, 2) };
+  return { ok: r.accepted && G.unite(g, [from], pan) === null, rolls: [r] };
 }
 
 function startDiplomacy(g) {
   g.asked = [];
   g.offers = [];
-  const ais = g.players.filter((p) => p.ai);
+  g.called = [];
+  g.invites = [];
+  const ais = G.fullGods(g).filter((p) => p.ai); // a divine child leaves talks to its elders
   const humans = g.players.filter((p) => !p.ai);
   for (const a of ais) {
     for (const h of humans) {
@@ -137,6 +165,20 @@ function startDiplomacy(g) {
     if (a.tarot === 'lovers' ? keen(a, b) : a.id < b.id && b.tarot !== 'lovers' && keen(a, b) && keen(b, a)) proposePact(g, a.id, b.id);
   }
   g.asked = [];
+  // One time in two, an AI god with pact partners calls a pantheon together, or calls them into the one it is in. A human gets an invitation instead.
+  for (const a of ais) {
+    const pan = G.pantheonOf(g, a.id);
+    const partners = callable(g, a.id);
+    if (!partners.length || G.pantheonRoom(g, pan) < 1) continue;
+    const rng = makeRng(g.rng);
+    const willing = rng.die(2) === 1;
+    g.rng = rng.state();
+    if (!willing) continue;
+    const kin = partners.filter((p) => p.ai);
+    if (kin.length >= (pan ? 1 : 2)) callPantheon(g, a.id, '', kin);
+    const now = G.pantheonOf(g, a.id);
+    if (now && G.pantheonRoom(g, now) > 0) for (const h of partners.filter((p) => !p.ai)) if (stance(g, a.id, h.id) !== 'rival' && !g.invites.some((v) => v.to === h.id && v.pantheon === now.id)) g.invites.push({ from: a.id, to: h.id, pantheon: now.id });
+  }
 }
 
 // ---------- Planning ----------
@@ -175,6 +217,9 @@ function context(g, pid, rng) {
   const keeper = p.domains.some((d) => PACT_KEEPERS.includes(d));
   const roll = rng.die(6);
   const breaksPacts = keeper ? g.unclaimed.includes('Order') && roll === 6 : (breaker <= 6 && roll >= breaker) || (g.unclaimed.includes('Order') && roll === 6);
+  // Betraying its own pantheon takes more: 1 time in 3 that it would break a pact, and never while they are about to win together.
+  const pan = G.pantheonOf(g, pid);
+  const breaksFaith = !!pan && breaksPacts && !g.claims?.some((c) => c.pantheon === pan.id) && rng.die(3) === 1;
   const ctx = {
     g, w, p, pid, rng, own, breaksPacts,
     dist: (i) => Math.min(...anchors.map((a) => distance(w, a, i))),
@@ -182,7 +227,7 @@ function context(g, pid, rng) {
   };
   // Settlements this god may attack: not its own, within reach, not guarded by a pact it keeps this round.
   ctx.targets = own.length ? w.cells.filter((c) => c.settlement && c.settlement.god !== pid && ctx.dist(c.i) <= 6 && G.defense(g, c.i) <= 4
-    && !(c.settlement.god !== null && G.hasPact(g, pid, c.settlement.god) && !breaksPacts)) : [];
+    && !(c.settlement.god !== null && G.hasPact(g, pid, c.settlement.god) && !(G.allied(g, pid, c.settlement.god) ? breaksFaith : breaksPacts))) : [];
   ctx.of = (gods) => ctx.targets.filter((c) => gods.includes(c.settlement.god));
   return ctx;
 }
@@ -228,6 +273,14 @@ const INTENTS = {
   fightEvil: (x) => attack(x, x.w.cells.filter((c) => G.isBeast(c) && c.feature.type !== 'monster' && x.dist(c.i) <= 5), (c) => -x.dist(c.i)),
   // A rival's Apotheosis claim breaks if a power it is patron of falls.
   breakApotheosis: (x) => attack(x, G.powers(x.g).filter((c) => x.g.claims?.some((k) => k.path === 'apotheosis' && k.id !== x.pid && c.feature.patron === k.id))),
+  // A child's first town: near its parent, on good ground with room to grow. It favours a lesser power as the other parent, a demigod most of all.
+  beget: (x) => {
+    const mates = G.mates(x.g, x.pid);
+    const powers = mates.filter(([k]) => k.startsWith('power:'));
+    const hero = powers.find(([k]) => x.w.cells[+k.split(':')[1]].feature.kind === 'demigod');
+    return { type: 'beget', cands: x.w.cells.filter((c) => isLand(c) && x.dist(c.i) <= 2), goal: (c) => neighbors(x.w, c.i).filter((n) => isLand(x.w.cells[n]) && !x.w.cells[n].settlement).length,
+      detail: () => (hero || (powers.length && x.rng.die(2) === 1 ? x.rng.pick(powers) : x.rng.pick(mates)))[0] };
+  },
   claimThrone: (x) => ({ type: 'claim', cands: x.w.cells.filter((c) => c.feature?.type === 'throne'), goal: () => 5 }),
   settleThrone: (x) => settleIntent(x, (c) => (neighbors(x.w, c.i).some((n) => isThrone(x, x.w.cells[n])) || isThrone(x, c) ? 8 : 0)),
   ascend: (x) => ({ type: 'ascend', cands: x.own, goal: () => 0, detail: () => pickRite(x) }),
@@ -240,7 +293,7 @@ const INTENTS = {
   },
   attackNearest: (x) => attack(x, x.targets),
   attackWeakest: (x) => attack(x, x.targets, (c) => -G.defense(x.g, c.i)),
-  attackLeader: (x) => attack(x, x.of([leader(x.g)])),
+  attackLeader: (x) => attack(x, x.of(x.g.claims?.length ? x.g.claims.flatMap((c) => G.claimGods(x.g, c)) : [leader(x.g)])),
   attackDark: (x) => attack(x, x.of(x.g.players.filter((q) => q.domains.some((d) => ['Darkness', 'Infernal', 'Death'].includes(d))).map((q) => q.id))),
   attackPeople: (x) => attack(x, x.targets.filter((c) => c.settlement.god !== null), (c) => (x.g.players.some((q) => q.chosen === c.settlement.people) ? 2 : 0)),
   attackSprawl: (x) => {
@@ -397,7 +450,7 @@ const POWER_GOAL = {
 
 function powerIntent(x, domain) {
   const type = DOMAIN_POWERS[domain].action;
-  const near = x.own.length ? x.w.cells.filter((c) => x.dist(c.i) <= 4) : [];
+  const near = x.own.length ? x.w.cells.filter((c) => x.dist(c.i) <= 4 && !(['rival', 'relic'].includes(ACTIONS[type].target) && c.settlement && G.allied(x.g, x.pid, c.settlement.god))) : [];
   return { type, cands: near, goal: (c) => POWER_GOAL[type](x, c), min: 1 };
 }
 
@@ -433,7 +486,7 @@ export function planTurn(g, pid) {
   const p = g.players[pid];
   const used = () => G.budget(g, pid).actions;
   const max = G.budget(g, pid).max;
-  const slots = [p.domains[0], p.domains[2] && g.round % 2 ? p.domains[2] : p.domains[0], p.domains[1], p.domains[0], p.domains[1]];
+  const slots = [p.domains[0], p.domains[2] && g.round % 2 ? p.domains[2] : p.domains[0], p.domains[1] || p.domains[0], p.domains[0], p.domains[1]];
   // A Time god saves an action in the early and middle eras, then spends its savings.
   const spend = p.domains[0] === 'Time' && G.era(g) !== 'late' ? max - 1 : max;
   const room = p.domains.length < MAX_DOMAINS;
@@ -446,6 +499,7 @@ export function planTurn(g, pid) {
   if (room) tryIntent(x, 'claimThrone') || tryIntent(x, 'settleThrone');
   const threat = x.w.cells.filter((c) => G.isBeast(c) && c.feature.type !== 'monster' && x.dist(c.i) <= 4);
   if (threat.length) { tryIntent(x, 'fightEvil'); if (threat.some((c) => x.dist(c.i) <= 2) || ['Light', 'Twilight'].some((d) => p.domains.includes(d))) tryIntent(x, 'fightEvil'); }
+  if (g.round >= 3 && !G.begetBlock(g, pid) && rng.die(3) === 1) tryIntent(x, 'beget');
   // A lair next to its towns is cleared with two attacks, not walls that it knocks down again.
   if (tryIntent(x, 'clearLair')) tryIntent(x, 'clearLair');
   // Mortal agency: answer a cult in its own lands, now and then call a cult that worships it, bless a building or raise a legend.
@@ -466,7 +520,7 @@ export function planTurn(g, pid) {
   if (G.trait(g, pid, 'dragonblooded') && rng.die(2) === 1) tryIntent(x, 'power', 'Draconic');
   const lead = leader(g);
   if (tryIntent(x, 'breakApotheosis')) tryIntent(x, 'breakApotheosis');
-  if (lead !== null && lead !== pid && tryIntent(x, 'attackLeader') && g.claims?.length) tryIntent(x, 'attackLeader');
+  if (lead !== null && (lead !== pid || g.claims?.length) && tryIntent(x, 'attackLeader') && g.claims?.length) tryIntent(x, 'attackLeader');
   while (used() < spend) {
     const d = slots[used()] || p.domains[0];
     if (![...plan(x, d), ...FALLBACK].some((name) => tryIntent(x, name, d))) break;
