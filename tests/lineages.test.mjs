@@ -42,6 +42,7 @@ test('a first split makes two lineages, and the player decides the cause, name, 
   G.resolveRound(g);
   const twin = g.players.at(-1), kin = g.world.peoples.find((p) => p.id === twin.chosen);
   assert.equal(folk.name, 'Thunderborn');
+  assert.deepEqual(g.splits[0].domains, ['Tempest', 'War'], 'a split remembers the domains of the god it happened under');
   assert.deepEqual([folk.lineage.of, folk.lineage.trait, folk.lineage.belief], ['Elves', trait, 'The storm is a promise.']);
   assert.equal(kin.name, 'Cloud Elves');
   assert.equal(kin.race, 'Elves', 'a lineage keeps its race');

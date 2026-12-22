@@ -100,7 +100,7 @@ const sorted = (obj) => Object.entries(obj).sort((a, b) => b[1] - a[1]);
 
 // Totals across games: who wins, what gets used, and what fizzles.
 export function summarize(runs) {
-  const s = { games: runs.length, rounds: 0, paths: {}, domains: {}, actions: {}, events: {}, legends: {}, legendDeeds: {}, artifacts: {}, mortal: {}, races: {}, ms: 0,
+  const s = { games: runs.length, rounds: 0, paths: {}, domains: {}, actions: {}, events: {}, legends: {}, legendDeeds: {}, artifacts: {}, mortal: {}, races: {}, lineages: { total: 0, games: 0, godless: 0, causes: {}, domains: {} }, ms: 0,
     wonders: 0, evilsWoken: 0, evilsSealed: 0, thrones: {}, pretenders: { rose: 0, slain: 0, ascended: 0 }, duds: {}, games_: [], stuck: [] };
   for (const { g, orders, seed, ms = 0, stuck } of runs) {
     if (stuck) s.stuck.push({ seed, ...stuck });
@@ -122,6 +122,14 @@ export function summarize(runs) {
       s.domains[d].played++;
       s.domains[d].power += sc[p.id].power;
       if (won(g, p.id)) s.domains[d].won++;
+    }
+    if (g.splits?.length) s.lineages.games++;
+    for (const x of g.splits || []) {
+      const n = x.stay ? 2 : 1; // a race's first split names both sides, a later one only those who leave
+      s.lineages.total += n;
+      count(s.lineages.causes, x.cause, n);
+      if (!x.domains.length) s.lineages.godless += n;
+      for (const d of x.domains) count(s.lineages.domains, d, n);
     }
     for (const [k, n] of Object.entries(orders)) count(s.actions, k, n);
     for (const l of g.legends) count(s.legends, l.kind);
@@ -151,6 +159,10 @@ export function summarize(runs) {
 // Run time as people read it: 0.42 s, 12.3 s, 2 min 5 s.
 export const secs = (ms) => (ms < 60000 ? `${(ms / 1000).toFixed(ms < 10000 ? 2 : 1)} s` : `${Math.floor(ms / 60000)} min ${Math.round((ms % 60000) / 1000)} s`);
 export const raceRows = (s) => Object.entries(s.races).sort((a, b) => b[1].won / b[1].played - a[1].won / a[1].played);
+// Every domain a god held, with the lineages that parted under gods of that domain, most per god first.
+export const lineageRows = (s) => Object.entries(s.domains).map(([d, { played }]) => ({ domain: d, played, made: s.lineages.domains[d] || 0 })).sort((a, b) => b.made / b.played - a.made / a.played);
+export const lineageText = ({ lineages: l, games }) => `${l.total} lineages in ${l.games} of ${games} games${l.total ? `. What they parted over: ${sorted(l.causes).map(([k, n]) => `${k} ${n}`).join(', ')}` : ''}.${l.godless ? ` ${l.godless} parted in states with no god, so no domain counts them.` : ''}`;
+export const LINEAGE_HINT = 'A lineage counts under every domain of the god whose state split, so the rows add up to more than the total.';
 // Bound by belief only adds to the score, so it is never counted as firing.
 export const firedText = (x) => (x.trait === RACE_TRAITS.devoted.name ? 'score bonus' : x.trait ? String(x.fired) : '–');
 
@@ -164,6 +176,8 @@ export function summaryMarkdown(s, opts) {
     '## Races', '', 'Fired: how many times the race trait changed an outcome, and in how many games.', '',
     '| Race | Trait | Gods | Wins | Win rate | Avg power | Fired | Games it fired |', '| --- | --- | --- | --- | --- | --- | --- | --- |',
     ...raceRows(s).map(([r, x]) => `| ${r} | ${x.trait || '–'} | ${x.played} | ${x.won} | ${pct(x.won, x.played)} | ${(x.power / x.played).toFixed(1)} | ${firedText(x)} | ${x.firedGames} |`), '',
+    '## Lineages', '', lineageText(s), '', LINEAGE_HINT, '', '| Domain | Gods | Lineages | Per god |', '| --- | --- | --- | --- |',
+    ...lineageRows(s).map((x) => `| ${x.domain} | ${x.played} | ${x.made} | ${(x.made / x.played).toFixed(2)} |`), '',
     '## Orders given', '', ...sorted(s.actions).map(([k, n]) => `- ${ACTIONS[k]?.name || k}: ${n}`), '',
     '## Events', '', ...sorted(s.events).map(([k, n]) => `- ${k}: ${n}`), '',
     '## Legends, artifacts, wonders, evils and thrones', '',

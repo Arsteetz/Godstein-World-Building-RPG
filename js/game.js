@@ -1855,12 +1855,12 @@ function decideSplit(g, st, towns, plan, rng) {
     const mine = about.key === plan?.cause && plan[k], x = about[k];
     return x && { name: mine?.name && !nameTaken(g, mine.name, about.first && about.folk) ? mine.name : x.name, trait: mine?.trait || rng.pick(x.traits), belief: mine?.belief || x.belief, land: x.land };
   };
-  return { cause: about.cause, of: about.of, stay: settle('stay'), leave: settle('leave') };
+  return { cause: about.cause, of: about.of, domains: st.god === null ? [] : [...g.players[st.god].domains], stay: settle('stay'), leave: settle('leave') };
 }
 
 // Divides a people: those in the new state leave as a new lineage, and in a race's first split those who stay become one too. Returns the new people's id.
 function partWays(g, folk, st, god, split, out) {
-  const { cause, of, stay, leave } = split, was = folk.name, told = /'s kin$/.test(was) ? of : was.replace(/^the /i, '');
+  const { cause, of, domains, stay, leave } = split, was = folk.name, told = /'s kin$/.test(was) ? of : was.replace(/^the /i, '');
   const mark = (x, side) => {
     x.name = side.name;
     x.lineage = { of, cause, trait: side.trait, belief: side.belief, land: side.land, was, round: g.round };
@@ -1873,7 +1873,7 @@ function partWays(g, folk, st, god, split, out) {
     for (const p of g.players) if (p.chosen === folk.id) p.people.name = stay.name;
   }
   const side = (x, people) => x && { name: x.name, trait: x.trait, belief: x.belief, people };
-  (g.splits ||= []).push({ round: g.round, of, cause, from: was, stay: side(stay, folk.id), leave: side(leave, id) });
+  (g.splits ||= []).push({ round: g.round, of, cause, domains, from: was, stay: side(stay, folk.id), leave: side(leave, id) });
   out(stay ? `The ${told} are one people no longer. Those who stay are the ${stay.name}: ${stay.belief} Those who leave are the ${leave.name}: ${leave.belief}` : `A new lineage parts from the ${told}: the ${leave.name}. ${leave.belief}`, 'people');
   return id;
 }
