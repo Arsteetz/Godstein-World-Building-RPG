@@ -131,3 +131,67 @@ test('a phoenix feather saves its town once', () => {
   for (let k = 0; k < 20 && a.settlement; k++) { G.addOrder(g, 1, 'dragonfire', a.i); resolve(g); }
   assert.ok(g.log.some((l) => /rises from the ashes/.test(l.text)));
 });
+
+test('sanctuary works on your own town, and a held town can\'t be taken by bargain, corruption, cult or march', () => {
+  const g = setup('held', [['Infernal', 'Darkness'], ['Twilight', 'Moon'], ['Life', 'Peace']]);
+  const [a] = flat(g);
+  const b = g.world.cells.find((c) => isLand(c) && !c.settlement && !c.feature && distance(g.world, c.i, a.i) === 2);
+  town(g, 1, a); town(g, 0, b);
+  assert.equal(G.addOrder(g, 1, 'sanctuary', a.i), null);
+  a.settlement.cult = { god: 0, name: 'God Ana', round: g.round };
+  for (const type of ['bargain', 'corrupt', 'cult']) (g.orders[0] ||= []).push({ type, hex: a.i, detail: '', cost: 1 });
+  const said = resolve(g);
+  assert.equal(a.settlement.god, 1);
+  assert.match(said, /grants sanctuary to/);
+  assert.equal(said.match(/but it can't be taken this round/g)?.length, 3);
+  // A moonstone holds its town on odd rounds against everything, a people's own march included.
+  delete a.settlement.cult;
+  g.artifacts.push({ id: 60, name: 'Moonstone', effect: 'moonstone', god: 1, hex: a.i, origin: 'test', round: 1 });
+  g.players[0].traits = ['warlike'];
+  g.round = 5;
+  assert.match(G.checkOrder(g, 0, 'bargain', a.i), /can't be taken/);
+  for (let k = 0; k < 40; k++) { a.settlement.fort = 0; b.settlement.buildings = ['camp']; g.orders = {}; resolve(g); g.round = 5; assert.equal(a.settlement.god, 1); }
+  g.round = 6;
+  assert.equal(G.checkOrder(g, 0, 'bargain', a.i), null, 'on a full moon it can be taken');
+});
+
+test('thieves never rob a mind-shielded people', () => {
+  const g = setup('shield', [['Trickery', 'War'], ['Psychic', 'Peace'], ['Life', 'Peace']]);
+  const [a] = flat(g);
+  town(g, 1, a, 30);
+  town(g, 0, g.world.cells.find((c) => isLand(c) && !c.settlement && !c.feature && distance(g.world, c.i, a.i) === 3));
+  g.players[0].traits = ['thieves']; g.players[1].traits = ['telepaths'];
+  g.artifacts.push({ id: 61, name: 'Ward', effect: 'ward', god: 1, hex: a.i, origin: 'test', round: 1 });
+  G.addOrder(g, 0, 'attack', a.i);
+  assert.match(resolve(g), /mind-shielded/);
+  assert.equal(g.artifacts.at(-1).god, 1);
+});
+
+test('Gentlefolk win over an independent town 2 hexes from a new settlement', () => {
+  const g = setup('gentle', [['Peace', 'War'], ['Life', 'Forge'], ['Life', 'Forge']]);
+  const [a] = flat(g);
+  town(g, null, a);
+  const at = (n) => g.world.cells.find((c) => isLand(c) && c.relief === 'lowland' && !c.settlement && !c.feature && distance(g.world, c.i, a.i) === n);
+  const spot = at(2);
+  g.players[0].traits = ['gentle'];
+  assert.equal(G.addOrder(g, 0, 'settle', spot.i), null);
+  resolve(g);
+  assert.equal(a.settlement.god, 0);
+});
+
+test('Frost is at home on the ice, and never melts it', () => {
+  const g = setup('ice', [['Frost', 'Peace'], ['Life', 'Peace'], ['Life', 'Peace']]);
+  const [a] = flat(g);
+  town(g, 0, a);
+  const near = [a, ...ring(g, a)];
+  a.biome = 'grassland';
+  const plain = G.defense(g, a.i);
+  for (const c of near) c.biome = 'ice';
+  assert.ok(G.defense(g, a.i) > plain);
+  assert.equal(G.AMBITION_MEASURE.Frost(g, 0), 1);
+  assert.equal(G.actionCost(g, 0, 'settle', near[1].i), 1);
+  assert.equal(G.actionCost(g, 1, 'settle', near[1].i), 2);
+  G.addOrder(g, 0, 'glacier', a.i);
+  resolve(g);
+  assert.ok(near.every((c) => c.biome === 'ice'));
+});

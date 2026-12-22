@@ -73,6 +73,7 @@ test('a second schism, or one with no room for a god, leaves two states under th
     secede(g, st);
     assert.equal(g.players.length, n);
     assert.equal(g.states.filter((s) => s.god === 0 && s.fallen === null).length, 2);
+    assert.equal(G.scores(g)[0].states, 1, 'the halves of a split state score as one');
   }
 });
 
