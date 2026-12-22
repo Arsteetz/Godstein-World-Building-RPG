@@ -202,7 +202,13 @@ const INTENTS = {
   settleCold: (x) => settleIntent(x, (c) => (['tundra', 'taiga'].includes(c.biome) ? 3 : 0)),
   settleNew: (x) => { const have = new Set(x.own.map((c) => c.biome)); return settleIntent(x, (c) => (have.has(c.biome) ? 0 : 5)); },
   settleAlone: (x) => settleIntent(x, (c) => (x.w.cells.some((y) => y.settlement && y.settlement.god !== null && y.settlement.god !== x.pid && distance(x.w, y.i, c.i) <= 3) ? 0 : 5)),
-  settlePower: (x) => ({ ...settleIntent(x, (c) => (x.own.length && G.powers(x.g).some((y) => distance(x.w, y.i, c.i) <= 3) ? 8 : 0)), min: 4 }),
+  settlePower: (x) => settleToward(x, G.powers(x.g), 3),
+  settleLoot: (x) => settleToward(x, x.w.cells.filter((c) => c.settlement && c.settlement.god !== x.pid && x.g.artifacts.some((a) => a.hex === c.i)), 3),
+  settleFoe: (x) => settleToward(x, x.w.cells.filter((c) => (x.g.grudges || []).some((r) => r.on === x.pid && r.by === c.settlement?.god)), 3),
+  settleSpan: (x) => settleIntent(x, (c) => Math.max(0, ...x.own.map((o) => distance(x.w, o.i, c.i)))),
+  // Towns that can unite into a new state: near its stateless towns, but clear of its states' land, which would take them in.
+  settleRealm: (x) => { const free = x.own.filter((o) => o.settlement.state === null), mine = x.w.cells.filter((c) => x.g.states[c.state]?.god === x.pid && x.g.states[c.state].fallen === null);
+    return settleIntent(x, (c) => (mine.some((m) => distance(x.w, m.i, c.i) <= 2) ? 0 : free.some((o) => distance(x.w, o.i, c.i) <= 3) ? 9 : 5)); },
   settleWonder: (x) => ({ ...settleIntent(x, (c) => ([c.i, ...neighbors(x.w, c.i)].some((n) => isSeen(x, x.w.cells[n], 'wonder') && G.wonderHolder(x.g, x.w.cells[n]) !== x.pid) ? 8 : 0)), min: 4 }),
   spawn: (x) => ({
     type: 'spawn', cands: x.p.chosen === null || (x.p.domains.includes('Life') && x.g.round % 2) || x.g.round % 3 === 0 ? x.w.cells.filter((c) => isLand(c) && !c.settlement && !c.people && !x.orderedHexes().has(c.i)) : [],
@@ -243,6 +249,7 @@ const INTENTS = {
     return attack(x, big !== x.pid && counts[big] >= 5 && counts[big] >= counts[x.pid] + 2 ? x.of([big]) : []);
   },
   attackGrudge: (x) => attack(x, x.of(recent(x.g, (r) => r.on === x.pid).map((r) => r.by))),
+  attackWronged: (x) => attack(x, x.of((x.g.grudges || []).filter((r) => r.on === x.pid).map((r) => r.by))),
   attackBetrayer: (x) => attack(x, x.of((x.g.betrayers || []).filter((b) => b !== x.pid))),
   attackAggressor: (x) => {
     const n = {};
@@ -297,6 +304,12 @@ function settleIntent(x, extra) {
     cands: x.w.cells.filter((c) => isLand(c) && !c.settlement && c.relief !== 'mountains' && !mine.has(c.i) && !doomed(c)),
     goal: (c) => extra(c) + (G.trait(x.g, x.pid, 'wildfolk') && ['forest', 'taiga', 'jungle', 'swamp'].includes(c.biome) ? 2 : 0) + (x.own.length && x.dist(c.i) >= 2 ? 1 : 0) - (nearFoe(c) ? 2 : 0) - (G.actionCost(x.g, x.pid, 'settle', c.i) - 1) * 2,
   };
+}
+
+// Settles as close as it can to the nearest of these hexes, until a town of its own stands within reach of one.
+function settleToward(x, cells, reach) {
+  const near = (i) => Math.min(...cells.map((c) => distance(x.w, c.i, i)));
+  return cells.length && !x.own.some((o) => near(o.i) <= reach) ? settleIntent(x, (c) => 30 - near(c.i)) : { type: 'settle', cands: [] };
 }
 
 const attack = (x, cands, goal = () => 0) => ({ type: 'attack', cands, goal });
@@ -424,9 +437,11 @@ export function planTurn(g, pid) {
   // A Time god saves an action in the early and middle eras, then spends its savings.
   const spend = p.domains[0] === 'Time' && G.era(g) !== 'late' ? max - 1 : max;
   const room = p.domains.length < MAX_DOMAINS;
-  // Two times in three, an AI god gives an order to its secret Tarot card until the card is fulfilled.
+  // Until its secret Tarot card is fulfilled, an AI god gives its first order every round to the card, and its first two in the late era.
   const card = G.tarot(g, pid);
-  if (card && !card.done && rng.die(3) > 1) TAROT[p.tarot].plan.some((name) => tryIntent(x, name));
+  if (card && !card.done) {
+    for (let n = G.era(g) === 'late' ? 2 : 1; n > 0; n--) TAROT[p.tarot].plan.some((name) => tryIntent(x, name));
+  }
   if (room && G.era(g) !== 'early' && x.own.length && G.riteDomains(g).length && rng.die(6) === 1) tryIntent(x, 'ascend');
   if (room) tryIntent(x, 'claimThrone') || tryIntent(x, 'settleThrone');
   const threat = x.w.cells.filter((c) => G.isBeast(c) && c.feature.type !== 'monster' && x.dist(c.i) <= 4);

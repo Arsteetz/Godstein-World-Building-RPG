@@ -883,8 +883,8 @@ function renderEnd() {
     <section class="mapcol" aria-label="World map">${mapPanel({ reveal: true })}</section>
     <aside class="side">
       <section class="card"><h1 class="screen">The Age of Gods is over</h1><p class="lead">${esc(g.winner?.text || '')}</p>
-      <table class="scores"><thead><tr><th scope="col">God</th><th scope="col">Power</th><th scope="col">Followers</th><th scope="col">Legacy</th><th scope="col">Domains</th></tr></thead><tbody>
-      ${s.map((x) => { const p = g.players[x.id]; return `<tr><th scope="row">${chip(p)} ${esc(p.godName)}<br><span class="hint">${esc(p.name)}</span></th><td>${x.power}</td><td>${x.followers}</td><td>${x.artifacts + x.wonders + x.legends}</td><td>${p.domains.map(esc).join(' & ')}</td></tr>`; }).join('')}
+      <table class="scores"><thead><tr><th scope="col">God</th><th scope="col">Power</th><th scope="col">Followers</th><th scope="col">Legacy</th></tr></thead><tbody>
+      ${s.map((x) => { const p = g.players[x.id]; return `<tr><th scope="row">${chip(p)} ${esc(p.godName)}<br><span class="hint">${esc(p.name)} · ${p.domains.map(esc).join(' & ')}</span></th><td>${x.power}</td><td>${x.followers}</td><td>${x.artifacts + x.wonders + x.legends}</td></tr>`; }).join('')}
       </tbody></table>
       ${cards.length ? `<h2>The AI gods' Tarot</h2><p class="hint">Each AI god held one card in secret and played toward it. Cards score no Divine Power.</p>
       <ul id="tarot">${cards.map(({ p, t }) => `<li>${chip(p)} <strong>${esc(p.godName)}: ${esc(t.name)}</strong>, ${t.done ? 'fulfilled' : 'not fulfilled'}<br>${esc(t.text)}: ${t.now} of ${t.target}</li>`).join('')}</ul>` : ''}
