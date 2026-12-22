@@ -1,7 +1,7 @@
 // Turns a game into a TTRPG setting a GM can build on (PD section 9, "Setting export").
 import { BIOMES, RELIEF, UNCLAIMED_EFFECTS, DOMAIN_POWERS, PEOPLE_TRAITS, ARTIFACT_EFFECTS, RELIC_TYPES, LESSER_POWERS, WONDER_TEXT, BUILDINGS, ALL_TRAITS, RACE_TRAITS, raceTrait } from './data.js';
 import { hexLabel } from './world.js';
-import { godName, scores, years, ambitions, tarot } from './game.js';
+import { godName, scores, years, ambitions, questText, tarot } from './game.js';
 
 export function toMarkdown(g) {
   const w = g.world;
@@ -21,13 +21,13 @@ export function toMarkdown(g) {
     L.push(`### ${p.godName || p.name}`, '',
       `- **Played by:** ${p.name}`,
       `- **Domains:** ${p.domains.join(' and ')}`,
-      ...(p.parents ? [`- **Parents:** ${[...p.parents.map((q) => godName(g, q)), ...(p.mate ? [p.mate] : [])].join(' and ')}. ${p.child ? `A divine child, born in round ${p.born}, that holds no throne yet` : `Born a divine child in round ${p.born}, now a full god`}.`] : []),
+      ...(p.parents ? [`- **${p.demigod ? 'Born of' : 'Parents'}:** ${[...p.parents.map((q) => godName(g, q)), ...(p.mate ? [p.mate] : [])].join(' and ')}. ${p.demigod ? `Once a demigod, risen to godhood in round ${p.born}` : p.child ? `A godly child, born in round ${p.born}, still seeking a throne` : `Born a godly child in round ${p.born}, now a full god`}.`] : []),
       `- **Alignment:** ${p.alignment || 'unknown'}`,
       `- **Domain powers:** ${p.domains.map((d) => `${d}: ${DOMAIN_POWERS[d].passive}`).join(' ')}`,
       `- **Chosen people:** ${p.people?.name || p.followers || 'unknown'}${p.people?.race ? ` (${p.people.race})` : ''}${RACE_TRAITS[raceTrait(p.people?.race)] ? `. Racial trait: ${RACE_TRAITS[raceTrait(p.people.race)].name} (${RACE_TRAITS[raceTrait(p.people.race)].text})` : ''}${p.traits?.length ? `. Traits: ${p.traits.map((t) => `${PEOPLE_TRAITS[t].name} (${PEOPLE_TRAITS[t].text})`).join('; ')}` : ''}`,
       ...(p.parents ? [] : [`- **Signature artifact:** ${p.artifact || `${p.godName}'s relic`}${RELIC_TYPES[p.artifactType] ? `, ${RELIC_TYPES[p.artifactType].name.toLowerCase()}` : ''}${ARTIFACT_EFFECTS[p.artifactEffect] ? ` (${ARTIFACT_EFFECTS[p.artifactEffect].name}: ${ARTIFACT_EFFECTS[p.artifactEffect].text})` : ''}`]),
       `- **Ambitions:** ${ambitions(g, p.id).map((a) => `${a.domain}, ${a.name} (${a.text.toLowerCase()}: ${a.steps.join(', ')}): ${a.reached} of ${a.steps.length} steps`).join('; ')}`,
-      `- **Divine Power:** ${s.power} (${s.settlements} settlements, ${s.states} states, ${s.artifacts} artifacts, ${s.wonders} wonders, ${s.legends} legends, ${s.evils} evils fought down, ${s.thrones} thrones claimed, ${s.ambition} from Ambitions, ${s.trade + s.domain + s.faith + s.favor + s.children} from trade, domains, faith, favor and divine children)`);
+      `- **Divine Power:** ${s.power} (${s.settlements} settlements, ${s.states} states, ${s.artifacts} artifacts, ${s.wonders} wonders, ${s.legends} legends, ${s.evils} evils fought down, ${s.thrones} thrones claimed, ${s.ambition} from Ambitions, ${s.trade + s.domain + s.faith + s.favor + s.children} from trade, domains, faith, favor and godly children)`);
     const card = g.stage === 'end' && tarot(g, p.id); // secret until the game ends
     if (card) L.push(`- **Tarot:** ${card.name} (${card.text}: ${card.now} of ${card.target}), ${card.done ? 'fulfilled' : 'not fulfilled'}`);
     if (p.lore) L.push('', p.lore);
@@ -65,7 +65,7 @@ export function toMarkdown(g) {
   }
   for (const c of w.cells.filter((x) => x.landmark)) L.push(`- **${c.landmark.name}** ${at(c.i)}: a landmark raised by ${godName(g, c.landmark.god)} in round ${c.landmark.round}.`);
   for (const c of w.cells.filter((x) => x.feature?.type === 'wonder' && !x.feature.hidden)) L.push(`- **The ${c.feature.name}** ${at(c.i)}: a wonder, found by ${godName(g, c.feature.foundBy)}. ${WONDER_TEXT[c.feature.name] || ''}`);
-  for (const c of w.cells.filter((x) => x.feature?.type === 'power')) L.push(`- **${c.feature.name}** ${at(c.i)}: a ${LESSER_POWERS[c.feature.kind].name.toLowerCase()}, a lesser power${c.feature.patron !== null ? `, patron of ${godName(g, c.feature.patron)}` : ' with no patron'}. ${LESSER_POWERS[c.feature.kind].boon}`);
+  for (const c of w.cells.filter((x) => x.feature?.type === 'power')) L.push(`- **${c.feature.name}** ${at(c.i)}: a ${LESSER_POWERS[c.feature.kind].name.toLowerCase()}, a lesser power${c.feature.patron !== null ? `, patron of ${godName(g, c.feature.patron)}` : ' with no patron'}. ${questText(g, c)}${LESSER_POWERS[c.feature.kind].boon}`);
   for (const c of w.cells.filter((x) => x.feature?.type === 'ruins')) L.push(`- **Ruins${c.feature.of ? ` of ${c.feature.of}` : ''}** ${at(c.i)}: ${place(c)}.`);
   for (const c of w.cells.filter((x) => x.feature?.type === 'springs')) L.push(`- **Hot springs** ${at(c.i)}: ${place(c)}.`);
   for (const c of w.cells.filter((x) => x.feature?.type === 'battlefield')) L.push(`- **The ${c.feature.name}** ${at(c.i)}: a battlefield from round ${c.feature.round}.`);

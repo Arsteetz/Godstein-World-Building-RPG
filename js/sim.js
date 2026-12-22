@@ -87,7 +87,7 @@ export const MORTAL = [
   ['Deeds: pilgrimage', /^Pilgrims of/], ['Deeds: expedition', /^Explorers set out/], ['Deeds: festival', /holds a great festival/], ['Deeds: saint', /^A saint of/], ['Deeds: tithes', /pay tithes to/], ['Deeds: spoils', /bring home spoils/],
   ['Deeds: intermarriage', /people wed the people of/], ['Deeds: caravan', /^Caravans of/], ['Deeds: petition', /petitions to join/],
   ['Deeds: schism', /^A schism splits/], ['Deeds: feud', /^A feud breaks out/], ['Deeds: bandits', /^Bandits raid/], ['Deeds: rebellion', /^Rebellion!|^Unrest in/], ['Apostasy', /^Apostasy!/],
-  ['Pantheons founded', / found a pantheon: /], ['Gods who joined a pantheon later', / joins? the .*\.$/], ['Gods cast out of a pantheon', /is cast out of/], ['Divine children born', /^A divine child is born to|raises the demigod/], ['Children who became full gods', /^A divine child no longer/],
+  ['Pantheons founded', / found a pantheon: /], ['Gods who joined a pantheon later', / joins? the .*\.$/], ['Gods cast out of a pantheon', /is cast out of/], ['Godly children born', /^A godly child is born to/], ['Godly children who became full gods', /^A child no longer/], ['Demigods raised by gods', /have a child: the demigod/], ['Demigods who fell', /fails its trial again and falls/], ['Demigods risen to godhood', /rises to godhood/],
   ['Prayers answered', /answers its peoples' prayer/], ['Powers courted', /courts .* \(favour/], ['New patrons', /as its patron/], ['Powers wrathful', /turns wrathful/], ['Powers slain', /takes the Heart of/], ['Demigods', /ascends as a demigod|comes of age at/], ['Prayers ignored', /prayed for .* and heard nothing/],
 ];
 

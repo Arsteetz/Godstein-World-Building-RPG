@@ -373,8 +373,18 @@ const VICTORIES = {
 };
 
 // Pantheons: 3 or more gods bound by pacts. share: how far past its members' even share of the settlements a pantheon must reach to win.
-// A divine child acts with fewer actions and can't win until it holds a throne: it takes one once it has lived `age` rounds and has `power`.
-const PANTHEON = { min: 3, children: 2, actions: 2, age: 2, power: 12, stand: 3, settlements: 0.5, share: 0.1, cap: 0.85, child: 2, grown: 4 };
+// A godly child acts with fewer actions and can't win until it claims a throne. It senses hidden thrones within `sense` hexes of its towns, and 1 hex further each round it lives.
+const PANTHEON = { min: 3, children: 2, actions: 2, sense: 4, stand: 3, settlements: 0.5, share: 0.1, cap: 0.85, child: 2, grown: 4 };
+// The quest a demigod walks the map for: `walk` hexes a round to a site at least `far` away, then a trial a round (d6, `need` or more) until it
+// passes or fails `lives` times. Its patron's court that round adds `aid`; a lesser power as its other parent adds `blood`.
+const QUEST = { walk: 3, far: 7, need: 5, aid: 2, blood: 1, lives: 2 };
+const QUESTS = {
+  labour: { name: 'The Labour', text: 'slay a monster, evil, rift or would-be god', trial: 'It fights when it comes within 4 hexes, and can try again until it wins.' },
+  descent: { name: 'The Descent', text: 'go down among the dead, in ruins or a chasm', sites: ['ruins', 'chasm'] },
+  fire: { name: 'The Theft of Fire', text: 'steal fire from a volcano or hot springs', sites: ['volcano', 'springs'] },
+  champion: { name: 'The Contest', text: 'best the champion of another god\'s town' },
+  shore: { name: 'The Far Shore', text: 'reach a far coast and answer what waits there' },
+};
 const PANTHEON_NAMES = ['the Elder Court', 'the Dawn Host', 'the Ember Throne', 'the Storm House', 'the Silver Table', 'the Deep Council', 'the First Flame',
   'the Star Assembly', 'the Nine Gates', 'the High Hall', 'the Ashen Circle', 'the Golden Bough'];
 
@@ -388,7 +398,7 @@ const ALIGNMENTS = ['Lawful Good', 'Neutral Good', 'Chaotic Good', 'Lawful Neutr
 
 // Okabe-Ito palette: stays distinct for colour-blind players. Each god also gets a letter on the map.
 const GOD_COLORS = ['#E69F00', '#56B4E9', '#CC79A7', '#F0E442', '#D55E00', '#FFFFFF', '#009E73', '#BBCC33', '#B79FDD', '#A6761D',
-  '#FFB3A1', '#7FE0D0', '#8C9EFF', '#D9C7A3']; // the last 4 only ever go to divine children
+  '#FFB3A1', '#7FE0D0', '#8C9EFF', '#D9C7A3']; // the last 4 only ever go to godly children and demigods
 
 const BIOMES = {
   deep: { name: 'Deep ocean', color: '#5f8aa6', terrain: 'island', defense: 0, water: true },
@@ -548,13 +558,14 @@ const ACTIONS = {
   attack: { name: 'Attack', help: 'Send armies at another god\'s settlement, a monster, a planar rift, a would-be god or an awakened evil. Stack attacks for strength; other gods\' attacks on the same evil add up.' },
   shape: { name: 'Shape terrain', help: 'Change a land hex\'s biome or relief.' },
   landmark: { name: 'Create a landmark', help: 'Raise a named landmark in a hex (1 Divine Power).' },
-  court: { target: 'power', near: 3, name: 'Court a power', help: 'Win the favour of a lesser power within 3 hexes of your settlements (+1 favour, up to 5). The god with the most favour, 3 or more, is its patron: 2 Divine Power and its boon every round.' },
+  court: { target: 'power', near: 3, name: 'Court a power', help: 'Win the favour of a lesser power within 3 hexes of your settlements (+1 favour, up to 5). The god with the most favour, 3 or more, is its patron: 2 Divine Power and its boon every round. A patron can court its own demigod from any distance, for +2 on its trial.' },
   state: { name: 'Found a state', help: 'Unite 3 or more of your settlements within reach of each other into a state with a border; this hex is its capital.' },
   artifact: { name: 'Make an artifact', help: 'Craft an artifact with one effect in one of your settlements. It never costs less than 1 action: if you have a discount to spare, you gain 1 Divine Power instead.' },
   legend: { name: 'Raise a legend', help: 'A hero (fights evils and monsters), builder (walls and new towns), prophet (wins tribes, +1 power a round), archmage (wards its home, reveals secrets, founds a magic school) or tyrant (+2 to nearby attacks, conquers, may rebel), sage (wards its home, reveals secrets, +1 power a round), merchant prince (+1 power a round, +2 with a pact) or explorer (reveals far, founds a far town) rises among your people for 3 rounds.' },
   inspire: { target: 'own', name: 'Inspire your people', help: 'Your people raise the building you choose in this settlement (2 at most, 3 in a capital): a castle, temple, magic school, war camp, library, market hall, harbor (coast only) or barrow.' },
   cult: { target: 'cult', name: 'Answer a cult', help: 'In your own settlement, stamp out a cult. In another god\'s settlement whose cult worships you, call it to rise: the town turns to you on a 3+.' },
-  beget: { target: 'cradle', name: 'Raise a divine child', help: 'Only in a pantheon, once per god, 2 children to a pantheon. With another god of your pantheon, or a lesser power you are patron of, you bring a new AI god into your pantheon, on empty land within 2 hexes of your settlements. A demigod you are patron of joins as the child itself. Costs 2 actions.' },
+  beget: { target: 'cradle', name: 'Raise a godly child', help: 'With another god of your pantheon, bring a new AI god into the world, on empty land within 2 hexes of your settlements. It holds one of its parents\' domains and seeks a hidden throne. Once per god, 2 children to a pantheon. Costs 2 actions.' },
+  sire: { target: 'sire', name: 'Raise a demigod', help: 'A hero is born to you and your people in one of your settlements, or to you and a lesser power you are patron of. It walks the map on a quest: if it succeeds, it rises as a new AI god beside you; if it fails twice, it falls. Court it from anywhere to help with its trial. One demigod per god.' },
   claim: { name: 'Claim the throne', help: 'Take the empty throne in this hex: its domain becomes yours. You need a settlement on or next to it. Already holding 3 domains? It gives 1 Divine Power and hides somewhere else.' },
   ascend: { name: 'Ascension rite', help: 'Spend your whole turn in a settlement holding two of your artifacts or a living legend to reach for an unclaimed domain. The gods above answer on a 4+.' },
   ley: { domain: 'Arcana', target: 'land', name: 'Bind the ley', help: 'This hex and its neighbours become ley lines, and hidden things within 2 hexes are revealed.' },
@@ -861,7 +872,7 @@ const DOMAIN_TITLES = {
   Frost: ['Ice', 'Winterlord'], Grave: ['Tomb', 'Gravewarden'], Moon: ['Lunar', 'Moonchild'], Psychic: ['Mind', 'Dreamer'], Travel: ['Road', 'Wanderer'],
 };
 
-return { DOMAINS, DOMAIN_INFO, NATURAL_DOMAINS, UNCLAIMED_EFFECTS, DOMAIN_POWERS, PEOPLE_TRAITS, PEOPLE_TRAIT_COUNT, RACE_TRAITS, ALL_TRAITS, raceTrait, RACES, ARTIFACT_EFFECTS, RELIC_TYPES, relicType, CURSE_TEXT, CURSE_CHANCE, PRAYER, PRAYERS, POWER_FAVOR, POWER_DEMANDS, LESSER_POWERS, VICTORIES, PANTHEON, PANTHEON_NAMES, choicesFor, ALIGNMENTS, GOD_COLORS, BIOMES, BIOME_GOALS, BIOME_CLASHES, WORLD_GOALS, RELIEF, WONDERS, WONDER_BASE, AMBITION_POWER, AMBITIONS, WONDER_TEXT, WONDER_LORE, ANCIENT_ARTIFACTS, ANCIENT_EVILS, ACTIONS, MAX_DOMAINS, LEGEND_ROUNDS, LEGEND_KINDS, LEGEND_NAMES, BUILDINGS, MAX_BUILDINGS, maxBuildings, DEVOTION, MORTAL_DEEDS, SETTLE_GAP, DEEDS, CULT_ROUNDS, PEACEFUL, EVENTS, EVENT_DECKS, AI_STRATEGY, TAROT, FRIENDLY_PAIRS, RIVAL_PAIRS, PACT_KEEPERS, PACT_BREAKERS, AI_GOD_NAMES, DOMAIN_TITLES };
+return { DOMAINS, DOMAIN_INFO, NATURAL_DOMAINS, UNCLAIMED_EFFECTS, DOMAIN_POWERS, PEOPLE_TRAITS, PEOPLE_TRAIT_COUNT, RACE_TRAITS, ALL_TRAITS, raceTrait, RACES, ARTIFACT_EFFECTS, RELIC_TYPES, relicType, CURSE_TEXT, CURSE_CHANCE, PRAYER, PRAYERS, POWER_FAVOR, POWER_DEMANDS, LESSER_POWERS, VICTORIES, PANTHEON, QUEST, QUESTS, PANTHEON_NAMES, choicesFor, ALIGNMENTS, GOD_COLORS, BIOMES, BIOME_GOALS, BIOME_CLASHES, WORLD_GOALS, RELIEF, WONDERS, WONDER_BASE, AMBITION_POWER, AMBITIONS, WONDER_TEXT, WONDER_LORE, ANCIENT_ARTIFACTS, ANCIENT_EVILS, ACTIONS, MAX_DOMAINS, LEGEND_ROUNDS, LEGEND_KINDS, LEGEND_NAMES, BUILDINGS, MAX_BUILDINGS, maxBuildings, DEVOTION, MORTAL_DEEDS, SETTLE_GAP, DEEDS, CULT_ROUNDS, PEACEFUL, EVENTS, EVENT_DECKS, AI_STRATEGY, TAROT, FRIENDLY_PAIRS, RIVAL_PAIRS, PACT_KEEPERS, PACT_BREAKERS, AI_GOD_NAMES, DOMAIN_TITLES };
 })();
 M.names = (() => {
 // Naming styles, one per culture. A people names the land nearest its homeland in its own style.
@@ -1451,7 +1462,7 @@ M.game = (() => {
 // Game rules: setup, orders, simultaneous resolution, events and scoring. No DOM here.
 const { makeRng, hashString } = M.rng;
 const { DOMAINS, NATURAL_DOMAINS, GOD_COLORS, BIOMES, RELIEF, ACTIONS, LEGEND_KINDS, EVENTS, EVENT_DECKS, DOMAIN_TITLES, MAX_DOMAINS, LEGEND_ROUNDS, ARTIFACT_EFFECTS, AMBITIONS, AMBITION_POWER, TAROT,
-  BUILDINGS, MAX_BUILDINGS, maxBuildings, CULT_ROUNDS, PEACEFUL, LEGEND_NAMES, DEVOTION, MORTAL_DEEDS, SETTLE_GAP, DEEDS, VICTORIES, PRAYER, PRAYERS, LESSER_POWERS, POWER_FAVOR, POWER_DEMANDS, PANTHEON, PANTHEON_NAMES, AI_GOD_NAMES, PEOPLE_TRAITS, ALIGNMENTS, choicesFor, RELIC_TYPES, CURSE_CHANCE, ANCIENT_ARTIFACTS, relicType, raceTrait } = M.data;
+  BUILDINGS, MAX_BUILDINGS, maxBuildings, CULT_ROUNDS, PEACEFUL, LEGEND_NAMES, DEVOTION, MORTAL_DEEDS, SETTLE_GAP, DEEDS, VICTORIES, PRAYER, PRAYERS, LESSER_POWERS, POWER_FAVOR, POWER_DEMANDS, PANTHEON, PANTHEON_NAMES, QUEST, QUESTS, AI_GOD_NAMES, PEOPLE_TRAITS, ALIGNMENTS, choicesFor, RELIC_TYPES, CURSE_CHANCE, ANCIENT_ARTIFACTS, relicType, raceTrait } = M.data;
 const { generateWorld, neighbors, distance, isLand, hexLabel, habitability, travelCost, findRoutes, findProvinces } = M.world;
 
 const MAX_ACTIONS = 3;
@@ -1476,7 +1487,7 @@ const WOODS = ['forest', 'taiga', 'jungle']; // what burns
 const COLD = ['tundra', 'taiga'];
 const SHIELDED = ['corrupt', 'bargain', 'steal', 'madden', 'dream']; // Mind-shielded peoples turn these aside
 
-// Divine children don't count as gods for win conditions until they hold a throne.
+// Godly children don't count as gods for win conditions until they hold a throne.
 const fullGods = (g) => g.players.filter((p) => !p.child);
 
 const rngOf = (g) => makeRng(g.rng); // callers write back g.rng = rng.state() so saves resume the same dice
@@ -1637,7 +1648,7 @@ const patronNear = (g, pid, kind, hex, r = Infinity) => pid !== null && pid !== 
 const pinned = (g, hex) => powers(g, 'colossus').some((c) => c.feature.patron !== null && !c.feature.wrath && distance(g.world, c.i, hex) <= 3);
 // Open roads, trails and sea lanes that end at a settlement.
 const routesAt = (w, hex) => (w.routes || []).filter((r) => !r.cut && (r.a === hex || r.b === hex)).length;
-// Pacts with full gods: a divine child's word brings no trade and no Concord.
+// Pacts with full gods: a godly child's word brings no trade and no Concord.
 const pactCount = (g, pid) => (g.pacts || []).filter((x) => (x.a === pid && !g.players[x.b].child) || (x.b === pid && !g.players[x.a].child)).length;
 
 // Domains a god may claim by the Ascension rite: unclaimed ones whose throne isn't on the map (hidden thrones and would-be gods hold the rest).
@@ -1718,10 +1729,18 @@ function checkOrder(g, pid, type, hex) {
       if (type === 'settle' && unclaimed(g, 'Travel') && ownCells(g, pid).length && !nearOwn(g, pid, hex, 4)) return 'Travel is unclaimed: settle within 4 hexes of your own settlements.';
       if (type === 'settle' && crowded(g, hex)) return `Too close: a god can't found a settlement within ${SETTLE_GAP} hex${SETTLE_GAP > 1 ? 'es' : ''} of another. Only peoples settling on their own may.`;
       break;
+    case 'sire': {
+      const why = sireBlock(g, pid);
+      if (why) return why;
+      if (ordersFor(g, pid).some((o) => o.type === 'sire')) return 'You are already raising a demigod this round.';
+      if (!own) return 'Pick one of your own settlements.';
+      if (!heroSpot(g, hex)) return 'It needs an empty land hex next to the settlement.';
+      break;
+    }
     case 'cradle': {
       const why = begetBlock(g, pid);
       if (why) return why;
-      if (ordersFor(g, pid).some((o) => o.type === 'beget')) return 'You are already raising a divine child this round.';
+      if (ordersFor(g, pid).some((o) => o.type === 'beget')) return 'You are already raising a godly child this round.';
       if (!isLand(cell) || s || cell.feature || cell.relief === 'mountains') return 'Pick an empty land hex (not mountains).';
       if (!nearOwn(g, pid, hex, 2)) return 'It must be within 2 hexes of one of your settlements.';
       if (crowded(g, hex)) return 'Too close to another settlement.';
@@ -1751,7 +1770,7 @@ function checkOrder(g, pid, type, hex) {
       break;
     case 'power':
       if (cell.feature?.type !== 'power') return 'Pick a lesser power.';
-      if (!reach) return `You need a settlement within ${a.near} hexes of it.`;
+      if (!reach && !(cell.feature.kind === 'demigod' && cell.feature.patron === pid)) return `You need a settlement within ${a.near} hexes of it.`;
       break;
     case 'attack':
       if (!attackable(g, pid, cell)) return 'Attack another god\'s or an independent settlement, a monster lair, a would-be god, a lesser power or an awakened evil.';
@@ -1870,13 +1889,13 @@ function breakPact(g, a, b) {
   }
 }
 
-// ---------- Pantheons and divine children ----------
+// ---------- Pantheons and godly children ----------
 
 // { id, name, members: [god ids, the head first], founded, fallen }: a god is in one standing pantheon at a time.
 const standing = (g) => (g.pantheons || []).filter((x) => x.fallen === null);
 const pantheonOf = (g, pid) => standing(g).find((x) => x.members.includes(pid));
 const allied = (g, a, b) => !!pantheonOf(g, a)?.members.includes(b);
-const childrenIn = (g, pan) => pan.members.filter((m) => g.players[m].parents);
+const childrenIn = (g, pan) => pan.members.filter((m) => g.players[m].parents); // risen demigods too
 // Half the full gods at most, but always room for 3. Children take no room, even once grown.
 const pantheonCap = (g) => Math.max(PANTHEON.min, Math.ceil(g.players.filter((p) => !p.parents).length / 2));
 const pantheonRoom = (g, pan) => pantheonCap(g) - (pan ? pan.members.length - childrenIn(g, pan).length : 0);
@@ -1911,59 +1930,137 @@ function leavePantheon(g, pid) {
   if (pan.members.length < PANTHEON.min) { pan.fallen = g.round; log(g, `Too few gods are left, and ${pan.name} falls apart.`, 'pantheon'); }
 }
 
-// Why this god can't raise a divine child now, or null.
+// Why this god can't raise a godly child now, or null.
 function begetBlock(g, pid) {
   const pan = pantheonOf(g, pid);
-  if (!pan) return 'Only a god in a pantheon can raise a divine child.';
-  if (g.players[pid].child) return 'A divine child must hold a throne before it raises children of its own.';
-  if (g.players.some((p) => p.parents?.[0] === pid)) return 'You have already raised a divine child.';
-  if (childrenIn(g, pan).length >= PANTHEON.children || g.players.length >= GOD_COLORS.length) return 'Your pantheon has no room for another child.';
-  if (!mates(g, pid).length) return 'You need another full god in your pantheon, or a lesser power you are patron of.';
+  if (!pan) return 'Only a god in a pantheon can raise a godly child.';
+  if (g.players[pid].child) return 'A godly child must hold a throne before it raises children of its own.';
+  if (g.players.some((p) => p.parents?.[0] === pid && !p.demigod)) return 'You have already raised a godly child.';
+  if (childrenIn(g, pan).filter((m) => !g.players[m].demigod).length >= PANTHEON.children || g.players.length >= GOD_COLORS.length) return 'Your pantheon has no room for another child.';
+  if (!mates(g, pid).length) return 'You need another full god in your pantheon.';
   return null;
 }
 
 // Who this god can have a child with: [order detail, name].
-const mates = (g, pid) => [
-  ...(pantheonOf(g, pid)?.members || []).filter((m) => m !== pid && !g.players[m].child).map((m) => [`god:${m}`, godName(g, m)]),
-  ...powers(g).filter((c) => c.feature.patron === pid && !c.feature.wrath).map((c) => [`power:${c.i}`, c.feature.name]),
-];
+const mates = (g, pid) => (pantheonOf(g, pid)?.members || []).filter((m) => m !== pid && !g.players[m].child).map((m) => [String(m), godName(g, m)]);
 
-// A divine child: a new AI god with one domain of its parents' and a first town. A demigod joins as the child itself.
-function bearChild(g, pid, detail, hex, out, rng) {
-  const options = mates(g, pid);
-  const [key, mateName] = options.find(([k]) => k === detail) || options[0];
-  const [kind, at] = key.split(':');
-  const power = kind === 'power' ? g.world.cells[+at] : null;
-  const hero = power?.feature.kind === 'demigod';
-  const parents = power ? [pid] : [pid, +at];
-  const domains = [...parents.flatMap((q) => g.players[q].domains), ...(power ? LESSER_POWERS[power.feature.kind].domains : [])].filter((d) => !unclaimed(g, d));
-  const d = rng.pick(domains);
-  const names = AI_GOD_NAMES.filter((n) => !g.players.some((p) => p.godName.startsWith(n)));
-  const fresh = names.filter((n) => !g.players.some((p) => p.letter === n[0]));
-  const first = hero ? cap(power.feature.name.replace(/^the /, '')) : rng.pick(fresh.length ? fresh : names);
-  const race = g.players[rng.pick(parents)].people?.race || '';
+// A new AI god born of others, in its patron's pantheon if it has one, with a first town.
+function newGod(g, first, d, title, extra, patron, hex, out, rng) {
+  const race = g.players[rng.pick(extra.parents)].people?.race || '';
   const traits = choicesFor(PEOPLE_TRAITS, [d]).filter((t) => PEOPLE_TRAITS[t].domain);
   const cards = Object.keys(TAROT).filter((k) => TAROT[k].by !== d && !g.players.some((p) => p.tarot === k));
-  const child = Object.assign(newPlayer(g.players.length, first, true), { name: 'AI', firstName: first, godName: `${first} the ${DOMAIN_TITLES[d][0]}-Born`, domains: [d], alignment: rng.pick(ALIGNMENTS),
-    followers: race, people: { name: `${first}'s kin`, race }, traits: traits.length ? [rng.pick(traits)] : [], tarot: cards.length ? rng.pick(cards) : undefined,
-    child: true, parents, mate: power ? mateName : null, born: g.round, lore: `Child of ${godName(g, pid)} and ${mateName}.` });
-  g.players.push(child);
-  if (hero) power.feature = null;
-  const pan = pantheonOf(g, pid);
-  for (const m of pan.members) g.pacts.push({ a: m, b: child.id, round: g.round });
-  pan.members.push(child.id);
-  out(hero ? `${godName(g, pid)} raises the demigod ${mateName} among the gods: ${child.godName} joins ${pan.name}.`
-    : `A divine child is born to ${godName(g, pid)} and ${mateName}: ${child.godName} joins ${pan.name}.`, 'pantheon');
-  foundSettlement(g, child.id, hex, placeName(rng, g), 1, out, rng);
+  const p = Object.assign(newPlayer(g.players.length, first, true), { name: 'AI', firstName: first, godName: `${first} the ${DOMAIN_TITLES[d][0]}-${title}`, domains: [d], alignment: rng.pick(ALIGNMENTS),
+    followers: race, people: { name: `${first}'s kin`, race }, traits: traits.length ? [rng.pick(traits)] : [], tarot: cards.length ? rng.pick(cards) : undefined, born: g.round, ...extra });
+  g.players.push(p);
+  const pan = pantheonOf(g, patron);
+  for (const m of pan?.members || [patron]) g.pacts.push({ a: m, b: p.id, round: g.round });
+  pan?.members.push(p.id);
+  out(`${p.godName} ${pan ? `joins ${pan.name}` : `stands beside ${godName(g, patron)}`}.`, 'pantheon');
+  foundSettlement(g, p.id, hex, placeName(rng, g), 1, out, rng);
+  return p;
 }
 
-// Children old and strong enough take a free throne and become full gods.
-function childrenGrow(g, out, rng) {
-  if (!g.players.some((p) => p.child)) return;
-  const s = scores(g);
-  for (const p of g.players.filter((q) => q.child && g.round - q.born >= PANTHEON.age && s[q.id].power >= PANTHEON.power)) {
+// A godly child: born of two gods, with one of their domains.
+function bearChild(g, pid, detail, hex, out, rng) {
+  const options = mates(g, pid);
+  const [other, mateName] = options.find(([k]) => k === detail) || options[0];
+  const parents = [pid, +other];
+  const names = AI_GOD_NAMES.filter((n) => !g.players.some((p) => p.godName.startsWith(n)));
+  const fresh = names.filter((n) => !g.players.some((p) => p.letter === n[0]));
+  const d = rng.pick([...new Set(parents.flatMap((q) => g.players[q].domains))]);
+  out(`A godly child is born to ${godName(g, pid)} and ${mateName}, and chooses ${d}.`, 'pantheon');
+  newGod(g, rng.pick(fresh.length ? fresh : names), d, 'Born', { child: true, parents, lore: `Child of ${godName(g, pid)} and ${mateName}.` }, pid, hex, out, rng);
+}
+
+// While godly children seek thrones, each has one hidden in the world to find. A child senses one near its towns.
+function childrenSeek(g, out, rng) {
+  const w = g.world;
+  const seekers = g.players.filter((p) => p.child);
+  const senses = (p) => PANTHEON.sense + g.round - p.born;
+  const thrones = () => w.cells.filter((c) => c.feature?.type === 'throne');
+  for (const p of seekers) {
     const opts = riteDomains(g);
-    if (opts.length) claimDomain(g, p.id, rng.pick(opts), out, 'as it comes into its power', rng);
+    if (opts.length && !thrones().some((c) => c.feature.domain === p.seeks)) {
+      const gap = (c) => Math.min(...ownCells(g, p.id).map((o) => distance(w, o.i, c.i)));
+      const free = w.cells.filter((c) => isLand(c) && !c.feature && !c.settlement && c.relief !== 'mountains');
+      const near = free.filter((c) => gap(c) > PANTHEON.sense && gap(c) <= 2 * PANTHEON.sense + 1);
+      const spot = rng.pick(near.length ? near : free);
+      if (spot) { p.seeks = rng.pick(opts); spot.feature = { type: 'throne', domain: p.seeks, hidden: true }; out(`An empty throne hides itself somewhere in the world, and ${p.godName} sets out to find it.`, 'throne'); }
+    }
+    for (const c of thrones().filter((x) => x.feature.hidden && !p.known.includes(x.i) && nearOwn(g, p.id, x.i, senses(p)))) { learn(g, p.id, c); out(`${p.godName} senses a hidden throne not far from its towns.`, 'throne'); }
+  }
+}
+
+// ---------- Demigods and their quests ----------
+
+// Why this god can't raise a demigod now, or null.
+function sireBlock(g, pid) {
+  if (g.players[pid].child) return 'A godly child must hold a throne before it raises a demigod.';
+  if (powers(g, 'demigod').some((c) => c.feature.parent === pid) || g.players.some((p) => p.demigod && p.parents[0] === pid)) return 'You have already raised a demigod.';
+  return null;
+}
+// Its other parent: [order detail, name].
+const sireMates = (g, pid) => [['people', 'the people of this settlement'],
+  ...powers(g).filter((c) => c.feature.patron === pid && c.feature.kind !== 'demigod' && !c.feature.wrath).map((c) => [`power:${c.i}`, c.feature.name])];
+
+// Can this hex be the site of that quest, for a demigod of this patron?
+const questSite = (g, key, c, pid) => (key === 'labour' ? isBeast(c) && c.feature.type !== 'power'
+  : key === 'champion' ? !!c.settlement && c.settlement.god !== null && c.settlement.god !== pid && !allied(g, pid, c.settlement.god)
+    : key === 'shore' ? coastal(g.world, c) : QUESTS[key].sites.includes(c.feature?.type));
+
+// Steps over land from a hex to every land hex it can reach.
+function landSteps(w, from) {
+  const steps = new Map([[from, 0]]);
+  for (const i of steps.keys()) for (const n of neighbors(w, i)) if (!steps.has(n) && isLand(w.cells[n])) steps.set(n, steps.get(i) + 1);
+  return steps;
+}
+
+// A demigod's quest in a sentence, for the map, the panel and the export; '' if it has none.
+function questText(g, c) {
+  const { quest: q, blood } = c.feature;
+  if (!q) return '';
+  const x = QUESTS[q.key];
+  return `Quest: ${x.name}, to ${x.text} at ${hexLabel(g.world, q.site)}. ${q.done ? 'Fulfilled: it waits for a free throne. ' : x.trial ? `${x.trial} ` : `Trial: ${QUEST.need - (blood ? QUEST.blood : 0)}+ on a d6, +${QUEST.aid} in a round its patron courts it${q.fails ? '; it has failed once and has one try left' : ''}. `}`;
+}
+
+// Each round every demigod with a patron walks toward its quest's site and faces its trial there. A demigod that succeeds takes a free throne and becomes a god.
+function heroesQuest(g, out, rng) {
+  const w = g.world;
+  for (let c of powers(g, 'demigod').filter((x) => x.feature.patron !== null && !x.feature.wrath)) {
+    const f = c.feature;
+    let q = f.quest;
+    if (!q?.done && (!q || (!questSite(g, q.key, w.cells[q.site], f.patron) && !(q.key === 'labour' && f.slew === g.round)))) {
+      const steps = landSteps(w, c.i);
+      const sites = (far) => Object.keys(QUESTS).map((key) => [key, [...steps].filter(([i, n]) => n >= far && questSite(g, key, w.cells[i], f.patron)).map(([i]) => i)]).filter(([, s]) => s.length);
+      const opts = sites(QUEST.far).length ? sites(QUEST.far) : sites(1);
+      if (!opts.length) continue;
+      const [key, at] = rng.pick(opts);
+      q = f.quest = { key, site: rng.pick(at), fails: q?.fails || 0 };
+      out(`The demigod ${f.name} is given a quest, ${QUESTS[key].name}: ${QUESTS[key].text}, at ${hexLabel(w, q.site)}.`, 'pantheon');
+    }
+    if (!q.done && q.key === 'labour' && f.slew === g.round) { q.done = true; out(`${f.name} fulfils its quest, ${QUESTS.labour.name}!`, 'pantheon'); }
+    if (!q.done) {
+      if (distance(w, c.i, q.site) > 1) {
+        const steps = landSteps(w, q.site);
+        const [to] = w.cells.filter((x) => steps.has(x.i) && distance(w, x.i, c.i) <= QUEST.walk && !x.feature && !x.settlement && steps.get(x.i) < (steps.get(c.i) ?? Infinity)).sort((a, b) => steps.get(a.i) - steps.get(b.i));
+        if (to) { to.feature = f; c.feature = null; c = to; out(`${f.name} walks to ${hexLabel(w, c.i)}.`, 'power'); }
+      } else if (q.key !== 'labour') {
+        const bonus = (f.courted === g.round && g.round > f.born ? QUEST.aid : 0) + (f.blood ? QUEST.blood : 0);
+        const roll = rng.die(6);
+        const told = `${QUESTS[q.key].name} (${roll}${bonus ? `+${bonus}` : ''}; it needs ${QUEST.need}+)`;
+        if (roll + bonus >= QUEST.need) { q.done = true; out(`${f.name} fulfils its quest, ${told}!`, 'pantheon'); }
+        else if (++q.fails >= QUEST.lives) { c.feature = null; out(`${f.name} fails its trial again and falls: ${told}. ${godName(g, f.patron)} mourns.`, 'pantheon'); continue; }
+        else out(`${f.name} fails its trial, ${told}, and will try once more.`, 'pantheon');
+      }
+    }
+    const thrones = riteDomains(g);
+    if (!q.done || !thrones.length || g.players.length >= GOD_COLORS.length) continue;
+    const d = rng.pick(thrones);
+    const first = cap(f.name.replace(/^the /, '').split(' the ')[0]);
+    c.feature = null;
+    g.unclaimed = g.unclaimed.filter((x) => x !== d);
+    out(`The demigod ${f.name} rises to godhood and takes the throne of ${d}! Its absence no longer shapes the world.`, 'pantheon');
+    newGod(g, first, d, 'Risen', { child: false, demigod: true, parents: [f.parent ?? f.patron], mate: f.mate || null, lore: `Once a demigod, risen by ${QUESTS[q.key].name}.` }, f.patron, c.i, out, rng);
   }
 }
 
@@ -1975,7 +2072,7 @@ const claimGods = (g, c) => (c.pantheon === undefined ? [c.id] : g.pantheons[c.p
 
 // ---------- Resolution ----------
 
-const ORDER_SEQUENCE = ['court', 'claim', 'ascend', 'spawn', 'settle', 'beget', 'waystation', 'raise', 'fortify', 'inspire', 'cult', 'hall', 'ward', 'sanctuary', 'shape', 'upheaval', 'upthrust', 'glacier', 'ley',
+const ORDER_SEQUENCE = ['court', 'claim', 'ascend', 'spawn', 'settle', 'beget', 'sire', 'waystation', 'raise', 'fortify', 'inspire', 'cult', 'hall', 'ward', 'sanctuary', 'shape', 'upheaval', 'upthrust', 'glacier', 'ley',
   'landmark', 'inter', 'artifact', 'market', 'bloodrite', 'state', 'law', 'legend', 'lore', 'dawn', 'bloom', 'convert', 'corrupt', 'bargain', 'steal', 'madden', 'dream', 'erode',
   'dragonfire', 'wildfire', 'storm', 'starfall', 'beasts', 'broker', 'attack', 'warhost', 'custom'];
 
@@ -2029,7 +2126,8 @@ const resolveRound = playing((g) => {
   }
   for (const [hex, list] of beasts) fightBeast(g, hex, list, out, rng);
   endOfRound(g, out, rng);
-  childrenGrow(g, out, rng);
+  heroesQuest(g, out, rng);
+  childrenSeek(g, out, rng);
   stakeClaims(g, out);
   mapRoutes(g, out);
   for (const p of g.players) p.prayer = prayerFor(g, p.id, rng);
@@ -2049,7 +2147,7 @@ function resolveOrder(g, o, out, rng) {
   const s = cell.settlement;
   const at = hexLabel(w, o.hex);
   const target = ACTIONS[o.type].target;
-  if ((['fortify', 'artifact', 'state', 'ascend'].includes(o.type) || ['own', 'ownstate'].includes(target)) && (!s || s.god !== o.pid)) { out(`${name}'s ${ACTIONS[o.type].name.toLowerCase()} at ${at} has nothing to act on.`); return; }
+  if ((['fortify', 'artifact', 'state', 'ascend'].includes(o.type) || ['own', 'ownstate', 'sire'].includes(target)) && (!s || s.god !== o.pid)) { out(`${name}'s ${ACTIONS[o.type].name.toLowerCase()} at ${at} has nothing to act on.`); return; }
   if (['settle', 'spawn', 'raise', 'waystation', 'beget'].includes(o.type) && (s || !isLand(cell) || isBeast(cell))) { out(`${name}'s ${ACTIONS[o.type].name.toLowerCase()} at ${at} fails: the hex is taken.`); return; }
   if (o.type === 'settle' && crowded(g, o.hex)) { out(`${name}'s ${ACTIONS[o.type].name.toLowerCase()} at ${at} fails: another settlement rose too close.`); return; }
   if (['rival', 'godtown', 'relic', 'town'].includes(target) && (!s || s.god === o.pid || (target === 'godtown' && s.god === null))) { out(`${name}'s ${ACTIONS[o.type].name.toLowerCase()} at ${at} finds nothing to act on.`); return; }
@@ -2066,9 +2164,18 @@ function resolveOrder(g, o, out, rng) {
     case 'settle':
       foundSettlement(g, o.pid, o.hex, o.detail || placeName(rng, g), trait(g, o.pid, 'masons') ? 1 : 0, out, rng);
       break;
+    case 'sire': {
+      const why = sireBlock(g, o.pid);
+      const [key, other] = sireMates(g, o.pid).find(([k]) => k === o.detail) || ['people', ''];
+      const spot = why ? null : raiseDemigod(g, o.hex, legendName(g, rng), out, null);
+      if (!spot) { out(`${name}'s demigod in ${s.name} is not to be: ${why || 'there is no land for it to walk.'}`); break; }
+      Object.assign(spot.feature, { patron: o.pid, favor: { [o.pid]: POWER_FAVOR.patron }, parent: o.pid, mate: key === 'people' ? `the people of ${s.name}` : other, blood: key !== 'people', courted: g.round });
+      out(`${name} and ${spot.feature.mate} have a child: the demigod ${spot.feature.name}, at ${hexLabel(w, spot.i)}.`, 'pantheon');
+      break;
+    }
     case 'beget': {
       const why = begetBlock(g, o.pid) || (crowded(g, o.hex) ? 'another settlement rose too close.' : null);
-      if (why) { out(`${name}'s divine child at ${at} is not to be: ${why}`); break; }
+      if (why) { out(`${name}'s godly child at ${at} is not to be: ${why}`); break; }
       bearChild(g, o.pid, o.detail, o.hex, out, rng);
       break;
     }
@@ -2510,7 +2617,7 @@ function claimDomain(g, pid, d, out, how, rng) {
   if (p.child) {
     p.child = false;
     p.godName = `${p.firstName} the ${DOMAIN_TITLES[p.domains[0]][0]}-${DOMAIN_TITLES[d][1]}`;
-    out(`A divine child no longer: ${p.godName} takes its place as a full god.`, 'pantheon');
+    out(`A child no longer: ${p.godName} takes its place as a full god.`, 'pantheon');
   } else if (p.ai) p.godName += ` and ${DOMAIN_TITLES[d][1]}`; // a third throne joins the title; the old title stays readable in the log
 }
 
@@ -3724,7 +3831,7 @@ function powersAct(g, out, rng) {
   for (const c of powers(g)) {
     const f = c.feature;
     if (f?.type !== 'power') continue; // slain earlier this round
-    if (!f.wrath && g.round - (f.courted ?? f.born ?? 0) >= POWER_FAVOR.neglect) { f.wrath = true; out(`${f.name} has gone ${POWER_FAVOR.neglect} rounds uncourted and turns wrathful! Court it to calm it, or slay it.`, 'power'); }
+    if (!f.wrath && !(f.kind === 'demigod' && f.patron !== null) && g.round - (f.courted ?? f.born ?? 0) >= POWER_FAVOR.neglect) { f.wrath = true; out(`${f.name} has gone ${POWER_FAVOR.neglect} rounds uncourted and turns wrathful! Court it to calm it, or slay it.`, 'power'); }
     if (f.wrath) {
       const opts = riteDomains(g);
       if (era(g) === 'late' && opts.length && rng.die(6) === 6) {
@@ -3752,6 +3859,7 @@ function powersAct(g, out, rng) {
       const foe = w.cells.filter((x) => x !== c && isBeast(x) && distance(w, x.i, c.i) <= 4).sort((a, b) => distance(w, a.i, c.i) - distance(w, b.i, c.i))[0];
       if (foe) {
         const v = rng.die(6) + 3, def = rng.die(6) + beastDefense(foe.feature);
+        if (v > def) f.slew = g.round;
         if (v > def) beastFalls(g, foe.i, [{ pid: f.patron, v }], out, `${cap(f.name)} fights ${foe.feature.name} for ${godName(g, f.patron)} (${v} vs ${def})`, rng);
         else out(`${cap(f.name)} fights ${foe.feature.name} (${v} vs ${def}) and is thrown back.`, 'power');
       }
@@ -3764,9 +3872,9 @@ function powersAct(g, out, rng) {
 }
 
 // A demigod: a lesser power born of an event or ascended from a legend, on an empty land hex at or beside the given one.
+const heroSpot = (g, hex) => [hex, ...neighbors(g.world, hex)].map((i) => g.world.cells[i]).find((x) => isLand(x) && !x.settlement && !x.feature);
 function raiseDemigod(g, hex, name, out, raised = null) {
-  const w = g.world;
-  const spot = [hex, ...neighbors(w, hex)].map((i) => w.cells[i]).find((x) => isLand(x) && !x.settlement && !x.feature);
+  const spot = heroSpot(g, hex);
   if (!spot) return null;
   spot.feature = { type: 'power', kind: 'demigod', name, favor: raised === null ? {} : { [raised]: POWER_FAVOR.patron }, patron: raised, raised, born: g.round };
   return spot;
@@ -4624,7 +4732,7 @@ function checkVictory(g) {
   return { id: best.id, path: 'divine power', text: `${godName(g, best.id)} ends the Age of Gods with the most Divine Power (${best.power}${by}).` };
 }
 
-return { MAX_ACTIONS, MAX_HEXES, YEARS_PER_ROUND, ART_FULL, POWER, HEGEMONY, hegemonyShare, CONCORD, WONDERS_WIN, FAITH, concordPacts, fullGods, newGame, migrate, keepDomains, finishKeep, resolveSwap, finishDraft, heldNatural, previewWorld, mapPicker, chooseMap, ENDLESS_TARGET, era, years, godName, has, trait, coastal, isBeast, hasArt, wonderHolder, powers, routesAt, riteDomains, actionCost, maxHexes, maxActions, ordersFor, budget, actionsFor, checkOrder, addOrder, findClashes, rollOff, hasPact, makePact, breakPact, standing, pantheonOf, allied, pantheonRoom, unaligned, unite, begetBlock, mates, dominionShare, claimant, claimGods, resolveRound, AMBITION_MEASURE, longGame, ambitionSteps, ambitions, tarot, previewOrder, LEGEND_TEXT, legendName, defense, fullMoon, stateMembers, hasBuilding, buildingWeights, deedCount, devotion, deedWeights, HOLY_REACH, holySites, spreadFaith, demandMet, rollEvent, CUTS, nextPhase, scores, endAge, prayerFor, answers, claimPaths, checkVictory };
+return { MAX_ACTIONS, MAX_HEXES, YEARS_PER_ROUND, ART_FULL, POWER, HEGEMONY, hegemonyShare, CONCORD, WONDERS_WIN, FAITH, concordPacts, fullGods, newGame, migrate, keepDomains, finishKeep, resolveSwap, finishDraft, heldNatural, previewWorld, mapPicker, chooseMap, ENDLESS_TARGET, era, years, godName, has, trait, coastal, isBeast, hasArt, wonderHolder, powers, routesAt, riteDomains, actionCost, maxHexes, maxActions, ordersFor, budget, actionsFor, checkOrder, addOrder, findClashes, rollOff, hasPact, makePact, breakPact, standing, pantheonOf, allied, pantheonRoom, unaligned, unite, begetBlock, mates, sireBlock, sireMates, questText, dominionShare, claimant, claimGods, resolveRound, AMBITION_MEASURE, longGame, ambitionSteps, ambitions, tarot, previewOrder, LEGEND_TEXT, legendName, defense, fullMoon, stateMembers, hasBuilding, buildingWeights, deedCount, devotion, deedWeights, HOLY_REACH, holySites, spreadFaith, demandMet, rollEvent, CUTS, nextPhase, scores, endAge, prayerFor, answers, claimPaths, checkVictory };
 })();
 M.ai = (() => {
 // AI gods for solo play (PD section 8): hidden domains, a 2+1 action split from the domain priority table,
@@ -4779,7 +4887,7 @@ function startDiplomacy(g) {
   g.offers = [];
   g.called = [];
   g.invites = [];
-  const ais = G.fullGods(g).filter((p) => p.ai); // a divine child leaves talks to its elders
+  const ais = G.fullGods(g).filter((p) => p.ai); // a godly child leaves talks to its elders
   const humans = g.players.filter((p) => !p.ai);
   for (const a of ais) {
     for (const h of humans) {
@@ -4902,15 +5010,14 @@ const INTENTS = {
   fightEvil: (x) => attack(x, x.w.cells.filter((c) => G.isBeast(c) && c.feature.type !== 'monster' && x.dist(c.i) <= 5), (c) => -x.dist(c.i)),
   // A rival's Apotheosis claim breaks if a power it is patron of falls.
   breakApotheosis: (x) => attack(x, G.powers(x.g).filter((c) => x.g.claims?.some((k) => k.path === 'apotheosis' && k.id !== x.pid && c.feature.patron === k.id))),
-  // A child's first town: near its parent, on good ground with room to grow. It favours a lesser power as the other parent, a demigod most of all.
-  beget: (x) => {
-    const mates = G.mates(x.g, x.pid);
-    const powers = mates.filter(([k]) => k.startsWith('power:'));
-    const hero = powers.find(([k]) => x.w.cells[+k.split(':')[1]].feature.kind === 'demigod');
-    return { type: 'beget', cands: x.w.cells.filter((c) => isLand(c) && x.dist(c.i) <= 2), goal: (c) => neighbors(x.w, c.i).filter((n) => isLand(x.w.cells[n]) && !x.w.cells[n].settlement).length,
-      detail: () => (hero || (powers.length && x.rng.die(2) === 1 ? x.rng.pick(powers) : x.rng.pick(mates)))[0] };
-  },
+  // A child's first town: near its parent, on good ground with room to grow.
+  beget: (x) => ({ type: 'beget', cands: x.w.cells.filter((c) => isLand(c) && x.dist(c.i) <= 2), goal: (c) => neighbors(x.w, c.i).filter((n) => isLand(x.w.cells[n]) && !x.w.cells[n].settlement).length,
+    detail: () => x.rng.pick(G.mates(x.g, x.pid))[0] }),
+  sire: (x) => ({ type: 'sire', cands: x.own, goal: () => 0, detail: () => x.rng.pick(G.sireMates(x.g, x.pid))[0] }),
+  // Helps its own demigod through a trial.
+  aid: (x) => ({ type: 'court', cands: G.powers(x.g, 'demigod').filter((c) => c.feature.patron === x.pid && c.feature.quest && !c.feature.quest.done && c.feature.quest.key !== 'labour' && distance(x.w, c.i, c.feature.quest.site) <= 1), goal: () => 0 }),
   claimThrone: (x) => ({ type: 'claim', cands: x.w.cells.filter((c) => c.feature?.type === 'throne'), goal: () => 5 }),
+  seekThrone: (x) => settleToward(x, x.w.cells.filter((c) => isThrone(x, c)), 1),
   settleThrone: (x) => settleIntent(x, (c) => (neighbors(x.w, c.i).some((n) => isThrone(x, x.w.cells[n])) || isThrone(x, c) ? 8 : 0)),
   ascend: (x) => ({ type: 'ascend', cands: x.own, goal: () => 0, detail: () => pickRite(x) }),
   landmark: (x) => ({ type: 'landmark', cands: x.own.flatMap((c) => [c, ...neighbors(x.w, c.i).map((n) => x.w.cells[n])]).filter((c) => !c.landmark && isLand(c)),
@@ -5120,6 +5227,8 @@ function planTurn(g, pid) {
   const spend = p.domains[0] === 'Time' && G.era(g) !== 'late' ? max - 1 : max;
   const room = p.domains.length < MAX_DOMAINS;
   // Until its secret Tarot card is fulfilled, an AI god gives its first order every round to the card, and its first two in the late era.
+  // A godly child looks for its throne before anything else, ranging far until it senses one.
+  if (p.child) tryIntent(x, 'claimThrone') || tryIntent(x, 'seekThrone') || tryIntent(x, 'settleFar');
   const card = G.tarot(g, pid);
   if (card && !card.done) {
     for (let n = G.era(g) === 'late' ? 2 : 1; n > 0; n--) TAROT[p.tarot].plan.some((name) => tryIntent(x, name));
@@ -5128,7 +5237,9 @@ function planTurn(g, pid) {
   if (room) tryIntent(x, 'claimThrone') || tryIntent(x, 'settleThrone');
   const threat = x.w.cells.filter((c) => G.isBeast(c) && c.feature.type !== 'monster' && x.dist(c.i) <= 4);
   if (threat.length) { tryIntent(x, 'fightEvil'); if (threat.some((c) => x.dist(c.i) <= 2) || ['Light', 'Twilight'].some((d) => p.domains.includes(d))) tryIntent(x, 'fightEvil'); }
-  if (g.round >= 3 && !G.begetBlock(g, pid) && rng.die(3) === 1) tryIntent(x, 'beget');
+  if (g.round >= 3 && !G.begetBlock(g, pid) && rng.die(2) === 1) tryIntent(x, 'beget');
+  tryIntent(x, 'aid');
+  if (g.round >= 3 && x.own.length && !G.sireBlock(g, pid) && rng.die(10) === 1) tryIntent(x, 'sire');
   // A lair next to its towns is cleared with two attacks, not walls that it knocks down again.
   if (tryIntent(x, 'clearLair')) tryIntent(x, 'clearLair');
   // Mortal agency: answer a cult in its own lands, now and then call a cult that worships it, bless a building or raise a legend.
@@ -5249,7 +5360,7 @@ const MORTAL = [
   ['Deeds: pilgrimage', /^Pilgrims of/], ['Deeds: expedition', /^Explorers set out/], ['Deeds: festival', /holds a great festival/], ['Deeds: saint', /^A saint of/], ['Deeds: tithes', /pay tithes to/], ['Deeds: spoils', /bring home spoils/],
   ['Deeds: intermarriage', /people wed the people of/], ['Deeds: caravan', /^Caravans of/], ['Deeds: petition', /petitions to join/],
   ['Deeds: schism', /^A schism splits/], ['Deeds: feud', /^A feud breaks out/], ['Deeds: bandits', /^Bandits raid/], ['Deeds: rebellion', /^Rebellion!|^Unrest in/], ['Apostasy', /^Apostasy!/],
-  ['Pantheons founded', / found a pantheon: /], ['Gods who joined a pantheon later', / joins? the .*\.$/], ['Gods cast out of a pantheon', /is cast out of/], ['Divine children born', /^A divine child is born to|raises the demigod/], ['Children who became full gods', /^A divine child no longer/],
+  ['Pantheons founded', / found a pantheon: /], ['Gods who joined a pantheon later', / joins? the .*\.$/], ['Gods cast out of a pantheon', /is cast out of/], ['Godly children born', /^A godly child is born to/], ['Godly children who became full gods', /^A child no longer/], ['Demigods raised by gods', /have a child: the demigod/], ['Demigods who fell', /fails its trial again and falls/], ['Demigods risen to godhood', /rises to godhood/],
   ['Prayers answered', /answers its peoples' prayer/], ['Powers courted', /courts .* \(favour/], ['New patrons', /as its patron/], ['Powers wrathful', /turns wrathful/], ['Powers slain', /takes the Heart of/], ['Demigods', /ascends as a demigod|comes of age at/], ['Prayers ignored', /prayed for .* and heard nothing/],
 ];
 
@@ -5427,7 +5538,7 @@ M.map = (() => {
 // Renders a world as an SVG string. Pointy-top hexes, odd rows shifted right.
 // Visual layers, bottom to top: biome fill → state territory wash → routes → rivers and ley lines → culture and faith edges → state and province borders → relief texture → markers.
 // Every marker is drawn by one function (MARK) so the map, the map key and the hex card all show the same symbol.
-const { BIOMES, RELIEF, ARTIFACT_EFFECTS, ALL_TRAITS, WONDER_TEXT, BUILDINGS, CULT_ROUNDS, LESSER_POWERS, POWER_DEMANDS } = M.data;
+const { BIOMES, RELIEF, ARTIFACT_EFFECTS, ALL_TRAITS, WONDER_TEXT, BUILDINGS, CULT_ROUNDS, LESSER_POWERS, POWER_DEMANDS, QUESTS } = M.data;
 const { hexLabel, neighbors, placeNames } = M.world;
 
 const S = 10, HW = Math.sqrt(3) * S;
@@ -5632,7 +5743,7 @@ function hexFacts(world, i, { players = [], states = [], artifacts = [], legends
     const notes = { evil: f.awake ? 'Attack it, alone or with other gods: attacks add up.' : '', monster: `Batters settlements within 2 hexes, about every other round${f.tamer !== undefined ? `, sparing ${god(f.tamer)}` : ''}.`,
       pretender: f.domain ? (f.ascended ? `Has seized ${f.domain}. Slay it to take the domain.` : `Reaches for ${f.domain}; ascends at the end of round ${f.ascends} unless slain.`) : '',
       throne: 'A god with a settlement on or next to it may claim this domain.', wonder: `${WONDER_TEXT[f.name] || ''} It works for the god with a settlement on or next to it.`,
-      power: `${LESSER_POWERS[f.kind]?.boon || ''} Patron: ${f.patron === null || f.patron === undefined ? 'none yet' : god(f.patron)}. Favour: ${Object.entries(f.favor || {}).filter(([, v]) => v).map(([k, v]) => `${god(+k)} ${v}`).join(', ') || 'none'}. Demands: ${POWER_DEMANDS[f.demand?.kind || 'tribute'].name.toLowerCase()}${f.demand?.kind === 'foe' ? ` (${god(f.demand.foe)})` : ''}.${f.wrath ? ' Wrathful: it batters settlements within 2 hexes until a god courts or slays it.' : ''}`,
+      power: `${f.quest ? `On a quest: ${QUESTS[f.quest.key].name}. ` : ''}${LESSER_POWERS[f.kind]?.boon || ''} Patron: ${f.patron === null || f.patron === undefined ? 'none yet' : god(f.patron)}. Favour: ${Object.entries(f.favor || {}).filter(([, v]) => v).map(([k, v]) => `${god(+k)} ${v}`).join(', ') || 'none'}. Demands: ${POWER_DEMANDS[f.demand?.kind || 'tribute'].name.toLowerCase()}${f.demand?.kind === 'foe' ? ` (${god(f.demand.foe)})` : ''}.${f.wrath ? ' Wrathful: it batters settlements within 2 hexes until a god courts or slays it.' : ''}`,
       battlefield: `Fought over in round ${f.round}.`,
       rift: 'Demons, strange peoples or lost relics may come through each round. Attack it to close it (3 Divine Power), or settle beside it as an Infernal or Arcana god to bind it.' };
     rows.push({ svg: FEATURE[f.type] ? swatch('feature', { type: f.type }) : '', head: names[f.type] || f.type, text: notes[f.type] || '' });
@@ -5666,7 +5777,7 @@ return { FEATURE, MARK, visibleFeature, renderMap, swatch, FEATURE_NOTE, MAP_KEY
 })();
 M.wiki = (() => {
 // The in-game wiki: every rule a player can look up, built from the rules tables so it changes when they do.
-const { DOMAINS, DOMAIN_INFO, DOMAIN_POWERS, UNCLAIMED_EFFECTS, NATURAL_DOMAINS, PEOPLE_TRAITS, PEOPLE_TRAIT_COUNT, RACES, ARTIFACT_EFFECTS, ANCIENT_ARTIFACTS, PANTHEON, VICTORIES, MORTAL_DEEDS, PRAYER, PRAYERS, LESSER_POWERS, POWER_FAVOR, POWER_DEMANDS, RELIC_TYPES, CURSE_TEXT, CURSE_CHANCE,
+const { DOMAINS, DOMAIN_INFO, DOMAIN_POWERS, UNCLAIMED_EFFECTS, NATURAL_DOMAINS, PEOPLE_TRAITS, PEOPLE_TRAIT_COUNT, RACES, ARTIFACT_EFFECTS, ANCIENT_ARTIFACTS, PANTHEON, QUEST, QUESTS, VICTORIES, MORTAL_DEEDS, PRAYER, PRAYERS, LESSER_POWERS, POWER_FAVOR, POWER_DEMANDS, RELIC_TYPES, CURSE_TEXT, CURSE_CHANCE,
   ANCIENT_EVILS, AMBITIONS, AMBITION_POWER, TAROT, ACTIONS, MAX_DOMAINS, LEGEND_KINDS, LEGEND_ROUNDS, EVENTS, EVENT_DECKS, WONDERS, WONDER_TEXT, WONDER_LORE, BIOMES, RELIEF,
   BUILDINGS, MAX_BUILDINGS, CULT_ROUNDS, RACE_TRAITS, ALL_TRAITS, DEEDS, DEVOTION } = M.data;
 const { MAX_ACTIONS, MAX_HEXES, YEARS_PER_ROUND, ENDLESS_TARGET, LEGEND_TEXT, POWER, ART_FULL, HOLY_REACH, CUTS } = M.game;
@@ -5719,7 +5830,7 @@ function wikiSections() {
         `${POWER.evil} for each ancient evil you helped defeat`,
         `1 for every ${POWER.faithPer} hexes where your peoples live, and 1 for each temple in your settlements`,
         `${AMBITION_POWER} for each Ambition step reached`,
-        `${PANTHEON.child} for each divine child you are a parent of, ${PANTHEON.grown} once it is a full god`,
+        `${PANTHEON.child} for each godly child you are a parent of, ${PANTHEON.grown} once it is a full god, and ${PANTHEON.grown} for a demigod of yours that has risen`,
         'Plus trade from pacts and markets, and the bonuses domains, traits and artifacts give',
       ].map((t) => `<li>${esc(t)}</li>`).join('')}</ul>`),
     ] },
@@ -5756,14 +5867,16 @@ function wikiSections() {
       ...Object.values(POWER_DEMANDS).map((d) => entry(d.name, p(d.text))),
       entry('Wrath', p(`A power nobody courts for ${POWER_FAVOR.neglect} rounds turns wrathful: it batters settlements within 2 hexes about every other round until a god courts it. In the late era a wrathful power may reach for an empty throne like a would-be god.`)),
       entry('Slaying a power', p(`Any god may attack a lesser power (defense d6 + ${POWER_FAVOR.defense}; gods attacking it together add up). Each slayer gains ${POWER_FAVOR.slay} Divine Power and the hardest striker takes its heart as a relic, but every other god with favour loses 1 Devotion, and powers of the same kind drop the slayers' favour to 0.`)),
-      entry('Demigods', p(`The middle-era event A Demigod Is Born adds a demigod hero to the map. A legend that lives out a full span may also ascend as a demigod instead of dying (on a ${POWER_FAVOR.ascend} on a d12), with its god as patron. That counts toward the Apotheosis victory.`)),
+      entry('Demigods', p(`Gods can raise demigods of their own (see Raise a demigod). The middle-era event A Demigod Is Born also adds a demigod hero to the map. A legend that lives out a full span may also ascend as a demigod instead of dying (on a ${POWER_FAVOR.ascend} on a d12), with its god as patron. That counts toward the Apotheosis victory.`)),
       ...Object.values(LESSER_POWERS).map((k) => entry(k.name, p(`${k.boon} Found at: ${k.site.toLowerCase()}. Suits ${k.domains.join(', ')}.`))),
     ] },
-    { id: 'pantheons', title: 'Pantheons and divine children', entries: [
+    { id: 'pantheons', title: 'Pantheons, children and demigods', entries: [
       entry('Pantheons', p(`When ${PANTHEON.min} or more gods agree in diplomacy, they can found a pantheon. Every member holds a pact with every other, and a town within 2 hexes of a fellow member's town gets +1 defense. A pantheon holds at most half the gods (but always ${PANTHEON.min}), not counting children. In solo games you call the gods you hold pacts with, or ask to join a pantheon one of them is in; each answers with the pact roll, +2 for the pact you share.`)),
       entry('Betraying a pantheon', p(`A god that attacks a fellow member breaks the pact and is cast out. With fewer than ${PANTHEON.min} gods left, the pantheon falls apart.`)),
-      entry('Divine children', p(`${ACTIONS.beget.help} The child holds one domain of its parents' (or one its lesser power suits), swears pacts with the whole pantheon, and plays its own turns with ${PANTHEON.actions} actions a round. It can't win on its own while it is a child, but shares its pantheon's Dominion.`)),
-      entry('Becoming a full god', p(`A divine child becomes a full god, with ${MAX_ACTIONS} actions and every way to win, when it takes a throne: by any of the usual ways, or by itself once it is ${PANTHEON.age} rounds old and has ${PANTHEON.power} Divine Power.`)),
+      entry('Godly children', p(`${ACTIONS.beget.help} The child plays its own turns with ${PANTHEON.actions} actions a round and shares its pantheon's pacts. It can't win on its own while it is a child, but shares its pantheon's Dominion.`)),
+      entry('Seeking a throne', p(`For each godly child, an empty throne hides somewhere in the world. The child senses a hidden throne within ${PANTHEON.sense} hexes of its towns, 1 hex further each round it lives, and becomes a full god, with ${MAX_ACTIONS} actions and every way to win, when it claims one. Any other god that finds the throne first can take it.`)),
+      entry('Demigod quests', p(`A demigod with a patron walks up to ${QUEST.walk} hexes a round to the site of its quest and faces a trial: ${QUEST.need} or more on a d6, +${QUEST.aid} in a round its patron courts it, +${QUEST.blood} if a lesser power is its other parent. Failing ${QUEST.lives} times kills it. Success raises it to godhood: a full AI god with a free throne's domain, in its patron's pantheon if there is one. A rival that wins more of its favour becomes its patron, and gains its loyalty.`)
+        + dl(Object.values(QUESTS).map((q) => [q.name, esc(`${q.text[0].toUpperCase()}${q.text.slice(1)}.${q.trial ? ` ${q.trial}` : ''}`)]))),
     ] },
     { id: 'legends', title: 'Legends', entries: [
       entry('Raising a legend', p(`${ACTIONS.legend.help} A legend lives ${LEGEND_ROUNDS} rounds.`)),
@@ -5861,7 +5974,7 @@ M.export = (() => {
 // Turns a game into a TTRPG setting a GM can build on (PD section 9, "Setting export").
 const { BIOMES, RELIEF, UNCLAIMED_EFFECTS, DOMAIN_POWERS, PEOPLE_TRAITS, ARTIFACT_EFFECTS, RELIC_TYPES, LESSER_POWERS, WONDER_TEXT, BUILDINGS, ALL_TRAITS, RACE_TRAITS, raceTrait } = M.data;
 const { hexLabel } = M.world;
-const { godName, scores, years, ambitions, tarot } = M.game;
+const { godName, scores, years, ambitions, questText, tarot } = M.game;
 
 function toMarkdown(g) {
   const w = g.world;
@@ -5881,13 +5994,13 @@ function toMarkdown(g) {
     L.push(`### ${p.godName || p.name}`, '',
       `- **Played by:** ${p.name}`,
       `- **Domains:** ${p.domains.join(' and ')}`,
-      ...(p.parents ? [`- **Parents:** ${[...p.parents.map((q) => godName(g, q)), ...(p.mate ? [p.mate] : [])].join(' and ')}. ${p.child ? `A divine child, born in round ${p.born}, that holds no throne yet` : `Born a divine child in round ${p.born}, now a full god`}.`] : []),
+      ...(p.parents ? [`- **${p.demigod ? 'Born of' : 'Parents'}:** ${[...p.parents.map((q) => godName(g, q)), ...(p.mate ? [p.mate] : [])].join(' and ')}. ${p.demigod ? `Once a demigod, risen to godhood in round ${p.born}` : p.child ? `A godly child, born in round ${p.born}, still seeking a throne` : `Born a godly child in round ${p.born}, now a full god`}.`] : []),
       `- **Alignment:** ${p.alignment || 'unknown'}`,
       `- **Domain powers:** ${p.domains.map((d) => `${d}: ${DOMAIN_POWERS[d].passive}`).join(' ')}`,
       `- **Chosen people:** ${p.people?.name || p.followers || 'unknown'}${p.people?.race ? ` (${p.people.race})` : ''}${RACE_TRAITS[raceTrait(p.people?.race)] ? `. Racial trait: ${RACE_TRAITS[raceTrait(p.people.race)].name} (${RACE_TRAITS[raceTrait(p.people.race)].text})` : ''}${p.traits?.length ? `. Traits: ${p.traits.map((t) => `${PEOPLE_TRAITS[t].name} (${PEOPLE_TRAITS[t].text})`).join('; ')}` : ''}`,
       ...(p.parents ? [] : [`- **Signature artifact:** ${p.artifact || `${p.godName}'s relic`}${RELIC_TYPES[p.artifactType] ? `, ${RELIC_TYPES[p.artifactType].name.toLowerCase()}` : ''}${ARTIFACT_EFFECTS[p.artifactEffect] ? ` (${ARTIFACT_EFFECTS[p.artifactEffect].name}: ${ARTIFACT_EFFECTS[p.artifactEffect].text})` : ''}`]),
       `- **Ambitions:** ${ambitions(g, p.id).map((a) => `${a.domain}, ${a.name} (${a.text.toLowerCase()}: ${a.steps.join(', ')}): ${a.reached} of ${a.steps.length} steps`).join('; ')}`,
-      `- **Divine Power:** ${s.power} (${s.settlements} settlements, ${s.states} states, ${s.artifacts} artifacts, ${s.wonders} wonders, ${s.legends} legends, ${s.evils} evils fought down, ${s.thrones} thrones claimed, ${s.ambition} from Ambitions, ${s.trade + s.domain + s.faith + s.favor + s.children} from trade, domains, faith, favor and divine children)`);
+      `- **Divine Power:** ${s.power} (${s.settlements} settlements, ${s.states} states, ${s.artifacts} artifacts, ${s.wonders} wonders, ${s.legends} legends, ${s.evils} evils fought down, ${s.thrones} thrones claimed, ${s.ambition} from Ambitions, ${s.trade + s.domain + s.faith + s.favor + s.children} from trade, domains, faith, favor and godly children)`);
     const card = g.stage === 'end' && tarot(g, p.id); // secret until the game ends
     if (card) L.push(`- **Tarot:** ${card.name} (${card.text}: ${card.now} of ${card.target}), ${card.done ? 'fulfilled' : 'not fulfilled'}`);
     if (p.lore) L.push('', p.lore);
@@ -5925,7 +6038,7 @@ function toMarkdown(g) {
   }
   for (const c of w.cells.filter((x) => x.landmark)) L.push(`- **${c.landmark.name}** ${at(c.i)}: a landmark raised by ${godName(g, c.landmark.god)} in round ${c.landmark.round}.`);
   for (const c of w.cells.filter((x) => x.feature?.type === 'wonder' && !x.feature.hidden)) L.push(`- **The ${c.feature.name}** ${at(c.i)}: a wonder, found by ${godName(g, c.feature.foundBy)}. ${WONDER_TEXT[c.feature.name] || ''}`);
-  for (const c of w.cells.filter((x) => x.feature?.type === 'power')) L.push(`- **${c.feature.name}** ${at(c.i)}: a ${LESSER_POWERS[c.feature.kind].name.toLowerCase()}, a lesser power${c.feature.patron !== null ? `, patron of ${godName(g, c.feature.patron)}` : ' with no patron'}. ${LESSER_POWERS[c.feature.kind].boon}`);
+  for (const c of w.cells.filter((x) => x.feature?.type === 'power')) L.push(`- **${c.feature.name}** ${at(c.i)}: a ${LESSER_POWERS[c.feature.kind].name.toLowerCase()}, a lesser power${c.feature.patron !== null ? `, patron of ${godName(g, c.feature.patron)}` : ' with no patron'}. ${questText(g, c)}${LESSER_POWERS[c.feature.kind].boon}`);
   for (const c of w.cells.filter((x) => x.feature?.type === 'ruins')) L.push(`- **Ruins${c.feature.of ? ` of ${c.feature.of}` : ''}** ${at(c.i)}: ${place(c)}.`);
   for (const c of w.cells.filter((x) => x.feature?.type === 'springs')) L.push(`- **Hot springs** ${at(c.i)}: ${place(c)}.`);
   for (const c of w.cells.filter((x) => x.feature?.type === 'battlefield')) L.push(`- **The ${c.feature.name}** ${at(c.i)}: a battlefield from round ${c.feature.round}.`);
@@ -6733,9 +6846,11 @@ function phasePanel() {
 // The standing pantheons and who is in them, children with their parents.
 function pantheons() {
   const all = G.standing(g);
-  if (!all.length) return '';
-  const member = (m) => { const p = g.players[m]; return `<li>${chip(p)} ${god(m)}${p.parents ? ` <span class="hint">${p.child ? 'divine child' : 'grown child'} of ${[...p.parents.map(god), ...(p.mate ? [esc(p.mate)] : [])].join(' and ')}</span>` : ''}</li>`; };
-  return `<section class="card tight" id="pantheons"><h3>Pantheons</h3>${all.map((x) => `<h4>${esc(x.name)} <span class="hint">since round ${x.founded}</span></h4><ul class="pacts">${x.members.map(member).join('')}</ul>`).join('')}</section>`;
+  const heroes = G.powers(g, 'demigod').filter((c) => c.feature.quest);
+  const seekers = g.players.filter((p) => p.child);
+  if (!all.length && !heroes.length && !seekers.length) return '';
+  const member = (m) => { const p = g.players[m]; return `<li>${chip(p)} ${god(m)}${p.parents ? ` <span class="hint">${p.demigod ? 'risen demigod, born of' : p.child ? 'godly child of' : 'grown child of'} ${[...p.parents.map(god), ...(p.mate ? [esc(p.mate)] : [])].join(' and ')}</span>` : ''}</li>`; };
+  return `<section class="card tight" id="pantheons">${all.length ? '<h3>Pantheons</h3>' : ''}${all.map((x) => `<h4>${esc(x.name)} <span class="hint">since round ${x.founded}</span></h4><ul class="pacts">${x.members.map(member).join('')}</ul>`).join('')}${heroes.length + seekers.length ? `<h3>Roads to godhood</h3><ul class="pacts">${seekers.map((p) => `<li>${chip(p)} <strong>${god(p.id)}</strong>, a godly child, seeks a hidden throne.</li>`).join('')}${heroes.map((c) => `<li><strong>${esc(c.feature.name)}</strong>, demigod of ${god(c.feature.patron)}, at ${hexLabel(g.world, c.i)}. ${esc(G.questText(g, c))}</li>`).join('')}</ul>` : ''}</section>`;
 }
 
 // Solo: call your pact partners together, accept an invitation, or ask to join a pantheon.
@@ -6752,14 +6867,14 @@ function soloPantheon(me) {
   return `<h3>Pantheon</h3>${mine ? `<p>You belong to <strong>${esc(mine.name)}</strong> with ${mine.members.filter((m) => m !== me).map(god).join(', ')}.</p>` : ''}
     ${invites.map((v) => `<p>${god(v.from)} invites you into <strong>${esc(g.pantheons[v.pantheon].name)}</strong>. <button data-join="${v.pantheon}">Accept</button></p>`).join('')}
     ${called ? '<p class="hint">You have made your call for this round.</p>' : call + open.map((x) => `<p><button data-askjoin="${x.id}">Ask to join ${esc(x.name)}</button></p>`).join('')}
-    <p class="hint">A pantheon's gods hold pacts with each other, their towns near each other get +1 defense, they can raise divine children, and they can win together (Dominion). Attack a fellow member and you are cast out.</p>`;
+    <p class="hint">A pantheon's gods hold pacts with each other, their towns near each other get +1 defense, they can raise godly children, and they can win together (Dominion). Attack a fellow member and you are cast out.</p>`;
 }
 
 // Group games: the gods agree out loud, and the table records it.
 function tablePantheons() {
   const free = G.unaligned(g), open = G.standing(g).filter((x) => G.pantheonRoom(g, x) > 0);
   if (free.length < PANTHEON.min && !(free.length && open.length)) return '';
-  return `<details${ui.panErr ? ' open' : ''}><summary>Found or join a pantheon</summary><form id="unite"><p class="hint">When ${PANTHEON.min} or more gods agree, tick them here. They swear pacts with each other, can raise divine children and can win together (Dominion).</p>
+  return `<details${ui.panErr ? ' open' : ''}><summary>Found or join a pantheon</summary><form id="unite"><p class="hint">When ${PANTHEON.min} or more gods agree, tick them here. They swear pacts with each other, can raise godly children and can win together (Dominion).</p>
     <fieldset><legend>Gods who agree</legend>${free.map((p) => `<label><input type="checkbox" name="god" value="${p.id}"> ${chip(p)} ${god(p.id)}</label>`).join('')}</fieldset>
     <label>Pantheon <select name="pan"><option value="">A new one</option>${open.map((x) => `<option value="${x.id}">${esc(x.name)}</option>`).join('')}</select></label>
     <label>Name, if new <input name="name" maxlength="60" placeholder="the Dawn Host"></label>
@@ -6812,7 +6927,7 @@ function planningPanel() {
     ${p.secrets.length ? `<details open><summary>Your secrets</summary><ul>${p.secrets.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></details>` : ''}
     ${p.prayer?.round === g.round ? `<p class="claim"><strong>Your peoples pray for ${esc(p.prayer.text)}.</strong> ${esc(PRAYERS[p.prayer.kind].answer)}${['peace', 'truce'].includes(p.prayer.kind) ? ' (pacts in diplomacy)' : ''}. Answered: +${PRAYER.power} Divine Power and +${PRAYER.devotion} Devotion. Ignored: ${PRAYER.ignored} Devotion.${orders.some((o) => G.answers(g, pid, p.prayer, o)) ? ' <strong>An order below answers it.</strong>' : ''}</p>` : ''}
     <p><strong>Actions ${b.actions}/${b.max}</strong>${b.max > G.MAX_ACTIONS ? ' (extra from saved time or an hourglass)' : ''} · Hexes ${b.hexes}/${G.maxHexes(g, pid)}</p>
-    <ol class="orders">${orders.map((o, k) => `<li>${esc(ACTIONS[o.type].name)} at ${hexLabel(g.world, o.hex)}${o.detail ? `: ${esc(o.type === 'artifact' ? o.detail.replace(/^(\w+)\|/, (m, e) => `${ARTIFACT_EFFECTS[e]?.name || e}, `).replace(/\|(\w+)$/, (m, t) => ` (${RELIC_TYPES[t]?.name || t})`) : o.type === 'beget' ? `with ${G.mates(g, pid).find(([k]) => k === o.detail)?.[1] || 'its other parent'}` : o.detail)}` : ''}${o.cost > 1 ? ` (${o.cost} actions)` : ''}${G.answers(g, pid, p.prayer?.round === g.round ? p.prayer : null, o) ? ' · <em>answers the prayer</em>' : ''}
+    <ol class="orders">${orders.map((o, k) => `<li>${esc(ACTIONS[o.type].name)} at ${hexLabel(g.world, o.hex)}${o.detail ? `: ${esc(o.type === 'artifact' ? o.detail.replace(/^(\w+)\|/, (m, e) => `${ARTIFACT_EFFECTS[e]?.name || e}, `).replace(/\|(\w+)$/, (m, t) => ` (${RELIC_TYPES[t]?.name || t})`) : ['beget', 'sire'].includes(o.type) ? `with ${(o.type === 'sire' ? G.sireMates : G.mates)(g, pid).find(([k]) => k === o.detail)?.[1] || 'its other parent'}` : o.detail)}` : ''}${o.cost > 1 ? ` (${o.cost} actions)` : ''}${G.answers(g, pid, p.prayer?.round === g.round ? p.prayer : null, o) ? ' · <em>answers the prayer</em>' : ''}
       <button class="ghost" data-del="${k}" aria-label="Remove order ${k + 1}">✕</button></li>`).join('')}</ol>
     <label class="aim">Show where I can <select id="aim">${G.actionsFor(g, pid).map((k) => `<option value="${k}" ${k === ui.action ? 'selected' : ''}>${esc(ACTIONS[k].name)}</option>`).join('')}</select></label>
     <p class="hint">Shaded hexes can't take it. Point at one to see why.</p>
@@ -6831,6 +6946,7 @@ function planningPanel() {
       ${picker('rtype', 'Type', Object.entries(RELIC_TYPES).map(([k, t]) => [k, esc(t.name)]), 'orelic')}
       ${picker('rite', 'Domain to claim', G.riteDomains(g).map((d) => [d, esc(d)]), 'orite')}
       ${picker('mate', 'Other parent', G.mates(g, pid).map(([k, n]) => [k, esc(n)]), 'omate')}
+      ${picker('sire', 'Other parent', G.sireMates(g, pid).map(([k, n]) => [k, esc(n)]), 'osire')}
       <p class="error" id="err" role="alert"></p>
       <button>Add order</button>
     </form>`}
@@ -6899,6 +7015,7 @@ function bindPhase() {
     document.getElementById('obuild').hidden = t !== 'inspire';
     document.getElementById('orite').hidden = t !== 'ascend';
     document.getElementById('omate').hidden = t !== 'beget';
+    document.getElementById('osire').hidden = t !== 'sire';
     document.getElementById('odetail').hidden = !['settle', 'spawn', 'landmark', 'state', 'artifact', 'legend', 'raise', 'waystation', 'inter', 'custom'].includes(t);
   };
   form.onchange = (e) => { if (e.target.name === 'type') aim(e.target.value); sync(); };
@@ -6908,7 +7025,7 @@ function bindPhase() {
     const f = new FormData(form);
     const t = f.get('type');
     if (!t) return;
-    const detail = t === 'shape' ? f.get('shape') : t === 'legend' ? `${f.get('kind')}: ${f.get('detail')}` : t === 'artifact' ? `${f.get('effect')}|${f.get('detail')}|${f.get('rtype')}` : t === 'ascend' ? f.get('rite') : t === 'beget' ? f.get('mate') : t === 'inspire' ? f.get('build') : f.get('detail');
+    const detail = t === 'shape' ? f.get('shape') : t === 'legend' ? `${f.get('kind')}: ${f.get('detail')}` : t === 'artifact' ? `${f.get('effect')}|${f.get('detail')}|${f.get('rtype')}` : t === 'ascend' ? f.get('rite') : t === 'beget' ? f.get('mate') : t === 'sire' ? f.get('sire') : t === 'inspire' ? f.get('build') : f.get('detail');
     const err = G.addOrder(g, g.planIndex, t, ui.selected, detail);
     if (err) { document.getElementById('err').textContent = err; return; }
     render();
@@ -6930,7 +7047,7 @@ function scoreboard() {
   const s = G.scores(g);
   const top = Math.max(1, ...g.players.map((p) => s[p.id].power));
   return `<section class="card tight"><h3>Divine Power</h3><table class="scores"><thead><tr><th scope="col">God</th><th scope="col">Power</th><th scope="col">Settl.</th><th scope="col">States</th><th scope="col" title="Divine Power from Ambition steps">Amb.</th><th scope="col" title="Devotion, 0 to 10: how the god's peoples feel about it">Dev.</th><th scope="col">Legacy</th><th scope="col">Land</th></tr></thead><tbody>
-    ${g.players.map((p) => { const x = s[p.id]; const legacy = `${x.artifacts} artifacts, ${x.legends} legends, ${x.wonders} wonders, ${x.evils} evils fought down, ${x.thrones} thrones claimed; bonus power: Ambitions ${x.ambition}, trade ${x.trade}, divine children ${x.children}, domains ${x.domain}, faith ${x.faith}, favor ${x.favor}`;
+    ${g.players.map((p) => { const x = s[p.id]; const legacy = `${x.artifacts} artifacts, ${x.legends} legends, ${x.wonders} wonders, ${x.evils} evils fought down, ${x.thrones} thrones claimed; bonus power: Ambitions ${x.ambition}, trade ${x.trade}, children and demigods ${x.children}, domains ${x.domain}, faith ${x.faith}, favor ${x.favor}`;
       return `<tr><th scope="row">${chip(p)} ${esc(p.godName)}${p.child ? ' <span class="hint">child</span>' : ''}</th><td><span class="bar" style="--c:${p.color};--w:${(x.power / top) * 100}%">${x.power}</span></td><td>${x.settlements}</td><td>${x.states}</td><td>${x.ambition}</td><td>${devotionText(p)}</td><td title="${esc(legacy)}">${x.artifacts + x.legends + x.wonders + x.evils + x.thrones}</td><td>${Math.round(x.share * 100)}%</td></tr>`; }).join('')}
     </tbody></table><p class="hint">Early wins (Hegemony, Concord, a pantheon's Dominion) are claimed for a round first: see the wiki. Legacy counts artifacts, legends, wonders, evils fought down and thrones claimed (point at it for the full breakdown). Devotion of 8 or more (Fervent) gives a god's peoples 2 deeds a round; 3 or less (Restless) brings trouble; at 0 a town forsakes its god.</p></section>`;
 }

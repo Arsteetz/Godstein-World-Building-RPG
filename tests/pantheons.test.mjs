@@ -1,4 +1,4 @@
-// Pantheons, divine children and the shared Dominion win. Run with: npm test
+// Pantheons, godly children and the shared Dominion win. Run with: npm test
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as G from '../js/game.js';
@@ -50,10 +50,10 @@ test('a call to found a pantheon goes only to pact partners', () => {
   assert.equal(!!G.pantheonOf(g, 0), r.ok);
 });
 
-test('two gods raise a divine child: a weaker AI god in their pantheon, worth power to both, that cannot win alone', () => {
+test('two gods raise a godly child: a weaker AI god in their pantheon, worth power to both, that cannot win alone', () => {
   const g = start();
   assert.match(G.begetBlock(g, 0), /pantheon/);
-  const child = bear(g, 'god:1');
+  const child = bear(g, '1');
   assert.equal(g.players.length, 7);
   assert.deepEqual(child.parents, [0, 1]);
   assert.ok(child.child && child.ai && child.domains.length === 1);
@@ -70,32 +70,73 @@ test('two gods raise a divine child: a weaker AI god in their pantheon, worth po
   assert.doesNotMatch(toMarkdown(g), /undefined|NaN/);
 });
 
-test('a demigod with a god as patron joins the pantheon as the child itself', () => {
+test('a child has a throne hidden in the world for it, senses it near its towns and becomes a full god by claiming it', () => {
   const g = start();
-  const c = g.world.cells.filter((x) => isLand(x) && !x.feature).at(-1);
-  c.feature = { type: 'power', kind: 'demigod', name: 'Herra', favor: { 0: 3 }, patron: 0, raised: null, born: 0 };
-  const child = bear(g, `power:${c.i}`);
-  assert.match(child.godName, /^Herra the /);
-  assert.deepEqual([child.parents, child.mate, c.feature], [[0], 'Herra', null]);
-});
-
-test('a child that comes into its power takes a throne and becomes a full god', () => {
-  const g = start();
-  const child = bear(g, 'god:1');
-  child.born = g.round - PANTHEON.age;
-  child.favor = 50;
-  const free = g.unclaimed.length;
+  const child = bear(g, '1');
+  child.favor = 999;
+  const throne = g.world.cells.find((c) => c.feature?.type === 'throne' && c.feature.domain === child.seeks);
+  assert.ok(throne.feature.hidden && g.unclaimed.includes(throne.feature.domain));
+  assert.equal(child.child, true, 'Divine Power alone is not enough');
+  const near = g.world.cells.find((c) => isLand(c) && c !== throne && !c.settlement && distance(g.world, c.i, throne.i) === 1);
+  town(g, child.id, near.i, 9);
+  G.resolveRound(g);
+  assert.ok(child.known.includes(throne.i) || !throne.feature.hidden);
+  const d = throne.feature.domain;
+  assert.equal(G.addOrder(g, child.id, 'claim', throne.i), null);
   G.resolveRound(g);
   assert.equal(child.child, false);
-  assert.equal(child.domains.length, 2);
-  assert.ok(g.unclaimed.length < free);
+  assert.ok(child.domains.includes(d) && child.domains.length === 2 && !g.unclaimed.includes(d));
   assert.ok(G.fullGods(g).includes(child));
   assert.equal(G.scores(g)[0].children, PANTHEON.grown);
 });
 
+// A demigod of god 0 beside a site of the descent, ready for its trial.
+const heroAt = (g) => {
+  const [a] = spots(g);
+  town(g, 0, a);
+  assert.equal(G.addOrder(g, 0, 'sire', a, 'people'), null);
+  G.resolveRound(g);
+  const c = G.powers(g, 'demigod').find((x) => x.feature.parent === 0);
+  const site = g.world.cells.find((x) => distance(g.world, x.i, c.i) === 1 && isLand(x) && !x.settlement);
+  site.feature = { type: 'ruins', explored: true };
+  c.feature.quest = { key: 'descent', site: site.i, fails: 0 };
+  return c;
+};
+
+test('any god can raise one demigod: a hero on the map with a quest, not yet a god', () => {
+  const g = start();
+  const c = heroAt(g);
+  assert.equal(g.players.length, 6);
+  assert.deepEqual([c.feature.patron, c.feature.blood], [0, false]);
+  assert.match(G.sireBlock(g, 0), /already/);
+  assert.match(G.questText(g, c), /The Descent/);
+  assert.equal(G.checkOrder(g, 0, 'court', c.i), null);
+  assert.doesNotMatch(toMarkdown(g), /undefined|NaN/);
+});
+
+test('a demigod that passes its trial rises as a full god; one that fails twice falls', () => {
+  let rose = 0, fell = 0;
+  for (let k = 0; k < 24 && !(rose && fell); k++) {
+    const g = start();
+    const { name } = heroAt(g).feature;
+    assert.equal(G.unite(g, [0, 1, 2]), null);
+    g.rng = 1000 + k * 7919;
+    for (let n = 0; n < 3; n++) G.resolveRound(g);
+    const god = g.players[6];
+    if (god) {
+      rose++;
+      assert.ok(god.godName.startsWith(`${name} the `) && god.demigod && !god.child && god.domains.length === 1);
+      assert.ok(!g.unclaimed.includes(god.domains[0]) && G.pantheonOf(g, god.id) && G.hasPact(g, 0, god.id));
+      assert.equal(G.maxActions(g, god.id), 3 + (god.domains[0] === 'Time' ? god.banked : 0));
+      assert.match(toMarkdown(g), /Once a demigod/);
+    } else if (!G.powers(g, 'demigod').some((c) => c.feature.parent === 0)) { fell++; assert.equal(G.sireBlock(g, 0), null, 'it may try again'); }
+  }
+  assert.ok(rose && fell, `${rose} rose, ${fell} fell`);
+});
+
 test('a pantheon that holds enough settlements for a round wins together, children included', () => {
   const g = start();
-  const child = bear(g, 'god:1');
+  const child = bear(g, '1');
   g.pantheons[0].founded = g.round - PANTHEON.stand;
   for (const c of g.world.cells.filter((x) => isLand(x) && !x.settlement).slice(0, 30)) town(g, c.i % 3, c.i);
   const claim = G.claimPaths(g).find((c) => c.path === 'dominion');

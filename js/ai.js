@@ -150,7 +150,7 @@ function startDiplomacy(g) {
   g.offers = [];
   g.called = [];
   g.invites = [];
-  const ais = G.fullGods(g).filter((p) => p.ai); // a divine child leaves talks to its elders
+  const ais = G.fullGods(g).filter((p) => p.ai); // a godly child leaves talks to its elders
   const humans = g.players.filter((p) => !p.ai);
   for (const a of ais) {
     for (const h of humans) {
@@ -273,15 +273,14 @@ const INTENTS = {
   fightEvil: (x) => attack(x, x.w.cells.filter((c) => G.isBeast(c) && c.feature.type !== 'monster' && x.dist(c.i) <= 5), (c) => -x.dist(c.i)),
   // A rival's Apotheosis claim breaks if a power it is patron of falls.
   breakApotheosis: (x) => attack(x, G.powers(x.g).filter((c) => x.g.claims?.some((k) => k.path === 'apotheosis' && k.id !== x.pid && c.feature.patron === k.id))),
-  // A child's first town: near its parent, on good ground with room to grow. It favours a lesser power as the other parent, a demigod most of all.
-  beget: (x) => {
-    const mates = G.mates(x.g, x.pid);
-    const powers = mates.filter(([k]) => k.startsWith('power:'));
-    const hero = powers.find(([k]) => x.w.cells[+k.split(':')[1]].feature.kind === 'demigod');
-    return { type: 'beget', cands: x.w.cells.filter((c) => isLand(c) && x.dist(c.i) <= 2), goal: (c) => neighbors(x.w, c.i).filter((n) => isLand(x.w.cells[n]) && !x.w.cells[n].settlement).length,
-      detail: () => (hero || (powers.length && x.rng.die(2) === 1 ? x.rng.pick(powers) : x.rng.pick(mates)))[0] };
-  },
+  // A child's first town: near its parent, on good ground with room to grow.
+  beget: (x) => ({ type: 'beget', cands: x.w.cells.filter((c) => isLand(c) && x.dist(c.i) <= 2), goal: (c) => neighbors(x.w, c.i).filter((n) => isLand(x.w.cells[n]) && !x.w.cells[n].settlement).length,
+    detail: () => x.rng.pick(G.mates(x.g, x.pid))[0] }),
+  sire: (x) => ({ type: 'sire', cands: x.own, goal: () => 0, detail: () => x.rng.pick(G.sireMates(x.g, x.pid))[0] }),
+  // Helps its own demigod through a trial.
+  aid: (x) => ({ type: 'court', cands: G.powers(x.g, 'demigod').filter((c) => c.feature.patron === x.pid && c.feature.quest && !c.feature.quest.done && c.feature.quest.key !== 'labour' && distance(x.w, c.i, c.feature.quest.site) <= 1), goal: () => 0 }),
   claimThrone: (x) => ({ type: 'claim', cands: x.w.cells.filter((c) => c.feature?.type === 'throne'), goal: () => 5 }),
+  seekThrone: (x) => settleToward(x, x.w.cells.filter((c) => isThrone(x, c)), 1),
   settleThrone: (x) => settleIntent(x, (c) => (neighbors(x.w, c.i).some((n) => isThrone(x, x.w.cells[n])) || isThrone(x, c) ? 8 : 0)),
   ascend: (x) => ({ type: 'ascend', cands: x.own, goal: () => 0, detail: () => pickRite(x) }),
   landmark: (x) => ({ type: 'landmark', cands: x.own.flatMap((c) => [c, ...neighbors(x.w, c.i).map((n) => x.w.cells[n])]).filter((c) => !c.landmark && isLand(c)),
@@ -491,6 +490,8 @@ export function planTurn(g, pid) {
   const spend = p.domains[0] === 'Time' && G.era(g) !== 'late' ? max - 1 : max;
   const room = p.domains.length < MAX_DOMAINS;
   // Until its secret Tarot card is fulfilled, an AI god gives its first order every round to the card, and its first two in the late era.
+  // A godly child looks for its throne before anything else, ranging far until it senses one.
+  if (p.child) tryIntent(x, 'claimThrone') || tryIntent(x, 'seekThrone') || tryIntent(x, 'settleFar');
   const card = G.tarot(g, pid);
   if (card && !card.done) {
     for (let n = G.era(g) === 'late' ? 2 : 1; n > 0; n--) TAROT[p.tarot].plan.some((name) => tryIntent(x, name));
@@ -499,7 +500,9 @@ export function planTurn(g, pid) {
   if (room) tryIntent(x, 'claimThrone') || tryIntent(x, 'settleThrone');
   const threat = x.w.cells.filter((c) => G.isBeast(c) && c.feature.type !== 'monster' && x.dist(c.i) <= 4);
   if (threat.length) { tryIntent(x, 'fightEvil'); if (threat.some((c) => x.dist(c.i) <= 2) || ['Light', 'Twilight'].some((d) => p.domains.includes(d))) tryIntent(x, 'fightEvil'); }
-  if (g.round >= 3 && !G.begetBlock(g, pid) && rng.die(3) === 1) tryIntent(x, 'beget');
+  if (g.round >= 3 && !G.begetBlock(g, pid) && rng.die(2) === 1) tryIntent(x, 'beget');
+  tryIntent(x, 'aid');
+  if (g.round >= 3 && x.own.length && !G.sireBlock(g, pid) && rng.die(10) === 1) tryIntent(x, 'sire');
   // A lair next to its towns is cleared with two attacks, not walls that it knocks down again.
   if (tryIntent(x, 'clearLair')) tryIntent(x, 'clearLair');
   // Mortal agency: answer a cult in its own lands, now and then call a cult that worships it, bless a building or raise a legend.

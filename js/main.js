@@ -702,9 +702,11 @@ function phasePanel() {
 // The standing pantheons and who is in them, children with their parents.
 function pantheons() {
   const all = G.standing(g);
-  if (!all.length) return '';
-  const member = (m) => { const p = g.players[m]; return `<li>${chip(p)} ${god(m)}${p.parents ? ` <span class="hint">${p.child ? 'divine child' : 'grown child'} of ${[...p.parents.map(god), ...(p.mate ? [esc(p.mate)] : [])].join(' and ')}</span>` : ''}</li>`; };
-  return `<section class="card tight" id="pantheons"><h3>Pantheons</h3>${all.map((x) => `<h4>${esc(x.name)} <span class="hint">since round ${x.founded}</span></h4><ul class="pacts">${x.members.map(member).join('')}</ul>`).join('')}</section>`;
+  const heroes = G.powers(g, 'demigod').filter((c) => c.feature.quest);
+  const seekers = g.players.filter((p) => p.child);
+  if (!all.length && !heroes.length && !seekers.length) return '';
+  const member = (m) => { const p = g.players[m]; return `<li>${chip(p)} ${god(m)}${p.parents ? ` <span class="hint">${p.demigod ? 'risen demigod, born of' : p.child ? 'godly child of' : 'grown child of'} ${[...p.parents.map(god), ...(p.mate ? [esc(p.mate)] : [])].join(' and ')}</span>` : ''}</li>`; };
+  return `<section class="card tight" id="pantheons">${all.length ? '<h3>Pantheons</h3>' : ''}${all.map((x) => `<h4>${esc(x.name)} <span class="hint">since round ${x.founded}</span></h4><ul class="pacts">${x.members.map(member).join('')}</ul>`).join('')}${heroes.length + seekers.length ? `<h3>Roads to godhood</h3><ul class="pacts">${seekers.map((p) => `<li>${chip(p)} <strong>${god(p.id)}</strong>, a godly child, seeks a hidden throne.</li>`).join('')}${heroes.map((c) => `<li><strong>${esc(c.feature.name)}</strong>, demigod of ${god(c.feature.patron)}, at ${hexLabel(g.world, c.i)}. ${esc(G.questText(g, c))}</li>`).join('')}</ul>` : ''}</section>`;
 }
 
 // Solo: call your pact partners together, accept an invitation, or ask to join a pantheon.
@@ -721,14 +723,14 @@ function soloPantheon(me) {
   return `<h3>Pantheon</h3>${mine ? `<p>You belong to <strong>${esc(mine.name)}</strong> with ${mine.members.filter((m) => m !== me).map(god).join(', ')}.</p>` : ''}
     ${invites.map((v) => `<p>${god(v.from)} invites you into <strong>${esc(g.pantheons[v.pantheon].name)}</strong>. <button data-join="${v.pantheon}">Accept</button></p>`).join('')}
     ${called ? '<p class="hint">You have made your call for this round.</p>' : call + open.map((x) => `<p><button data-askjoin="${x.id}">Ask to join ${esc(x.name)}</button></p>`).join('')}
-    <p class="hint">A pantheon's gods hold pacts with each other, their towns near each other get +1 defense, they can raise divine children, and they can win together (Dominion). Attack a fellow member and you are cast out.</p>`;
+    <p class="hint">A pantheon's gods hold pacts with each other, their towns near each other get +1 defense, they can raise godly children, and they can win together (Dominion). Attack a fellow member and you are cast out.</p>`;
 }
 
 // Group games: the gods agree out loud, and the table records it.
 function tablePantheons() {
   const free = G.unaligned(g), open = G.standing(g).filter((x) => G.pantheonRoom(g, x) > 0);
   if (free.length < PANTHEON.min && !(free.length && open.length)) return '';
-  return `<details${ui.panErr ? ' open' : ''}><summary>Found or join a pantheon</summary><form id="unite"><p class="hint">When ${PANTHEON.min} or more gods agree, tick them here. They swear pacts with each other, can raise divine children and can win together (Dominion).</p>
+  return `<details${ui.panErr ? ' open' : ''}><summary>Found or join a pantheon</summary><form id="unite"><p class="hint">When ${PANTHEON.min} or more gods agree, tick them here. They swear pacts with each other, can raise godly children and can win together (Dominion).</p>
     <fieldset><legend>Gods who agree</legend>${free.map((p) => `<label><input type="checkbox" name="god" value="${p.id}"> ${chip(p)} ${god(p.id)}</label>`).join('')}</fieldset>
     <label>Pantheon <select name="pan"><option value="">A new one</option>${open.map((x) => `<option value="${x.id}">${esc(x.name)}</option>`).join('')}</select></label>
     <label>Name, if new <input name="name" maxlength="60" placeholder="the Dawn Host"></label>
@@ -781,7 +783,7 @@ function planningPanel() {
     ${p.secrets.length ? `<details open><summary>Your secrets</summary><ul>${p.secrets.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></details>` : ''}
     ${p.prayer?.round === g.round ? `<p class="claim"><strong>Your peoples pray for ${esc(p.prayer.text)}.</strong> ${esc(PRAYERS[p.prayer.kind].answer)}${['peace', 'truce'].includes(p.prayer.kind) ? ' (pacts in diplomacy)' : ''}. Answered: +${PRAYER.power} Divine Power and +${PRAYER.devotion} Devotion. Ignored: ${PRAYER.ignored} Devotion.${orders.some((o) => G.answers(g, pid, p.prayer, o)) ? ' <strong>An order below answers it.</strong>' : ''}</p>` : ''}
     <p><strong>Actions ${b.actions}/${b.max}</strong>${b.max > G.MAX_ACTIONS ? ' (extra from saved time or an hourglass)' : ''} · Hexes ${b.hexes}/${G.maxHexes(g, pid)}</p>
-    <ol class="orders">${orders.map((o, k) => `<li>${esc(ACTIONS[o.type].name)} at ${hexLabel(g.world, o.hex)}${o.detail ? `: ${esc(o.type === 'artifact' ? o.detail.replace(/^(\w+)\|/, (m, e) => `${ARTIFACT_EFFECTS[e]?.name || e}, `).replace(/\|(\w+)$/, (m, t) => ` (${RELIC_TYPES[t]?.name || t})`) : o.type === 'beget' ? `with ${G.mates(g, pid).find(([k]) => k === o.detail)?.[1] || 'its other parent'}` : o.detail)}` : ''}${o.cost > 1 ? ` (${o.cost} actions)` : ''}${G.answers(g, pid, p.prayer?.round === g.round ? p.prayer : null, o) ? ' · <em>answers the prayer</em>' : ''}
+    <ol class="orders">${orders.map((o, k) => `<li>${esc(ACTIONS[o.type].name)} at ${hexLabel(g.world, o.hex)}${o.detail ? `: ${esc(o.type === 'artifact' ? o.detail.replace(/^(\w+)\|/, (m, e) => `${ARTIFACT_EFFECTS[e]?.name || e}, `).replace(/\|(\w+)$/, (m, t) => ` (${RELIC_TYPES[t]?.name || t})`) : ['beget', 'sire'].includes(o.type) ? `with ${(o.type === 'sire' ? G.sireMates : G.mates)(g, pid).find(([k]) => k === o.detail)?.[1] || 'its other parent'}` : o.detail)}` : ''}${o.cost > 1 ? ` (${o.cost} actions)` : ''}${G.answers(g, pid, p.prayer?.round === g.round ? p.prayer : null, o) ? ' · <em>answers the prayer</em>' : ''}
       <button class="ghost" data-del="${k}" aria-label="Remove order ${k + 1}">✕</button></li>`).join('')}</ol>
     <label class="aim">Show where I can <select id="aim">${G.actionsFor(g, pid).map((k) => `<option value="${k}" ${k === ui.action ? 'selected' : ''}>${esc(ACTIONS[k].name)}</option>`).join('')}</select></label>
     <p class="hint">Shaded hexes can't take it. Point at one to see why.</p>
@@ -800,6 +802,7 @@ function planningPanel() {
       ${picker('rtype', 'Type', Object.entries(RELIC_TYPES).map(([k, t]) => [k, esc(t.name)]), 'orelic')}
       ${picker('rite', 'Domain to claim', G.riteDomains(g).map((d) => [d, esc(d)]), 'orite')}
       ${picker('mate', 'Other parent', G.mates(g, pid).map(([k, n]) => [k, esc(n)]), 'omate')}
+      ${picker('sire', 'Other parent', G.sireMates(g, pid).map(([k, n]) => [k, esc(n)]), 'osire')}
       <p class="error" id="err" role="alert"></p>
       <button>Add order</button>
     </form>`}
@@ -868,6 +871,7 @@ function bindPhase() {
     document.getElementById('obuild').hidden = t !== 'inspire';
     document.getElementById('orite').hidden = t !== 'ascend';
     document.getElementById('omate').hidden = t !== 'beget';
+    document.getElementById('osire').hidden = t !== 'sire';
     document.getElementById('odetail').hidden = !['settle', 'spawn', 'landmark', 'state', 'artifact', 'legend', 'raise', 'waystation', 'inter', 'custom'].includes(t);
   };
   form.onchange = (e) => { if (e.target.name === 'type') aim(e.target.value); sync(); };
@@ -877,7 +881,7 @@ function bindPhase() {
     const f = new FormData(form);
     const t = f.get('type');
     if (!t) return;
-    const detail = t === 'shape' ? f.get('shape') : t === 'legend' ? `${f.get('kind')}: ${f.get('detail')}` : t === 'artifact' ? `${f.get('effect')}|${f.get('detail')}|${f.get('rtype')}` : t === 'ascend' ? f.get('rite') : t === 'beget' ? f.get('mate') : t === 'inspire' ? f.get('build') : f.get('detail');
+    const detail = t === 'shape' ? f.get('shape') : t === 'legend' ? `${f.get('kind')}: ${f.get('detail')}` : t === 'artifact' ? `${f.get('effect')}|${f.get('detail')}|${f.get('rtype')}` : t === 'ascend' ? f.get('rite') : t === 'beget' ? f.get('mate') : t === 'sire' ? f.get('sire') : t === 'inspire' ? f.get('build') : f.get('detail');
     const err = G.addOrder(g, g.planIndex, t, ui.selected, detail);
     if (err) { document.getElementById('err').textContent = err; return; }
     render();
@@ -899,7 +903,7 @@ function scoreboard() {
   const s = G.scores(g);
   const top = Math.max(1, ...g.players.map((p) => s[p.id].power));
   return `<section class="card tight"><h3>Divine Power</h3><table class="scores"><thead><tr><th scope="col">God</th><th scope="col">Power</th><th scope="col">Settl.</th><th scope="col">States</th><th scope="col" title="Divine Power from Ambition steps">Amb.</th><th scope="col" title="Devotion, 0 to 10: how the god's peoples feel about it">Dev.</th><th scope="col">Legacy</th><th scope="col">Land</th></tr></thead><tbody>
-    ${g.players.map((p) => { const x = s[p.id]; const legacy = `${x.artifacts} artifacts, ${x.legends} legends, ${x.wonders} wonders, ${x.evils} evils fought down, ${x.thrones} thrones claimed; bonus power: Ambitions ${x.ambition}, trade ${x.trade}, divine children ${x.children}, domains ${x.domain}, faith ${x.faith}, favor ${x.favor}`;
+    ${g.players.map((p) => { const x = s[p.id]; const legacy = `${x.artifacts} artifacts, ${x.legends} legends, ${x.wonders} wonders, ${x.evils} evils fought down, ${x.thrones} thrones claimed; bonus power: Ambitions ${x.ambition}, trade ${x.trade}, children and demigods ${x.children}, domains ${x.domain}, faith ${x.faith}, favor ${x.favor}`;
       return `<tr><th scope="row">${chip(p)} ${esc(p.godName)}${p.child ? ' <span class="hint">child</span>' : ''}</th><td><span class="bar" style="--c:${p.color};--w:${(x.power / top) * 100}%">${x.power}</span></td><td>${x.settlements}</td><td>${x.states}</td><td>${x.ambition}</td><td>${devotionText(p)}</td><td title="${esc(legacy)}">${x.artifacts + x.legends + x.wonders + x.evils + x.thrones}</td><td>${Math.round(x.share * 100)}%</td></tr>`; }).join('')}
     </tbody></table><p class="hint">Early wins (Hegemony, Concord, a pantheon's Dominion) are claimed for a round first: see the wiki. Legacy counts artifacts, legends, wonders, evils fought down and thrones claimed (point at it for the full breakdown). Devotion of 8 or more (Fervent) gives a god's peoples 2 deeds a round; 3 or less (Restless) brings trouble; at 0 a town forsakes its god.</p></section>`;
 }

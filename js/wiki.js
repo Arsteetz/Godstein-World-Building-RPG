@@ -1,5 +1,5 @@
 // The in-game wiki: every rule a player can look up, built from the rules tables so it changes when they do.
-import { DOMAINS, DOMAIN_INFO, DOMAIN_POWERS, UNCLAIMED_EFFECTS, NATURAL_DOMAINS, PEOPLE_TRAITS, PEOPLE_TRAIT_COUNT, RACES, ARTIFACT_EFFECTS, ANCIENT_ARTIFACTS, PANTHEON, VICTORIES, MORTAL_DEEDS, PRAYER, PRAYERS, LESSER_POWERS, POWER_FAVOR, POWER_DEMANDS, RELIC_TYPES, CURSE_TEXT, CURSE_CHANCE,
+import { DOMAINS, DOMAIN_INFO, DOMAIN_POWERS, UNCLAIMED_EFFECTS, NATURAL_DOMAINS, PEOPLE_TRAITS, PEOPLE_TRAIT_COUNT, RACES, ARTIFACT_EFFECTS, ANCIENT_ARTIFACTS, PANTHEON, QUEST, QUESTS, VICTORIES, MORTAL_DEEDS, PRAYER, PRAYERS, LESSER_POWERS, POWER_FAVOR, POWER_DEMANDS, RELIC_TYPES, CURSE_TEXT, CURSE_CHANCE,
   ANCIENT_EVILS, AMBITIONS, AMBITION_POWER, TAROT, ACTIONS, MAX_DOMAINS, LEGEND_KINDS, LEGEND_ROUNDS, EVENTS, EVENT_DECKS, WONDERS, WONDER_TEXT, WONDER_LORE, BIOMES, RELIEF,
   BUILDINGS, MAX_BUILDINGS, CULT_ROUNDS, RACE_TRAITS, ALL_TRAITS, DEEDS, DEVOTION } from './data.js';
 import { MAX_ACTIONS, MAX_HEXES, YEARS_PER_ROUND, ENDLESS_TARGET, LEGEND_TEXT, POWER, ART_FULL, HOLY_REACH, CUTS } from './game.js';
@@ -52,7 +52,7 @@ export function wikiSections() {
         `${POWER.evil} for each ancient evil you helped defeat`,
         `1 for every ${POWER.faithPer} hexes where your peoples live, and 1 for each temple in your settlements`,
         `${AMBITION_POWER} for each Ambition step reached`,
-        `${PANTHEON.child} for each divine child you are a parent of, ${PANTHEON.grown} once it is a full god`,
+        `${PANTHEON.child} for each godly child you are a parent of, ${PANTHEON.grown} once it is a full god, and ${PANTHEON.grown} for a demigod of yours that has risen`,
         'Plus trade from pacts and markets, and the bonuses domains, traits and artifacts give',
       ].map((t) => `<li>${esc(t)}</li>`).join('')}</ul>`),
     ] },
@@ -89,14 +89,16 @@ export function wikiSections() {
       ...Object.values(POWER_DEMANDS).map((d) => entry(d.name, p(d.text))),
       entry('Wrath', p(`A power nobody courts for ${POWER_FAVOR.neglect} rounds turns wrathful: it batters settlements within 2 hexes about every other round until a god courts it. In the late era a wrathful power may reach for an empty throne like a would-be god.`)),
       entry('Slaying a power', p(`Any god may attack a lesser power (defense d6 + ${POWER_FAVOR.defense}; gods attacking it together add up). Each slayer gains ${POWER_FAVOR.slay} Divine Power and the hardest striker takes its heart as a relic, but every other god with favour loses 1 Devotion, and powers of the same kind drop the slayers' favour to 0.`)),
-      entry('Demigods', p(`The middle-era event A Demigod Is Born adds a demigod hero to the map. A legend that lives out a full span may also ascend as a demigod instead of dying (on a ${POWER_FAVOR.ascend} on a d12), with its god as patron. That counts toward the Apotheosis victory.`)),
+      entry('Demigods', p(`Gods can raise demigods of their own (see Raise a demigod). The middle-era event A Demigod Is Born also adds a demigod hero to the map. A legend that lives out a full span may also ascend as a demigod instead of dying (on a ${POWER_FAVOR.ascend} on a d12), with its god as patron. That counts toward the Apotheosis victory.`)),
       ...Object.values(LESSER_POWERS).map((k) => entry(k.name, p(`${k.boon} Found at: ${k.site.toLowerCase()}. Suits ${k.domains.join(', ')}.`))),
     ] },
-    { id: 'pantheons', title: 'Pantheons and divine children', entries: [
+    { id: 'pantheons', title: 'Pantheons, children and demigods', entries: [
       entry('Pantheons', p(`When ${PANTHEON.min} or more gods agree in diplomacy, they can found a pantheon. Every member holds a pact with every other, and a town within 2 hexes of a fellow member's town gets +1 defense. A pantheon holds at most half the gods (but always ${PANTHEON.min}), not counting children. In solo games you call the gods you hold pacts with, or ask to join a pantheon one of them is in; each answers with the pact roll, +2 for the pact you share.`)),
       entry('Betraying a pantheon', p(`A god that attacks a fellow member breaks the pact and is cast out. With fewer than ${PANTHEON.min} gods left, the pantheon falls apart.`)),
-      entry('Divine children', p(`${ACTIONS.beget.help} The child holds one domain of its parents' (or one its lesser power suits), swears pacts with the whole pantheon, and plays its own turns with ${PANTHEON.actions} actions a round. It can't win on its own while it is a child, but shares its pantheon's Dominion.`)),
-      entry('Becoming a full god', p(`A divine child becomes a full god, with ${MAX_ACTIONS} actions and every way to win, when it takes a throne: by any of the usual ways, or by itself once it is ${PANTHEON.age} rounds old and has ${PANTHEON.power} Divine Power.`)),
+      entry('Godly children', p(`${ACTIONS.beget.help} The child plays its own turns with ${PANTHEON.actions} actions a round and shares its pantheon's pacts. It can't win on its own while it is a child, but shares its pantheon's Dominion.`)),
+      entry('Seeking a throne', p(`For each godly child, an empty throne hides somewhere in the world. The child senses a hidden throne within ${PANTHEON.sense} hexes of its towns, 1 hex further each round it lives, and becomes a full god, with ${MAX_ACTIONS} actions and every way to win, when it claims one. Any other god that finds the throne first can take it.`)),
+      entry('Demigod quests', p(`A demigod with a patron walks up to ${QUEST.walk} hexes a round to the site of its quest and faces a trial: ${QUEST.need} or more on a d6, +${QUEST.aid} in a round its patron courts it, +${QUEST.blood} if a lesser power is its other parent. Failing ${QUEST.lives} times kills it. Success raises it to godhood: a full AI god with a free throne's domain, in its patron's pantheon if there is one. A rival that wins more of its favour becomes its patron, and gains its loyalty.`)
+        + dl(Object.values(QUESTS).map((q) => [q.name, esc(`${q.text[0].toUpperCase()}${q.text.slice(1)}.${q.trial ? ` ${q.trial}` : ''}`)]))),
     ] },
     { id: 'legends', title: 'Legends', entries: [
       entry('Raising a legend', p(`${ACTIONS.legend.help} A legend lives ${LEGEND_ROUNDS} rounds.`)),
