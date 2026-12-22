@@ -6571,7 +6571,7 @@ function renderLobby() {
       ${aiOnly ? `<p class="hint">Only AI gods play. Run many games at once, then see who wins, what gets used and what does nothing, so you can spot rules to change. Run just 1 game to watch it play out live on the map.</p>
         <div class="row"><label>AI gods <select name="gods">${[3, 4, 5, 6, 7, 8, 9, 10].map((k) => `<option ${k === 4 ? 'selected' : ''}>${k}</option>`).join('')}</select></label>
         <label>Games <input name="games" type="number" min="1" max="500" value="20" required></label>
-        <label>Rounds (0 = endless) <input name="rounds" type="number" min="0" max="60" value="8" required></label></div>
+        <label>Rounds (0 = endless) <input name="rounds" type="number" min="0" max="60" value="0" required></label></div>
         <label>Seed (optional: the same seed replays the same games) <input name="seed" maxlength="40" autocomplete="off"></label>
         <label class="check"><input type="checkbox" name="mortals"> Mortals bot (trial): every state picks a goal of its own (expand, trade, build or fight) and makes one free move a round</label>
         <button class="primary">Run the games</button>`
