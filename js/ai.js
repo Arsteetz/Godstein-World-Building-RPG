@@ -3,7 +3,7 @@
 import { makeRng } from './rng.js';
 import * as G from './game.js';
 import { RELIC_TYPES, LESSER_POWERS, AI_STRATEGY, FRIENDLY_PAIRS, RIVAL_PAIRS, PACT_KEEPERS, PACT_BREAKERS, AI_GOD_NAMES, DOMAIN_TITLES, ALIGNMENTS, BIOMES, ACTIONS,
-  DOMAIN_POWERS, RACES, PEOPLE_TRAITS, ARTIFACT_EFFECTS, PEOPLE_TRAIT_COUNT, MAX_DOMAINS, maxBuildings, choicesFor, TAROT } from './data.js';
+  DOMAIN_POWERS, RACES, PEOPLE_TRAITS, ARTIFACT_EFFECTS, PEOPLE_TRAIT_COUNT, MAX_DOMAINS, maxBuildings, choicesFor, raceTrait, TAROT } from './data.js';
 import { neighbors, distance, isLand } from './world.js';
 
 const FALLBACK = ['settle', 'fortify', 'state', 'landmark'];
@@ -259,10 +259,16 @@ const INTENTS = {
     type: 'spawn', cands: x.p.chosen === null || (x.p.domains.includes('Life') && x.g.round % 2) || x.g.round % 3 === 0 ? x.w.cells.filter((c) => isLand(c) && !c.settlement && !c.people && !x.orderedHexes().has(c.i)) : [],
     goal: (c) => (x.dist(c.i) <= 2 ? 1 : 0), detail: () => (x.p.chosen === null ? x.p.followers : x.rng.pick(RACES.slice(0, -1))),
   }),
+  // A people of a race it doesn't have yet, near home, for the trait it brings.
+  newKin: (x) => ({
+    type: 'spawn', cands: x.w.cells.filter((c) => isLand(c) && !c.settlement && !c.people && !c.feature && c.relief !== 'mountains' && !x.orderedHexes().has(c.i)),
+    goal: (c) => (x.dist(c.i) <= 2 ? 2 : 0), detail: () => x.rng.pick(RACES.slice(0, -1).filter((r) => !G.trait(x.g, x.pid, raceTrait(r)))),
+  }),
   fortify: (x) => ({ type: 'fortify', cands: x.own, goal: (c) => (x.targetsNear(c, 2) ? 2 : 0) - c.settlement.fort }),
   fortifyBorder: (x) => ({ type: 'fortify', cands: x.own, goal: (c) => x.targetsNear(c, 3) * 2 - c.settlement.fort }),
   fortifyEvent: (x) => ({ type: 'fortify', cands: x.own, goal: (c) => -Math.min(...dangers(x).map((d) => distance(x.w, d, c.i)), 9) - c.settlement.fort }),
   state: (x) => ({ type: 'state', cands: x.own.filter((c) => c.settlement.state === null), goal: (c) => (G.trait(x.g, x.pid, 'delvers') ? G.stateMembers(x.g, c.i, x.pid).length : x.own.filter((o) => o.settlement.state === null && distance(x.w, o.i, c.i) <= 3).length) }),
+  join: (x) => ({ type: 'join', cands: x.own.filter((c) => c.settlement.state === null), goal: () => 0 }),
   // Safe towns first, but only where some effect would do something there.
   artifact: (x) => ({ type: 'artifact', cands: x.own, goal: (c) => (pickEffect(x, c) ? 10 + G.defense(x.g, c.i) : 0), min: 1,
     detail: (c) => { const e = pickEffect(x, c); const [type, nm] = relicFor(x.p, x.rng); return `${e}|${nm}|${type}`; } }),
@@ -514,9 +520,12 @@ export function planTurn(g, pid) {
   if (rng.die(2) === 1) tryIntent(x, 'callCult');
   if (g.round >= 2 && rng.die(4) === 1) tryIntent(x, 'inspire');
   if (g.round >= 2 && x.own.length >= 2 && !g.legends.some((l) => l.alive && l.god === pid && !l.unbidden) && rng.die(6) <= 2) tryIntent(x, 'legend');
+  // Now and then a god of one or two peoples makes another.
+  if (g.round >= 2 && x.own.length >= 2 && new Set(x.own.map((c) => c.settlement.people)).size < 3 && rng.die(4) === 1) tryIntent(x, 'newKin');
   // A god with towns outside any state unites them: its first state, or another once it has 6 or more towns.
   const unstated = x.own.filter((c) => c.settlement.state === null).length;
   if (unstated >= 2 && (x.own.length >= 6 || !g.states.some((st) => st.god === pid && st.fallen === null))) tryIntent(x, 'state');
+  if (unstated && g.pacts.length) tryIntent(x, 'join');
   // Stormriders gain Divine Power from one coastal raid a round, win or lose.
   if (G.trait(g, pid, 'stormriders') && !g.unclaimed.includes('War') && rng.die(2) === 1) tryIntent(x, 'raidCoast');
   // Dragonblooded peoples breathe fire for 1 action, so their god does it far more often.

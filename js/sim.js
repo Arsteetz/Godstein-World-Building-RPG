@@ -88,6 +88,8 @@ export const MORTAL = [
   ['Deeds: intermarriage', /people wed the people of/], ['Deeds: caravan', /^Caravans of/], ['Deeds: petition', /petitions to join/],
   ['Deeds: schism', /^A schism splits/], ['Deeds: feud', /^A feud breaks out/], ['Deeds: bandits', /^Bandits raid/], ['Deeds: rebellion', /^Rebellion!|^Unrest in/], ['Apostasy', /^Apostasy!/],
   ['Pantheons founded', / found a pantheon: /], ['Gods who joined a pantheon later', / joins? the .*\.$/], ['Gods cast out of a pantheon', /is cast out of/], ['Godly children born', /^A godly child is born to/], ['Godly children who became full gods', /^A child no longer/], ['Demigods raised by gods', /have a child: the demigod/], ['Demigods who fell', /fails its trial again and falls/], ['Demigods risen to godhood', /rises to godhood/],
+  ['State quarrels over a god', /quarrel over the true will/], ['State quarrels healed', /are reconciled, and the state/], ['Schisms that made a twin god', /^Schism! .* another god/], ['Schisms under one god', /^Schism! .* under the same god/],
+  ['Towns that joined a partner\'s state', /two gods now share it/], ['Spawned peoples that built a town', /^The .* settle down and build/],
   ['Prayers answered', /answers its peoples' prayer/], ['Powers courted', /courts .* \(favour/], ['New patrons', /as its patron/], ['Powers wrathful', /turns wrathful/], ['Powers slain', /takes the Heart of/], ['Demigods', /ascends as a demigod|comes of age at/], ['Prayers ignored', /prayed for .* and heard nothing/],
 ];
 
