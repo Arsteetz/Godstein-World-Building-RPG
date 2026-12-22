@@ -149,7 +149,7 @@ function renderLobby() {
   app.innerHTML = `
   <section class="card narrow">
     <h1>Godstein</h1>
-    <p class="lead">You are gods. Shape a hex world over 400 years of history, then take home a setting for your next campaign.</p>
+    <p class="lead">You are gods. Shape a hex world over centuries of history, then take home a setting for your next campaign.</p>
     ${frozen ? `<div class="card" role="alert"><p><strong>The last AI test run stopped responding</strong> in game ${frozen.game} (seed <code>${esc(frozen.seed)}</code>), at ${esc(frozen.where)}. Its last log lines:</p>
       <ul>${frozen.last.map((t) => `<li>${esc(t)}</li>`).join('')}</ul><p class="row"><button id="frozenwatch">Watch that game</button><button id="frozenok" class="ghost">Dismiss</button></p></div>` : ''}
     ${validSave(saved) ? `<p><button id="resume" class="primary">Resume saved game${saved.round ? ` (round ${saved.round})` : ''}</button></p>` : ''}
@@ -171,7 +171,7 @@ function renderLobby() {
         ${[...Array(n)].map((_, k) => `<label>Player ${k + 1} <input name="p${k}" required maxlength="24" value="${esc(app.dataset[`p${k}`] || '')}" autocomplete="off"></label>`).join('')}
       </fieldset>`}
       ${aiOnly ? '' : `<div class="row">
-        <label>Rounds <select name="rounds">${[8, 9, 10].map((k) => `<option>${k}</option>`).join('')}<option value="0">No limit (endless)</option></select></label>
+        <label>Rounds <select name="rounds"><option value="0">Endless (no limit)</option>${[8, 9, 10].map((k) => `<option>${k}</option>`).join('')}</select></label>
         ${solo ? '' : `<label>Diplomacy (min) <input name="dip" type="number" min="1" max="30" value="5"></label>
         <label>Planning (min) <input name="plan" type="number" min="1" max="30" value="3"></label>`}
       </div>

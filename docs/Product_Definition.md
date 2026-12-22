@@ -51,7 +51,7 @@ These are draft base rules to build on. All numbers are first guesses to tune in
 | --- | --- | --- |
 | 0. Setup | Domain draft, swap pool and god sheets (about 30 minutes) | Pantheon, unclaimed domains, hidden thrones |
 | 1. World generation | The web player generates 3 candidate worlds; the Nature god picks one, or the players vote | Starting map, peoples and hidden ancient sites |
-| 2. Age of Gods | 8 to 10 rounds, or no limit in endless mode; each round is 50 in-world years | World history, states, artifacts, legends |
+| 2. Age of Gods | No limit by default (endless mode), or 8 to 10 rounds; each round is 50 in-world years | World history, states, artifacts, legends |
 | 3. End and scoring | After the last round, or when a god's Claim to an early win holds for a round | A winner and a setting export |
 | Optional: campaign mode | D&D 5e in 1:1 time, with monthly god actions | Play inside the world the players built |
 
@@ -60,11 +60,11 @@ These are draft base rules to build on. All numbers are first guesses to tune in
 A full game runs 4 to 6 hours and is played to a finish in one sitting.
 
 - **Setup (about 30 minutes):** draft domains and fill in short god sheets. Players can write long lore ahead of time if they want, but it isn't required.
-- **Rounds:** the lobby offers 8, 9 or 10 rounds, or no limit (endless). AI Player Mode takes any number from 0 (endless) to 60. If Time is unclaimed, the age runs 0 to 2 rounds longer than chosen (rolled after the draft; not in endless games). Each round takes 20 to 30 minutes in a group game.
+- **Rounds:** the lobby starts on Endless (no limit) and also offers 8, 9 or 10 rounds. The guided first game is always 8 rounds, and AI Player Mode starts on 8. AI Player Mode takes any number from 0 (endless) to 60. If Time is unclaimed, the age runs 0 to 2 rounds longer than chosen (rolled after the draft; not in endless games). Each round takes 20 to 30 minutes in a group game.
 - **Timers:** group games time diplomacy (5 minutes by default) and planning (3 minutes by default); the lobby can change both or skip timers. Solo games have no timers.
 - **Eras:** the rounds split into early, middle and late thirds. Each era has its own event deck, and the stakes rise as the game goes on.
 - **End:** the game ends after the last round, or when a god wins early by holding a Claim for a full round (see Victory). Endless games end as described below.
-- **Endless mode:** choose "No limit (endless)" under Rounds in the lobby. The Age of Gods goes on until a god wins early or claims **120 Divine Power** and still has it a round later, or until a player clicks "End the Age of Gods now" after any round (it asks to confirm), in which case the god with the most Divine Power wins. Eras last 3 rounds each, and the game stays in the late era after round 6. An unclaimed Time doesn't roll the number of rounds. Autosave and save files carry a long game across sittings, which suits long solo worlds and growing a setting over several sessions.
+- **Endless mode:** the default for a new game: "Endless (no limit)" under Rounds in the lobby. The Age of Gods goes on until a god wins early or claims **120 Divine Power** and still has it a round later, or until a player clicks "End the Age of Gods now" after any round (it asks to confirm), in which case the god with the most Divine Power wins. Eras last 3 rounds each, and the game stays in the late era after round 6. An unclaimed Time doesn't roll the number of rounds. Autosave and save files carry a long game across sittings, which suits long solo worlds and growing a setting over several sessions.
 
 ### Victory
 
