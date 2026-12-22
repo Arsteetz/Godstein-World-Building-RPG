@@ -123,7 +123,7 @@ summary { cursor: pointer; }
 .log { padding-left: 1rem; max-height: 22rem; overflow: auto; font-size: .92rem; }
 .log .k-event, .log .k-evil { color: var(--err); } .log .k-wonder, .log .k-legend { color: #8a5f0c; } .log .k-state { color: #1f5a7a; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
-@media (max-width: 900px) { .game { grid-template-columns: 1fr; } .mapwrap { max-height: 70vh; } h1 { font-size: 2.4rem; } }
+@media (max-width: 900px) { .game { grid-template-columns: minmax(0, 1fr); } .mapwrap { max-height: 70vh; } h1 { font-size: 2.4rem; } }
 .check { display: flex; gap: .4rem; align-items: center; }
 .pacts li { margin: .3rem 0; }
 
@@ -172,8 +172,9 @@ span.sw { display: inline-block; width: 20px; flex: none; }
 progress { width: 100%; }
 
 /* In-game wiki: a codex page over whatever screen is open. */
-.wikiopen { position: fixed; right: 1rem; bottom: 1rem; z-index: 5; font-variant: small-caps; letter-spacing: .05em; box-shadow: 0 2px 8px rgba(80, 55, 20, .3); }
-body { padding-bottom: 3.5rem; }
+/* A bar across the bottom with its own space in the page, so it never sits on top of the end of a panel. */
+.wikiopen { position: sticky; bottom: 0; z-index: 5; display: block; width: 100%; border-radius: 0; font-variant: small-caps; letter-spacing: .05em; box-shadow: 0 -2px 8px rgba(80, 55, 20, .3); }
+html { scroll-padding-bottom: 3.5rem; }
 .wiki { width: min(64rem, 96vw); height: min(52rem, 92vh); padding: 0; color: var(--text); background: var(--card); border: 1px solid var(--gilt); border-radius: 4px; box-shadow: 0 12px 40px rgba(60, 40, 15, .45); }
 .wiki[open] { display: grid; grid-template-rows: auto auto minmax(0, 1fr); }
 .wiki::backdrop { background: rgba(43, 29, 14, .55); }
@@ -228,3 +229,5 @@ body { padding-bottom: 3.5rem; }
 .aimline.no { border-left-style: dashed; border-color: var(--err); }
 #tarot { list-style: none; padding: 0; }
 #tarot li { padding: .4rem 0; border-bottom: 1px solid var(--line); }
+/* The 8-column scoreboard is wider than a phone: let its card scroll sideways instead of spilling out. */
+.card:has(> .scores) { min-width: 0; overflow-x: auto; }

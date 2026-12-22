@@ -697,7 +697,7 @@ AI-controlled gods let the game run with one player. Each AI god plays a strateg
 
 ### Tarot of the AI gods (as built)
 
-Each AI god is dealt one of the 22 Major Arcana in secret when it fills in its god sheet. No two gods share a card, and no god gets one that repeats its own domains' Ambitions. The card is a second ambition: two rounds in three, until the card is fulfilled, the god gives an order to it before anything else. The Lovers works in diplomacy instead, by offering pacts to every god that isn't a rival.
+Each AI god is dealt one of the 22 Major Arcana in secret when it fills in its god sheet. No two gods share a card, and no god gets one that repeats its own domains' Ambitions. The card is a second ambition: until the card is fulfilled, the god gives its first order every round to it, before threats, prayers and its domains, and its first two orders in the late era. If it loses ground later, it takes the card up again. A card that needs something out of reach (a rival's artifact, a lesser power, a god that struck first) makes the god settle toward it. The Lovers works in diplomacy instead, by offering pacts to every god that isn't a rival.
 
 Cards score **no Divine Power**, because the human player has none. They stay hidden during the game. The end screen and the Markdown export show each god's card, how far it came and whether it was fulfilled. Long games (15 rounds or more, or endless) ask for half as many again, except for The Lovers, Wheel of Fortune and The Hanged Man.
 
@@ -726,7 +726,7 @@ Cards score **no Divine Power**, because the human player has none. They stay hi
 | Judgement | Bring down evils, monsters, rifts or would-be gods | 2 |
 | The World | Hold settlements | 12 |
 
-The targets are first guesses, tuned on 100 AI games of 6 gods and 10 rounds.
+The targets are first guesses, tuned on AI games of 6 gods and 10 rounds, where bots fulfil about 3 cards in 4.
 
 **Tarot tie-in (idea):** with a round-by-round tarot system, a drawn card could also override the AI's plan for that round.
 
